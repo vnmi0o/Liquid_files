@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6-11 auto backup. Everything is backed up (settings carry over) except local crash logs. -->
+<full-backup-content>
+    <exclude domain="external" path="crash-logs" />
+    <exclude domain="file" path="crash-logs" />
+</full-backup-content>
