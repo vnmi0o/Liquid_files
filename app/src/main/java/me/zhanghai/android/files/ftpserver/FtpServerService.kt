@@ -100,6 +100,17 @@ class FtpServerService : Service() {
         } else {
             username = Settings.FTP_SERVER_USERNAME.valueCompat
             password = Settings.FTP_SERVER_PASSWORD.valueCompat
+            if (password.isEmpty()) {
+                // Never expose the server with a blank password on the local network.
+                mainExecutorCompat.execute {
+                    onStartError(
+                        IllegalStateException(
+                            "Set an FTP password (or enable anonymous login) before starting"
+                        )
+                    )
+                }
+                return
+            }
         }
         val port = Settings.FTP_SERVER_PORT.valueCompat
         val homeDirectory = Settings.FTP_SERVER_HOME_DIRECTORY.valueCompat
