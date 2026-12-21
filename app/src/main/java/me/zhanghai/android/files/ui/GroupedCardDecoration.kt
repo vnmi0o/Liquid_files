@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
+import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroupAdapter
@@ -41,6 +42,7 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
         strokeWidth = 0.5f * density
     }
     private val rect = RectF()
+    private val titleBounds = android.graphics.Rect()
 
     override fun getItemOffsets(
         outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State
@@ -99,7 +101,19 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
             if (adapter.getItem(pos) is PreferenceCategory
                 || adapter.getItem(nextPos) is PreferenceCategory) continue
             val y = child.bottom.toFloat()
-            canvas.drawLine(inset + dividerInset, y, parent.width - inset.toFloat(), y, dividerPaint)
+            canvas.drawLine(child.left + dividerStart(child), y, parent.width - inset.toFloat(), y, dividerPaint)
         }
+    }
+
+    /** Where the divider under [row] starts: at the title when the row has an icon column. */
+    private fun dividerStart(row: View): Float {
+        val title = row.findViewById<View>(android.R.id.title)
+        val icon = row.findViewById<View>(android.R.id.icon)
+        if (row !is ViewGroup || title == null || icon == null || icon.visibility == View.GONE) {
+            return dividerInset
+        }
+        titleBounds.set(0, 0, title.width, title.height)
+        row.offsetDescendantRectToMyCoords(title, titleBounds)
+        return titleBounds.left.toFloat()
     }
 }

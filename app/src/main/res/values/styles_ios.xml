@@ -27,6 +27,7 @@
         <item name="colorSurface">@color/ios_background_card</item>
         <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.LiquidFiles.Title.Text</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.LiquidFiles</item>
+        <item name="android:windowAnimationStyle">@style/Animation.IosDialog</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
@@ -58,21 +59,25 @@
     <style name="Widget.LiquidFiles.PopupMenu" parent="Widget.MaterialComponents.PopupMenu">
         <item name="android:popupBackground">@drawable/ios_popup_background</item>
         <item name="android:popupElevation">12dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.IosPopup</item>
     </style>
 
     <style name="Widget.LiquidFiles.PopupMenu.Overflow" parent="Widget.MaterialComponents.PopupMenu.Overflow">
         <item name="android:popupBackground">@drawable/ios_popup_background</item>
         <item name="android:popupElevation">12dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.IosPopup</item>
     </style>
 
     <style name="Widget.LiquidFiles.PopupMenu.ContextMenu" parent="Widget.MaterialComponents.PopupMenu.ContextMenu">
         <item name="android:popupBackground">@drawable/ios_popup_background</item>
         <item name="android:popupElevation">12dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.IosPopup</item>
     </style>
 
     <style name="Widget.LiquidFiles.PopupMenu.ListPopupWindow" parent="Widget.MaterialComponents.PopupMenu.ListPopupWindow">
         <item name="android:popupBackground">@drawable/ios_popup_background</item>
         <item name="android:popupElevation">12dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.IosPopup</item>
     </style>
 
     <style name="ThemeOverlay.LiquidFiles.Dialog" parent="ThemeOverlay.LiquidFiles.Dialog.Base" />

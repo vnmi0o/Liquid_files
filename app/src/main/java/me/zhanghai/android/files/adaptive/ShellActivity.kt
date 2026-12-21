@@ -58,6 +58,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     override val hasSidebar: Boolean
         get() = sidebar != null && !isPicking
 
+    private var lastAppliedTabId = View.NO_ID
+
     private val returnTarget = ReturnTarget<Path>()
 
     private val backCallback = object : OnBackPressedCallback(false) {
@@ -173,7 +175,10 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             it.setTabs(tabs)
             it.selectedTabId = selectedTabId
         }
-        pill.onTabClickListener = { tab -> selectTab(tab.id) }
+        pill.onTabClickListener = { tab ->
+            pill.view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            selectTab(tab.id)
+        }
         // Keep the content clear of the pill whenever the pill's size or visibility changes.
         pill.view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) {
@@ -249,6 +254,10 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                 }
             }
         }
+        if (lastAppliedTabId != tabId && lastAppliedTabId != View.NO_ID) {
+            TabMotion.animateIn(target.view)
+        }
+        lastAppliedTabId = tabId
         pillTabBar?.selectedTabId = tabId
         dock?.selectedTabId = tabId
         dock?.setCollapsed(false)

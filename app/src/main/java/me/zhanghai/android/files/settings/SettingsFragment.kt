@@ -16,6 +16,7 @@ import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
+import me.zhanghai.android.files.ui.LargeTitleHeader
 
 class SettingsFragment : Fragment() {
     private lateinit var binding: SettingsFragmentBinding
@@ -56,5 +57,11 @@ class SettingsFragment : Fragment() {
         val activity = requireActivity() as AppCompatActivity
         activity.setSupportActionBar(binding.toolbar)
         activity.supportActionBar!!.setDisplayHomeAsUpEnabled(true)
+        // The large title replaces the toolbar's own title.
+        activity.supportActionBar!!.setDisplayShowTitleEnabled(false)
+        LargeTitleHeader(
+            binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
+            binding.largeSubtitle, binding.breadcrumbPlaceholder
+        ).setTitle(getString(R.string.settings_title))
     }
 }
