@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.ImageButton
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.graphics.ColorUtils
@@ -33,6 +34,9 @@ object ToolbarBubbles {
         val density = toolbar.resources.displayMetrics.density
         val size = BUBBLE_SIZE_DP * density
         val fill = bubbleFill(toolbar)
+        toolbar.overflowIcon = AppCompatResources.getDrawable(
+            toolbar.context, R.drawable.more_horizontal_icon_control_normal_24dp
+        )
         // Line the bubbles' outer edges up with the page's edge margin (the large title's start).
         val edge = toolbar.resources.getDimension(R.dimen.screen_edge_margin)
         for (child in toolbar.children) {

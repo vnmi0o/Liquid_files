@@ -120,8 +120,7 @@ class NavigationListAdapter(
                 a.getDimensionPixelSize(
                     com.google.android.material.R.styleable.NavigationView_dividerInsetEnd, 0
                 ),
-                a2.getDimensionPixelSize(R.styleable.NavigationViewExtra_dividerVerticalPadding, 0),
-                itemShapeInsetStart
+                a2.getDimensionPixelSize(R.styleable.NavigationViewExtra_dividerVerticalPadding, 0)
             )
         }
     }
@@ -212,10 +211,9 @@ class NavigationListAdapter(
                 ).apply {
                     // Same columns as the rows: icon where the row icons are, title where the row
                     // titles start.
-                    val start = viewAttributes.itemShapeInsetStart + viewAttributes.itemHorizontalPadding
                     val resources = parent.resources
                     binding.root.updatePaddingRelative(
-                        start,
+                        viewAttributes.itemHorizontalPadding,
                         resources.getDimensionPixelSize(R.dimen.navigation_header_top_padding),
                         viewAttributes.itemHorizontalPadding,
                         resources.getDimensionPixelSize(R.dimen.navigation_header_bottom_padding)
@@ -302,8 +300,7 @@ class NavigationListAdapter(
         @Px val itemSubtitleTextSize: Float,
         @Px val dividerInsetStart: Int,
         @Px val dividerInsetEnd: Int,
-        @Px val dividerVerticalPadding: Int,
-        @Px val itemShapeInsetStart: Int
+        @Px val dividerVerticalPadding: Int
     )
 
     private enum class ViewType {
