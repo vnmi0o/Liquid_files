@@ -14,6 +14,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.LinearLayoutManager
 import java8.nio.file.Path
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.NavigationFragmentBinding
 import me.zhanghai.android.files.util.startActivitySafe
 
@@ -50,7 +51,40 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
     }
 
     private fun onNavigationItemsChanged(navigationItems: List<NavigationItem?>) {
-        adapter.replace(navigationItems)
+        adapter.replace(destinationItems + navigationItems)
+    }
+
+    private val destinationItems: List<NavigationItem>
+        get() =
+            if (arguments?.getBoolean(ARG_DESTINATIONS) == true) {
+                listOf(
+                    DestinationItem(
+                        R.id.shellTabHome, R.string.shell_tab_home, R.drawable.home_icon_white_24dp
+                    ),
+                    DestinationItem(
+                        R.id.shellTabFiles, R.string.shell_tab_files,
+                        R.drawable.directory_icon_white_24dp
+                    ),
+                    DestinationItem(
+                        R.id.shellTabRecents, R.string.shell_tab_recents,
+                        R.drawable.recents_icon_white_24dp
+                    )
+                )
+            } else {
+                emptyList()
+            }
+
+    fun notifyDestinationChanged() {
+        if (::adapter.isInitialized) {
+            adapter.notifyCheckedChanged()
+        }
+    }
+
+    override val selectedDestinationId: Int
+        get() = listener.selectedDestinationId
+
+    override fun selectDestination(id: Int) {
+        listener.selectDestination(id)
     }
 
     private fun onCurrentPathChanged(path: Path) {
@@ -83,5 +117,11 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         fun navigateToDefaultRoot()
         fun observeCurrentPath(owner: LifecycleOwner, observer: (Path) -> Unit)
         fun closeNavigationDrawer()
+        val selectedDestinationId: Int
+        fun selectDestination(id: Int)
+    }
+
+    companion object {
+        const val ARG_DESTINATIONS = "destinations"
     }
 }

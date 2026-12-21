@@ -24,6 +24,7 @@ import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.home.CategoryBarView
 import me.zhanghai.android.files.home.HomeViewModel
+import me.zhanghai.android.files.home.SegmentedBarView
 import me.zhanghai.android.files.home.StorageCategory
 import me.zhanghai.android.files.home.StorageMath
 import me.zhanghai.android.files.home.StorageRingView
@@ -40,8 +41,9 @@ class HomeFragment : Fragment() {
     private lateinit var freeText: TextView
     private lateinit var totalText: TextView
     private lateinit var updatedText: TextView
-    private lateinit var categories: LinearLayout
-    private lateinit var locations: LinearLayout
+    private lateinit var categories: ViewGroup
+    private var segments: SegmentedBarView? = null
+    private var locations: LinearLayout? = null
 
     private var snapshot: StorageSnapshot? = null
     private var refreshing = false
@@ -76,6 +78,7 @@ class HomeFragment : Fragment() {
         totalText = view.findViewById(R.id.homeTotal)
         updatedText = view.findViewById(R.id.homeUpdated)
         categories = view.findViewById(R.id.homeCategories)
+        segments = view.findViewById(R.id.homeSegments)
         locations = view.findViewById(R.id.homeLocations)
         view.findViewById<View>(R.id.homeRefresh).setOnClickListener { viewModel.refresh() }
 
@@ -87,7 +90,10 @@ class HomeFragment : Fragment() {
             refreshing = it
             bindUpdated()
         }
-        NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
+        // Wide windows list the locations in the sidebar instead.
+        if (locations != null) {
+            NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
+        }
     }
 
     // Hidden tabs stay at CREATED, so this runs again whenever Home is shown.
@@ -111,11 +117,11 @@ class HomeFragment : Fragment() {
         totalText.text = getString(R.string.home_of_total, total)
         val order = StorageCategory.values()
         val bytes = order.map { snapshot.categoryBytes[it] ?: 0L }
-        ring.setData(
-            bytes.map { if (snapshot.totalBytes > 0) it.toDouble() / snapshot.totalBytes else 0.0 },
-            order.map { colorOf(it) }.toIntArray(), "${snapshot.freePercent}%",
-            getString(R.string.home_ring_free)
-        )
+        val fractions =
+            bytes.map { if (snapshot.totalBytes > 0) it.toDouble() / snapshot.totalBytes else 0.0 }
+        val colors = order.map { colorOf(it) }.toIntArray()
+        ring.setData(fractions, colors, "${snapshot.freePercent}%", getString(R.string.home_ring_free))
+        segments?.setData(fractions, colors)
         ring.contentDescription =
             getString(R.string.home_ring_description, snapshot.freePercent, free, total)
         val largest = bytes.maxOrNull() ?: 0L
@@ -156,6 +162,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun bindLocations(items: List<NavigationItem?>) {
+        val locations = locations ?: return
         locations.removeAllViews()
         val context = requireContext()
         val inflater = LayoutInflater.from(context)

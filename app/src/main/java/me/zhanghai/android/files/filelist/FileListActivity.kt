@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
@@ -99,7 +100,10 @@ class FileListActivity : AppActivity(), ShellHost, NavigationFragment.Listener {
                     add(R.id.shellContent, recentsFragment, TAG_RECENTS)
                 }
                 if (hasSidebar) {
-                    add(R.id.shellNav, NavigationFragment(), TAG_SIDEBAR)
+                    val sidebarFragment = NavigationFragment().apply {
+                        arguments = bundleOf(NavigationFragment.ARG_DESTINATIONS to true)
+                    }
+                    add(R.id.shellNav, sidebarFragment, TAG_SIDEBAR)
                 }
             }
         } else {
@@ -215,6 +219,8 @@ class FileListActivity : AppActivity(), ShellHost, NavigationFragment.Listener {
             }
         }
         pillTabBar?.selectedTabId = tabId
+        (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
+            ?.notifyDestinationChanged()
         backCallback.isEnabled = target !== filesFragment
     }
 
@@ -249,6 +255,13 @@ class FileListActivity : AppActivity(), ShellHost, NavigationFragment.Listener {
 
     override fun openFile(file: FileItem) {
         filesFragment.openFile(file)
+    }
+
+    override val selectedDestinationId: Int
+        get() = selectedTabId
+
+    override fun selectDestination(id: Int) {
+        selectTab(id)
     }
 
     // endregion

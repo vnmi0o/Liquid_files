@@ -41,5 +41,10 @@ abstract class NavigationItem {
         fun navigateToRoot(path: Path)
         fun launchIntent(intent: Intent)
         fun closeNavigationDrawer()
+
+        val selectedDestinationId: Int
+            get() = 0
+
+        fun selectDestination(id: Int) {}
     }
 }
