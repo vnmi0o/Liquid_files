@@ -34,6 +34,10 @@
     <string name="shell_recent_subtitle">%1$s · %2$s</string>
     <string name="home_free">%1$s free</string>
     <string name="home_ring_free">free</string>
+    <string name="home_largest">Largest items</string>
+    <string name="home_recent">Recent files</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_empty">Nothing here yet</string>
     <string name="home_of_total">of %1$s</string>
     <string name="home_updated">Updated %1$s</string>
     <string name="home_updating">Updating…</string>

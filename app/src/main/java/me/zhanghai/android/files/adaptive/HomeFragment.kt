@@ -7,6 +7,7 @@ package me.zhanghai.android.files.adaptive
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -18,10 +19,19 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import java8.nio.file.Path
+import java8.nio.file.Paths
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.asFileSize
+import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.file.iconRes
+import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.home.CategoryBarView
 import me.zhanghai.android.files.home.HomeViewModel
 import me.zhanghai.android.files.home.SegmentedBarView
@@ -44,6 +54,8 @@ class HomeFragment : Fragment() {
     private lateinit var categories: ViewGroup
     private var segments: SegmentedBarView? = null
     private var locations: LinearLayout? = null
+    private var largestList: LinearLayout? = null
+    private var recentList: LinearLayout? = null
 
     private var snapshot: StorageSnapshot? = null
     private var refreshing = false
@@ -80,6 +92,11 @@ class HomeFragment : Fragment() {
         categories = view.findViewById(R.id.homeCategories)
         segments = view.findViewById(R.id.homeSegments)
         locations = view.findViewById(R.id.homeLocations)
+        largestList = view.findViewById(R.id.homeLargest)
+        recentList = view.findViewById(R.id.homeRecent)
+        view.findViewById<View>(R.id.homeRecentSeeAll)?.setOnClickListener {
+            host.selectDestination(R.id.shellTabRecents)
+        }
         view.findViewById<View>(R.id.homeRefresh).setOnClickListener { viewModel.refresh() }
 
         viewModel.snapshot.observe(viewLifecycleOwner) {
@@ -93,6 +110,10 @@ class HomeFragment : Fragment() {
         // Wide windows list the locations in the sidebar instead.
         if (locations != null) {
             NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
+        }
+        if (largestList != null) {
+            viewModel.largest.observe(viewLifecycleOwner) { bindLargest(it) }
+            viewModel.recent.observe(viewLifecycleOwner) { bindRecent(it) }
         }
     }
 
@@ -194,6 +215,86 @@ class HomeFragment : Fragment() {
             row.setOnClickListener { item.onClick(itemListener) }
             row.setOnLongClickListener { item.onLongClick(itemListener) }
             (card ?: locations).addView(row)
+        }
+    }
+
+    private fun bindLargest(files: List<LargeFile>) {
+        val container = largestList ?: return
+        val context = requireContext()
+        fillRows(container, files.size) { index, row ->
+            val file = files[index]
+            bindFileRow(
+                row, file.path, subtitle = parentOf(file.path),
+                trailing = file.sizeBytes.asFileSize().formatHumanReadable(context)
+            )
+            row.setOnClickListener {
+                host.navigateTo(Paths.get(file.path.substringBeforeLast('/')))
+            }
+        }
+    }
+
+    private fun bindRecent(entries: List<RecentEntry>) {
+        val container = recentList ?: return
+        val now = System.currentTimeMillis()
+        fillRows(container, entries.size) { index, row ->
+            val entry = entries[index]
+            val ago = DateUtils.getRelativeTimeSpanString(
+                entry.lastActivityMillis, now, DateUtils.MINUTE_IN_MILLIS
+            )
+            bindFileRow(
+                row, entry.path,
+                subtitle = getString(R.string.shell_recent_subtitle, parentOf(entry.path), ago),
+                trailing = null
+            )
+            row.setOnClickListener { openFile(Paths.get(entry.path)) }
+        }
+    }
+
+    private fun fillRows(container: LinearLayout, count: Int, bind: (Int, View) -> Unit) {
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(container.context)
+        if (count == 0) {
+            container.addView(
+                inflater.inflate(R.layout.home_file_row, container, false).also {
+                    it.findViewById<TextView>(R.id.fileName).setText(R.string.home_empty)
+                    it.findViewById<View>(R.id.fileIcon).isVisible = false
+                    it.findViewById<View>(R.id.fileSubtitle).isVisible = false
+                    it.isClickable = false
+                    it.background = null
+                }
+            )
+            return
+        }
+        for (index in 0 until count) {
+            val row = inflater.inflate(R.layout.home_file_row, container, false)
+            bind(index, row)
+            container.addView(row)
+        }
+    }
+
+    private fun bindFileRow(row: View, path: String, subtitle: String, trailing: String?) {
+        row.findViewById<ImageView>(R.id.fileIcon)
+            .setImageResource(MimeType.guessFromPath(path).iconRes)
+        row.findViewById<TextView>(R.id.fileName).text = RecentPaths.name(path)
+        row.findViewById<TextView>(R.id.fileSubtitle).text = subtitle
+        row.findViewById<TextView>(R.id.fileTrailing).apply {
+            text = trailing
+            isVisible = trailing != null
+        }
+    }
+
+    private fun parentOf(path: String): String {
+        @Suppress("DEPRECATION")
+        val root = Environment.getExternalStorageDirectory().path
+        return RecentPaths.parentLabel(path, root, getString(R.string.shell_internal_storage))
+    }
+
+    private fun openFile(path: Path) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching { path.loadFileItem() }.getOrNull() }
+            if (file != null) {
+                (requireActivity() as ShellHost).openFile(file)
+            }
         }
     }
 

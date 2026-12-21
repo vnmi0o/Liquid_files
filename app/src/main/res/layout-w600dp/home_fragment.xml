@@ -6,12 +6,11 @@
   -->
 
 <!--
-  ~ Wide windows: the sidebar already lists the locations, so Home is the storage card (ring plus
-  ~ segmented bar) and a grid of category tiles.
+  ~ Wide windows: the sidebar already lists the locations, so Home is the storage section followed
+  ~ by the largest and recent files. From 1100dp wide (layout-w1100dp) these sit side by side.
   -->
 <ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/ios_background_grouped"
@@ -38,85 +37,8 @@
             android:textSize="34sp"
             android:textStyle="bold" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/home_card_background"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="20dp">
+        <include layout="@layout/home_storage_section" />
 
-            <me.zhanghai.android.files.home.StorageRingView
-                android:id="@+id/homeRing"
-                android:layout_width="104dp"
-                android:layout_height="104dp" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/homeFree"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/ios_label_primary"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/homeTotal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/ios_label_secondary"
-                    android:textSize="15sp" />
-
-                <me.zhanghai.android.files.home.SegmentedBarView
-                    android:id="@+id/homeSegments"
-                    android:layout_width="match_parent"
-                    android:layout_height="10dp"
-                    android:layout_marginTop="14dp"
-                    android:importantForAccessibility="no" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/homeUpdated"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textColor="@color/ios_label_secondary"
-                        android:textSize="13sp" />
-
-                    <ImageButton
-                        android:id="@+id/homeRefresh"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="-8dp"
-                        android:layout_marginBottom="-12dp"
-                        android:background="?selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/home_refresh"
-                        android:src="@drawable/refresh_icon_white_24dp"
-                        app:tint="@color/ios_label_secondary" />
-                </LinearLayout>
-            </LinearLayout>
-        </LinearLayout>
-
-        <TextView
-            style="@style/HomeSectionLabel"
-            android:text="@string/home_categories" />
-
-        <GridLayout
-            android:id="@+id/homeCategories"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:columnCount="@integer/home_category_columns" />
+        <include layout="@layout/home_side_cards" />
     </LinearLayout>
 </ScrollView>

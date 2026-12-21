@@ -14,6 +14,10 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import me.zhanghai.android.files.adaptive.LargeFile
+import me.zhanghai.android.files.adaptive.LargestFilesQuery
+import me.zhanghai.android.files.adaptive.RecentEntry
+import me.zhanghai.android.files.adaptive.RecentFilesQuery
 import me.zhanghai.android.files.app.application
 
 class HomeViewModel : ViewModel() {
@@ -27,6 +31,12 @@ class HomeViewModel : ViewModel() {
     private val _refreshing = MutableLiveData(false)
     val refreshing: LiveData<Boolean> get() = _refreshing
 
+    private val _recent = MutableLiveData<List<RecentEntry>>(emptyList())
+    val recent: LiveData<List<RecentEntry>> get() = _recent
+
+    private val _largest = MutableLiveData<List<LargeFile>>(emptyList())
+    val largest: LiveData<List<LargeFile>> get() = _largest
+
     private var job: Job? = null
 
     /** Shows the cached numbers straight away; a newer call cancels a scan still running. */
@@ -38,6 +48,8 @@ class HomeViewModel : ViewModel() {
                 val result = StorageScanner.scan(application)
                 preferences.edit { putString(CACHE_KEY, SnapshotCodec.encode(result)) }
                 _snapshot.postValue(result)
+                _recent.postValue(RecentFilesQuery.load(application, RECENT_COUNT))
+                _largest.postValue(LargestFilesQuery.load(application, LARGEST_COUNT))
             } finally {
                 _refreshing.postValue(false)
             }
@@ -46,6 +58,8 @@ class HomeViewModel : ViewModel() {
 
     companion object {
         const val CACHE_NAME = "home_storage_cache"
+        private const val RECENT_COUNT = 5
+        private const val LARGEST_COUNT = 5
         private const val CACHE_KEY = "snapshot"
     }
 }
