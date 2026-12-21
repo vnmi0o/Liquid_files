@@ -60,6 +60,16 @@ object GlassStyle {
     class Lens(private val droplet: LiquidGlassView) {
         private var animator: ValueAnimator? = null
 
+        /** Hidden while the pill is still opening, so the lens never shows mid-slide. */
+        fun setHidden(hidden: Boolean) {
+            droplet.animate().cancel()
+            if (hidden) {
+                droplet.alpha = 0f
+            } else {
+                droplet.animate().alpha(1f).setDuration(140).start()
+            }
+        }
+
         fun setActive(active: Boolean) {
             animator?.cancel()
             animator = ValueAnimator.ofFloat(

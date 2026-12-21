@@ -75,6 +75,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
         super.onCreate(savedInstanceState)
 
+        requestHighRefreshRate()
         setContentView(R.layout.shell)
         shellRoot = findViewById(R.id.shellRoot)
         content = findViewById(R.id.shellContent)
@@ -118,6 +119,14 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         setUpInsets()
         applySidebarVisibility(animate = false)
         applyTab(selectedTabId)
+    }
+
+    /** A request, not a guarantee: the system and the user's power settings still decide. */
+    private fun requestHighRefreshRate() {
+        val hz = DebugFlags.value("hz").toFloatOrNull() ?: HIGH_REFRESH_RATE
+        val attributes = window.attributes
+        attributes.preferredRefreshRate = hz
+        window.attributes = attributes
     }
 
     private fun createSidebarFragment() =
@@ -351,6 +360,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     }
 
     private companion object {
+        const val HIGH_REFRESH_RATE = 120f
         const val TAG_FILES = "shell_files"
         const val TAG_HOME = "shell_home"
         const val TAG_RECENTS = "shell_recents"

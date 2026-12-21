@@ -197,6 +197,9 @@ class DockCollapse(
             return
         }
         this.collapsed = collapsed
+        if (!collapsed && progress > 0f) {
+            pill.setLensHidden(true)
+        }
         animator?.cancel()
         val target = if (collapsed) 1f else 0f
         animator = ValueAnimator.ofFloat(progress, target).apply {
@@ -208,6 +211,9 @@ class DockCollapse(
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (progress == 0f) {
+                        pill.setLensHidden(false)
+                    }
                     if (wantForward && progress == 0f) {
                         startForwarding()
                     }

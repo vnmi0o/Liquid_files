@@ -23,6 +23,9 @@ interface ShellPill {
     /** Called while a finger is on the pill, so the glass can show its lens effects. */
     fun setLensActive(active: Boolean) {}
 
+    /** Hides the lens while the pill is not fully open. */
+    fun setLensHidden(hidden: Boolean) {}
+
     companion object {
         fun from(view: View?, backdrop: View): ShellPill? =
             when (view) {
@@ -72,6 +75,10 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
 
     override fun setLensActive(active: Boolean) {
         lens?.setActive(active)
+    }
+
+    override fun setLensHidden(hidden: Boolean) {
+        lens?.setHidden(hidden)
     }
 
     override fun setTabs(tabs: List<PillTabBar.Tab>) {
