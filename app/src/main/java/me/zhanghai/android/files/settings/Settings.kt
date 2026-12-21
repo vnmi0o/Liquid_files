@@ -29,7 +29,9 @@ object Settings {
     val STORAGES: SettingLiveData<List<Storage>> =
         ParcelValueSettingLiveData(
             R.string.pref_key_storages,
-            listOf(FileSystemRoot(null, true), PrimaryStorageVolume(null, true))
+            // The raw filesystem root is hidden by default: it is rarely useful and reads as a
+            // bland "0 B free" storage row. It can be shown again from the storage list.
+            listOf(FileSystemRoot(null, false), PrimaryStorageVolume(null, true))
         )
 
     val FILE_LIST_DEFAULT_DIRECTORY: SettingLiveData<Path> =

@@ -91,6 +91,7 @@ import me.zhanghai.android.files.ui.ScrollingViewOnApplyWindowInsetsListener
 import me.zhanghai.android.files.ui.SpeedDialViewOnBackPressedCallback
 import me.zhanghai.android.files.ui.ThemedFastScroller
 import me.zhanghai.android.files.ui.ToolbarActionMode
+import me.zhanghai.android.files.ui.ToolbarBubbles
 import me.zhanghai.android.files.util.DebouncedRunnable
 import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
@@ -210,9 +211,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val activity = requireActivity() as AppCompatActivity
         activity.setTitle(R.string.file_list_title)
         activity.setSupportActionBar(binding.toolbar)
+        // The large title replaces the toolbar's own title; only the action bubbles remain.
+        activity.supportActionBar?.setDisplayShowTitleEnabled(false)
         largeTitleHeader = LargeTitleHeader(
-            binding.appBarLayout, binding.toolbar, binding.toolbarFrame, binding.titleBlock,
-            binding.largeTitle, binding.largeSubtitle, binding.breadcrumbLayout
+            binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
+            binding.largeSubtitle, binding.breadcrumbLayout
         )
         // The list's width changes when the sidebar is shown or hidden, so re-derive the grid
         // span count from the measured width.
@@ -383,6 +386,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         menuBinding = MenuBinding.inflate(menu, inflater)
         menuBinding.viewSortItem.subMenu!!.setGroupDividerEnabledCompat(true)
         setUpSearchView()
+        // The toolbar creates its action menu view lazily, so style the bubbles after it exists.
+        binding.toolbar.post { ToolbarBubbles.apply(binding.toolbar) }
     }
 
     private fun setUpSearchView() {

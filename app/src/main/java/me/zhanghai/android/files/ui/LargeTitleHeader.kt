@@ -5,22 +5,26 @@
 
 package me.zhanghai.android.files.ui
 
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.TextView
-import androidx.appcompat.widget.Toolbar
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.color.MaterialColors
 
 /**
- * Drives an iOS-style large title that collapses into a pinned toolbar.
+ * Drives an iOS-style large title that collapses away.
  *
  * The header (large title, subtitle, breadcrumbs) is a scrolling child of the [AppBarLayout] and
- * the toolbar frame sits inside it. As the app bar scrolls this keeps the toolbar frame pinned to
- * the top of the screen, fades the large block out, and fades the toolbar's own small title in.
+ * the toolbar frame sits inside it. As the app bar scrolls this keeps the toolbar frame (which holds
+ * only the action bubbles) pinned to the top of the screen and fades the large block out. There is
+ * no small title: once collapsed only the floating bubbles remain.
+ *
+ * The app bar itself is transparent with a soft top fade so that the list can scroll under it.
  */
 class LargeTitleHeader(
     private val appBarLayout: AppBarLayout,
-    private val toolbar: Toolbar,
     private val toolbarFrame: View,
     private val titleBlock: View,
     private val largeTitle: TextView,
@@ -31,9 +35,8 @@ class LargeTitleHeader(
     var collapsedFraction = 0f
         private set
 
-    private var smallTitleView: TextView? = null
-
     init {
+        applyTopFade()
         appBarLayout.addOnOffsetChangedListener { _, offset -> onOffsetChanged(offset) }
         // The first layout can happen before any offset callback.
         appBarLayout.post { onOffsetChanged(appBarLayout.top.coerceAtMost(0)) }
@@ -41,9 +44,6 @@ class LargeTitleHeader(
 
     fun setTitle(title: CharSequence) {
         largeTitle.text = title
-        // The toolbar re-creates its title view lazily, so look it up again once it has the text.
-        smallTitleView = null
-        toolbar.post { applyFraction() }
     }
 
     fun setSubtitle(subtitle: CharSequence?) {
@@ -55,39 +55,34 @@ class LargeTitleHeader(
         setSubtitle(largeSubtitle.context.getString(subtitleRes))
     }
 
+    /** Solid page colour at the very top fading to nothing, so rows slide away under the bubbles. */
+    private fun applyTopFade() {
+        val surface = MaterialColors.getColor(
+            appBarLayout, com.google.android.material.R.attr.colorSurface
+        )
+        appBarLayout.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                ColorUtils.setAlphaComponent(surface, 0xF2),
+                ColorUtils.setAlphaComponent(surface, 0xB0),
+                ColorUtils.setAlphaComponent(surface, 0x00)
+            )
+        )
+    }
+
     private fun onOffsetChanged(offset: Int) {
         // The toolbar frame lives in the scrolling header; counter-translate it so it stays put.
         toolbarFrame.translationY = -offset.toFloat()
-        val range = appBarLayout.totalScrollRange
-        collapsedFraction = if (range > 0) (-offset / range.toFloat()).coerceIn(0f, 1f) else 0f
+        collapsedFraction = CollapseMath.collapsedFraction(offset, appBarLayout.totalScrollRange)
         applyFraction()
     }
 
     private fun applyFraction() {
         val f = collapsedFraction
-        // Large block fades out in the first ~60% of the collapse, breadcrumbs a bit sooner.
-        val blockAlpha = (1f - f / 0.6f).coerceIn(0f, 1f)
+        val blockAlpha = CollapseMath.blockAlpha(f)
         titleBlock.alpha = 1f
         largeTitle.alpha = blockAlpha
         largeSubtitle.alpha = blockAlpha
-        breadcrumbs.alpha = (1f - f / 0.45f).coerceIn(0f, 1f)
-        // Small title fades in over the last ~40%.
-        findSmallTitle()?.alpha = ((f - 0.6f) / 0.4f).coerceIn(0f, 1f)
-    }
-
-    private fun findSmallTitle(): TextView? {
-        smallTitleView?.let { if (it.parent === toolbar) return it }
-        val title = toolbar.title?.toString().orEmpty()
-        if (title.isEmpty()) {
-            return null
-        }
-        for (i in 0 until toolbar.childCount) {
-            val child = toolbar.getChildAt(i)
-            if (child is TextView && child.text?.toString() == title) {
-                smallTitleView = child
-                return child
-            }
-        }
-        return null
+        breadcrumbs.alpha = CollapseMath.breadcrumbAlpha(f)
     }
 }
