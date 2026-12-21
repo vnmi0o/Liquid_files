@@ -10,6 +10,8 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.util.valueCompat
 import java.io.File
 
 data class MediaFileRow(val path: String, val sizeBytes: Long, val modifiedMillis: Long)
@@ -36,6 +38,7 @@ object MediaFilesQuery {
         } else {
             MediaStore.Files.getContentUri("external")
         }
+        val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
         val rows = mutableListOf<MediaFileRow>()
         try {
             val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -57,7 +60,7 @@ object MediaFilesQuery {
             cursor?.use {
                 while (it.moveToNext() && rows.size < limit) {
                     val path = it.getString(0) ?: continue
-                    if (RecentFilesFilter.isUserVisible(path) && File(path).isFile) {
+                    if ((showHidden || RecentFilesFilter.isUserVisible(path)) && File(path).isFile) {
                         rows += MediaFileRow(path, it.getLong(1), it.getLong(2) * 1000)
                     }
                 }

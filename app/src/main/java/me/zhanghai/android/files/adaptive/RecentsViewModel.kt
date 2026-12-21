@@ -15,6 +15,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import me.zhanghai.android.files.app.application
+import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.util.valueCompat
 import java.io.File
 
 private fun loadMode(): RecentsMode =
@@ -47,8 +49,11 @@ class RecentsViewModel : ViewModel() {
         job?.cancel()
         val mode = _mode.value ?: RecentsMode.ALL
         job = viewModelScope.launch(Dispatchers.IO) {
+            val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
             val files = RecentFilesQuery.load(application, FILE_LIMIT)
-            val folders = VisitedFolders.entries().filter { File(it.path).isDirectory }
+            val folders = VisitedFolders.entries().filter {
+                (showHidden || RecentFilesFilter.isUserVisible(it.path)) && File(it.path).isDirectory
+            }
             ensureActive()
             _entries.postValue(RecentsMerger.merge(files, folders, TOTAL_LIMIT, mode))
         }

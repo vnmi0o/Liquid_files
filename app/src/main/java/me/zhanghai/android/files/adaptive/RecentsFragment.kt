@@ -12,6 +12,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -43,7 +44,8 @@ class RecentsFragment : Fragment() {
 
     private val adapter = RecentsAdapter(
         onMode = { viewModel.setMode(it) },
-        onClick = { open(it) }
+        onClick = { open(it) },
+        onLongClick = { anchor, entry -> showMenu(anchor, entry) }
     )
 
     override fun onCreateView(
@@ -85,6 +87,21 @@ class RecentsFragment : Fragment() {
         }
     }
 
+    private fun showMenu(anchor: View, entry: RecentEntry) {
+        if (entry.isDirectory) {
+            return
+        }
+        val parent = Paths.get(entry.path).parent ?: return
+        PopupMenu(requireContext(), anchor).apply {
+            menu.add(R.string.shell_open_containing_folder)
+            setOnMenuItemClickListener {
+                (requireActivity() as NavigationFragment.Listener).navigateTo(parent)
+                true
+            }
+            show()
+        }
+    }
+
     private fun openFile(path: Path) {
         viewLifecycleOwner.lifecycleScope.launch {
             val file = withContext(Dispatchers.IO) { runCatching { path.loadFileItem() }.getOrNull() }
@@ -98,6 +115,7 @@ class RecentsFragment : Fragment() {
 internal class RecentsAdapter(
     private val showTitle: Boolean = true,
     private val onMode: ((RecentsMode) -> Unit)? = null,
+    private val onLongClick: ((View, RecentEntry) -> Unit)? = null,
     private val onClick: (RecentEntry) -> Unit
 ) :
     ListAdapter<RecentsAdapter.Row, RecyclerView.ViewHolder>(RowDiff) {
@@ -136,7 +154,7 @@ internal class RecentsAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
             is Row.Title -> (holder as TitleHolder).bind(row.mode, onMode)
-            is Row.Item -> (holder as ItemHolder).bind(row.entry, onClick)
+            is Row.Item -> (holder as ItemHolder).bind(row.entry, onClick, onLongClick)
         }
     }
 
@@ -171,7 +189,11 @@ internal class RecentsAdapter(
         private val name: TextView = view.findViewById(R.id.recentName)
         private val subtitle: TextView = view.findViewById(R.id.recentSubtitle)
 
-        fun bind(entry: RecentEntry, onClick: (RecentEntry) -> Unit) {
+        fun bind(
+            entry: RecentEntry,
+            onClick: (RecentEntry) -> Unit,
+            onLongClick: ((View, RecentEntry) -> Unit)?
+        ) {
             val context = itemView.context
             @Suppress("DEPRECATION")
             val storageRoot = Environment.getExternalStorageDirectory().path
@@ -198,6 +220,15 @@ internal class RecentsAdapter(
             val color = if (entry.isDirectory) null else CategoryColors.colorForMime(context, mimeType.value)
             if (color != null) icon.setColorFilter(color) else icon.clearColorFilter()
             itemView.setOnClickListener { onClick(entry) }
+            if (onLongClick != null) {
+                itemView.setOnLongClickListener {
+                    onLongClick(itemView, entry)
+                    true
+                }
+            } else {
+                itemView.setOnLongClickListener(null)
+                itemView.isLongClickable = false
+            }
         }
     }
 

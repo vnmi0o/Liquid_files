@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.isVisible
@@ -23,12 +25,22 @@ import me.zhanghai.android.files.adaptive.MediaFilesQuery
 import me.zhanghai.android.files.adaptive.RecentEntry
 import me.zhanghai.android.files.adaptive.RecentsAdapter
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.fileProviderUri
+import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.util.createViewIntent
+import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.startActivitySafe
+import java8.nio.file.Paths
 import java.io.File
 
-/** Every file of one Home category on the device, newest first. Tap opens its folder. */
+/** Every file of one Home category on the device, newest first. Tap opens the file, long-press offers its folder. */
 class CategoryFilesActivity : AppActivity() {
-    private val adapter = RecentsAdapter(showTitle = false) { openFolderOf(it) }
+    private val adapter = RecentsAdapter(
+        showTitle = false,
+        onLongClick = { anchor, entry -> showMenu(anchor, entry) },
+        onClick = { openFile(it) }
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +75,26 @@ class CategoryFilesActivity : AppActivity() {
     override fun onSupportNavigateUp(): Boolean {
         finish()
         return true
+    }
+
+    private fun showMenu(anchor: View, entry: RecentEntry) {
+        PopupMenu(this, anchor).apply {
+            menu.add(R.string.shell_open_containing_folder)
+            setOnMenuItemClickListener {
+                openFolderOf(entry)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun openFile(entry: RecentEntry) {
+        val path = Paths.get(entry.path)
+        val mimeType = MimeType.guessFromPath(entry.path)
+        val intent = path.fileProviderUri.createViewIntent(mimeType)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            .apply { extraPath = path }
+        startActivitySafe(intent)
     }
 
     private fun openFolderOf(entry: RecentEntry) {
