@@ -30,4 +30,5 @@
     <color name="ios_category_apps">#FF8E8E93</color>
     <color name="ios_category_other">#FF48484A</color>
     <color name="ios_switch_off">#FF39393D</color>
+    <color name="ios_popup_fill">#E61C1C1E</color>
 </resources>

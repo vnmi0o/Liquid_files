@@ -3,7 +3,7 @@
 <shape
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/ios_background_card" />
+    <solid android:color="@color/ios_popup_fill" />
     <stroke
         android:width="0.5dp"
         android:color="@color/ios_separator" />

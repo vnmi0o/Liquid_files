@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.content.res.Configuration
 import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +20,7 @@ import coil.dispose
 import coil.load
 import java8.nio.file.Path
 import me.zhanghai.android.fastscroll.PopupTextProvider
+import com.google.android.material.color.MaterialColors
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.coil.AppIconPackageName
 import me.zhanghai.android.files.compat.foregroundCompat
@@ -31,6 +33,7 @@ import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
+import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
@@ -256,7 +259,13 @@ class FileListAdapter(
         holder.iconLayout.setOnClickListener { selectFile(file) }
         val iconRes = file.mimeType.iconRes
         val iconColor = if (isDirectory) {
-            null
+            FolderTint.soften(
+                MaterialColors.getColor(
+                    holder.iconImage, androidx.appcompat.R.attr.colorPrimary
+                ),
+                (holder.iconImage.resources.configuration.uiMode and
+                    Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            )
         } else {
             CategoryColors.colorForMime(holder.iconImage.context, file.mimeType.value)
         }
