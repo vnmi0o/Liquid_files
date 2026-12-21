@@ -54,26 +54,13 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
     init {
         bar.enableDynamicBackground = true
         bar.backdropSource = backdrop
-        // Strong, visible lens: a deep bevel that bends the content under the rim, a faint
-        // spectral fringe, a lit tint so the glass reads on a black page, and a cheaper capture.
-        val density = bar.resources.displayMetrics.density
-        bar.adaptiveLensScale = false
-        bar.bevelWidth = 22 * density
-        bar.refractionHeight = 30 * density
-        bar.refractionFalloff = 2f
-        bar.dispersionStrength = 0.16f
-        bar.enableSensorHighlight = true
-        bar.glassTint = 0x22FFFFFF
-        bar.downsampleScale = 3
-        bar.collectFrameStats = false
+        GlassStyle.applyNav(bar, backdrop)
+        GlassStyle.tuneDroplet(bar)
         bar.onTabSelected = { index ->
             if (!syncing) {
                 val tab = tabs[index]
                 if (onTabClickListener?.invoke(tab) == true) {
                     selectedTabId = tab.id
-                } else {
-                    // Rejected (Settings opens its own screen): put the droplet back.
-                    selectedTabId = selectedTabId
                 }
             }
         }

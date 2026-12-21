@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.transition.TransitionManager
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
@@ -38,6 +39,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private lateinit var shellRoot: ViewGroup
     private lateinit var content: ViewGroup
     private var pillTabBar: ShellPill? = null
+    private var dock: DockCollapse? = null
     private var sidebar: View? = null
 
     private lateinit var filesFragment: FileListFragment
@@ -135,19 +137,22 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             pill.view.isVisible = false
             return
         }
-        pill.setTabs(
-            listOf(
-                PillTabBar.Tab(R.id.shellTabHome, R.drawable.home_icon_white_24dp,
-                    R.string.shell_tab_home),
-                PillTabBar.Tab(R.id.shellTabFiles, R.drawable.directory_icon_white_24dp,
-                    R.string.shell_tab_files),
-                PillTabBar.Tab(R.id.shellTabRecents, R.drawable.recents_icon_white_24dp,
-                    R.string.shell_tab_recents),
-                PillTabBar.Tab(R.id.shellTabSettings, R.drawable.settings_icon_white_24dp,
-                    R.string.shell_tab_settings)
-            )
+        val tabs = listOf(
+            PillTabBar.Tab(R.id.shellTabHome, R.drawable.home_icon_white_24dp,
+                R.string.shell_tab_home),
+            PillTabBar.Tab(R.id.shellTabFiles, R.drawable.directory_icon_white_24dp,
+                R.string.shell_tab_files),
+            PillTabBar.Tab(R.id.shellTabRecents, R.drawable.recents_icon_white_24dp,
+                R.string.shell_tab_recents),
+            PillTabBar.Tab(R.id.shellTabSettings, R.drawable.settings_icon_white_24dp,
+                R.string.shell_tab_settings)
         )
+        pill.setTabs(tabs)
         pill.selectedTabId = selectedTabId
+        dock = DockCollapse(shellRoot, pill, content).also {
+            it.setTabs(tabs)
+            it.selectedTabId = selectedTabId
+        }
         pill.onTabClickListener = { tab -> selectTab(tab.id) }
         // Keep the content clear of the pill whenever the pill's size or visibility changes.
         pill.view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -175,7 +180,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             }
             // The screens behind it get the pill's height added to their bottom inset.
             content.setOnApplyWindowInsetsListener { _, insets ->
-                val extra = if (pill.isVisible) pill.height + margin else 0
+                val extra = if (pill.visibility != View.GONE) pill.height + margin else 0
                 insets.replaceSystemWindowInsets(
                     insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
                     insets.systemWindowInsetRight, insets.systemWindowInsetBottom + extra
@@ -224,6 +229,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             }
         }
         pillTabBar?.selectedTabId = tabId
+        dock?.selectedTabId = tabId
         (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
             ?.notifyDestinationChanged()
         backCallback.isEnabled = target !== filesFragment
@@ -255,6 +261,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         pillVisible = visible
         val pill = pillTabBar?.view ?: return
         pill.isVisible = visible && !isPicking
+        dock?.setHostVisible(visible && !isPicking)
         content.requestApplyInsets()
     }
 
@@ -307,6 +314,18 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     }
 
     // endregion
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        dock?.onTouch(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        // Settings is its own screen: the lens followed the finger there, and comes back here.
+        pillTabBar?.selectedTabId = selectedTabId
+    }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         if (filesFragment.onKeyShortcut(keyCode, event)) {

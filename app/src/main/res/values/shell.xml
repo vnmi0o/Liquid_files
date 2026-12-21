@@ -55,4 +55,5 @@
     <string name="navigation_section_favorites">Favorites</string>
     <string name="navigation_section_pinned">Pinned</string>
     <string name="navigation_section_locations">Locations</string>
+    <string name="shell_dock_expand">Show navigation</string>
 </resources>
