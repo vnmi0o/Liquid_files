@@ -67,6 +67,13 @@ class StorageRingView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setCenterText(text: String) {
+        if (text != centerText) {
+            centerText = text
+            invalidate()
+        }
+    }
+
     // Short sweep-in on the first data only; skipped when the system animations are off.
     private fun animateIn() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) {

@@ -165,7 +165,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             // The pill floats above the navigation bar.
             shellRoot.setOnApplyWindowInsetsListener { _, insets ->
                 val lp = pill.layoutParams as ViewGroup.MarginLayoutParams
-                val bottom = margin + insets.systemWindowInsetBottom
+                // Sits close to the gesture bar instead of floating high above it.
+                val bottom = margin / 4 + insets.systemWindowInsetBottom
                 if (lp.bottomMargin != bottom) {
                     lp.bottomMargin = bottom
                     pill.layoutParams = lp

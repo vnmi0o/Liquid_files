@@ -35,6 +35,7 @@ import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.home.CategoryBarView
 import me.zhanghai.android.files.home.HomeViewModel
 import me.zhanghai.android.files.home.SegmentedBarView
+import me.zhanghai.android.files.home.SpringNumber
 import me.zhanghai.android.files.home.StorageCategory
 import me.zhanghai.android.files.home.StorageMath
 import me.zhanghai.android.files.home.StorageRingView
@@ -59,6 +60,19 @@ class HomeFragment : Fragment() {
 
     private var snapshot: StorageSnapshot? = null
     private var refreshing = false
+
+    private val freeSpring = SpringNumber(stiffness = 90f) { bytes ->
+        if (view != null) {
+            freeText.text = getString(
+                R.string.home_free, bytes.toLong().asFileSize().formatHumanReadable(requireContext())
+            )
+        }
+    }
+    private val percentSpring = SpringNumber(stiffness = 140f, damping = 0.8f) { percent ->
+        if (view != null) {
+            ring.setCenterText("${percent.toInt().coerceIn(0, 100)}%")
+        }
+    }
 
     private val host: NavigationFragment.Listener
         get() = requireActivity() as NavigationFragment.Listener
@@ -137,7 +151,9 @@ class HomeFragment : Fragment() {
         val context = requireContext()
         val free = snapshot.freeBytes.asFileSize().formatHumanReadable(context)
         val total = snapshot.totalBytes.asFileSize().formatHumanReadable(context)
-        freeText.text = getString(R.string.home_free, free)
+        // The headline numbers glide up to their values on a spring instead of just appearing.
+        freeSpring.animateTo(snapshot.freeBytes.toFloat())
+        percentSpring.animateTo(snapshot.freePercent.toFloat())
         totalText.text = getString(R.string.home_of_total, total)
         val order = StorageCategory.values()
         val bytes = order.map { snapshot.categoryBytes[it] ?: 0L }

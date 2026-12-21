@@ -14,6 +14,7 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
@@ -57,6 +58,13 @@ class FileListShellDelegate(
             root.findViewById<TextView>(R.id.largeSubtitle),
             root.findViewById(R.id.breadcrumbLayout)
         )
+        // Progressive blur under the status bar, inside the list's own frame so the title and
+        // buttons (in the app bar above it) stay sharp.
+        val blurBand = ScrollEdgeBlur.attachTop(root.findViewById(R.id.contentLayout), recyclerView)
+        recyclerView.post { blurBand.refreshFromRootInsets() }
+        recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            blurBand.refreshFromRootInsets()
+        }
         // The list's width changes when the sidebar is shown or hidden, so re-derive the grid
         // span count from the measured width.
         recyclerView.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
