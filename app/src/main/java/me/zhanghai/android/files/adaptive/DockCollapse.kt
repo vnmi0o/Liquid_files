@@ -67,11 +67,13 @@ class DockCollapse(
     private val circle = LiquidGlassView(context).apply {
         cornerRadius = size / 2f
         GlassStyle.applyNav(this, backdrop)
+        GlassStyle.lift(this)
         val padding = size / 4
         addView(icon, FrameLayout.LayoutParams(size, size).apply {
             setMargins(0, 0, 0, 0)
         })
         icon.setPadding(padding, padding, padding, padding)
+        icon.setColorFilter(GlassStyle.glyphColor(this))
         contentDescription = context.getString(R.string.shell_dock_expand)
         isClickable = true
         isFocusable = true

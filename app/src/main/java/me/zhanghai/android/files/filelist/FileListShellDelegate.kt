@@ -56,6 +56,11 @@ class FileListShellDelegate(
         toolbar = root.findViewById(R.id.toolbar)
         recyclerView = root.findViewById(R.id.recyclerView)
         contentLayout = root.findViewById(R.id.contentLayout)
+        contentLayout.setBackgroundColor(
+            com.google.android.material.color.MaterialColors.getColor(
+                contentLayout, com.google.android.material.R.attr.colorSurface
+            )
+        )
         // The large title replaces the toolbar's own title; only the action bubbles remain.
         activity.supportActionBar?.setDisplayShowTitleEnabled(false)
         largeTitleHeader = LargeTitleHeader(
@@ -93,9 +98,14 @@ class FileListShellDelegate(
             val glass = !DebugFlags.on("opaquebubbles")
             ToolbarBubbles.apply(toolbar, glass)
             if (glass && glassBubbles == null) {
-                glassBubbles = GlassBubbles(
-                    toolbar, appBarLayout, contentLayout
+                // The capsule sits above the list's own frame, so it samples the whole screen.
+                val screen = appBarLayout.parent as View
+                screen.setBackgroundColor(
+                    com.google.android.material.color.MaterialColors.getColor(
+                        screen, com.google.android.material.R.attr.colorSurface
+                    )
                 )
+                glassBubbles = GlassBubbles(toolbar, appBarLayout, screen)
             }
             glassBubbles?.update()
         }

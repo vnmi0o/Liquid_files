@@ -7,10 +7,14 @@ package me.zhanghai.android.files.settings
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.Fragment
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
 
 class SettingsFragment : Fragment() {
@@ -24,6 +28,27 @@ class SettingsFragment : Fragment() {
         SettingsFragmentBinding.inflate(inflater, container, false)
             .also { binding = it }
             .root
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        setHasOptionsMenu(true)
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+        inflater.inflate(R.menu.settings, menu)
+        val searchView = menu.findItem(R.id.action_search).actionView as SearchView
+        searchView.queryHint = getString(R.string.settings_search_hint)
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String): Boolean = true
+
+            override fun onQueryTextChange(newText: String): Boolean {
+                (childFragmentManager.findFragmentById(R.id.preferenceFragment)
+                    as? SettingsPreferenceFragment)?.applySearch(newText)
+                return true
+            }
+        })
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)

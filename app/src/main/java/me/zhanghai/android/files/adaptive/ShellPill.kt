@@ -63,6 +63,12 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
         bar.backdropSource = backdrop
         GlassStyle.applyNav(bar, backdrop)
         lens = GlassStyle.tuneDroplet(bar)
+        GlassStyle.lift(bar)
+        if (!GlassStyle.isNight(bar)) {
+            bar.viewTreeObserver.addOnGlobalLayoutListener {
+                GlassStyle.recolorGlyphs(bar, GlassStyle.glyphColor(bar))
+            }
+        }
         bar.onTabSelected = { index ->
             if (!syncing) {
                 val tab = tabs[index]
@@ -87,7 +93,10 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
         bar.setTabs(
             tabs.map {
                 LiquidGlassTabBar.TabItem(
-                    context.getString(it.label), AppCompatResources.getDrawable(context, it.icon)
+                    context.getString(it.label),
+                    AppCompatResources.getDrawable(context, it.icon)?.mutate()?.also { icon ->
+                        icon.setTint(GlassStyle.glyphColor(bar))
+                    }
                 )
             }
         )

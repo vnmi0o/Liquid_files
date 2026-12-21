@@ -13,6 +13,39 @@ import com.example.liquidglass.LiquidGlassView
 
 /** One place for how the navigation glass looks: dark, with a deep lens and a spectral fringe. */
 object GlassStyle {
+    fun isNight(view: View): Boolean =
+        (view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** Light mode: a soft shadow separates the white glass from the white page. */
+    fun lift(view: View) {
+        if (isNight(view)) {
+            return
+        }
+        val density = view.resources.displayMetrics.density
+        view.elevation = 8 * density
+        view.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, v.width, v.height, v.height / 2f)
+            }
+        }
+        view.clipToOutline = false
+    }
+
+    /** Paints every label and icon inside the glass with [color]; the library re-colours on selection. */
+    fun recolorGlyphs(root: View, color: Int) {
+        when (root) {
+            is android.widget.TextView -> root.setTextColor(color)
+            is android.widget.ImageView -> root.setColorFilter(color)
+            is android.view.ViewGroup -> for (i in 0 until root.childCount) {
+                recolorGlyphs(root.getChildAt(i), color)
+            }
+        }
+    }
+
+    /** The colour for icons and labels that sit on the navigation glass. */
+    fun glyphColor(view: View): Int = if (isNight(view)) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt()
+
     fun applyNav(view: LiquidGlassView, backdrop: View) {
         val density = view.resources.displayMetrics.density
         view.enableDynamicBackground = !DebugFlags.on("staticglass")
@@ -23,7 +56,12 @@ object GlassStyle {
         view.refractionFalloff = 2f
         view.dispersionStrength = 0f
         view.enableSensorHighlight = true
-        view.glassTint = 0x73000000
+        if (isNight(view)) {
+            view.glassTint = 0x73000000
+        } else {
+            // Light glass in light mode, so the dock and capsule do not sit as dark slabs.
+            view.setGlassTint(0xFFFFFFFF.toInt(), 0.9f)
+        }
         view.downsampleScale = 6
         view.enableOptimizedCapture = true
         view.collectFrameStats = false
@@ -43,7 +81,7 @@ object GlassStyle {
             droplet.bevelWidth = 18 * density
             droplet.refractionHeight = 36 * density
             droplet.dispersionStrength = 0f
-            droplet.glassTint = 0x1AFFFFFF
+            droplet.glassTint = if (isNight(bar)) 0x1AFFFFFF else 0x1A000000
             droplet.scaleY = DROPLET_SCALE_Y
             bar.clipChildren = false
             (bar.parent as? ViewGroup)?.clipChildren = false

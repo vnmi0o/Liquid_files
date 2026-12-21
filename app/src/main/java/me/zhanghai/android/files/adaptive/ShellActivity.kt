@@ -79,6 +79,12 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         setContentView(R.layout.shell)
         shellRoot = findViewById(R.id.shellRoot)
         content = findViewById(R.id.shellContent)
+        // The glass samples this view; it must hold the page colour or light mode samples nothing.
+        content.setBackgroundColor(
+            com.google.android.material.color.MaterialColors.getColor(
+                content, com.google.android.material.R.attr.colorSurface
+            )
+        )
         pillTabBar = ShellPill.from(findViewById(R.id.pillTabBar), content)
         sidebar = findViewById(R.id.shellNav)
         onBackPressedDispatcher.addCallback(this, backCallback)

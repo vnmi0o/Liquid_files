@@ -61,8 +61,9 @@ class GlassBubbles(
                 android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
             // Dark glass under light icons at night, light glass under dark icons by day.
-            glassTint = if (night) 0x59000000 else 0xE6FFFFFF.toInt()
+            if (night) setGlassTint(0xFF2C2C2E.toInt(), 0.9f) else setGlassTint(0xFFFFFFFF.toInt(), 0.9f)
             enablePressEffect = false
+            GlassStyle.lift(this)
             visibility = View.GONE
         }
 

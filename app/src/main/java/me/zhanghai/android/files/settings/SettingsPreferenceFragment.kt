@@ -8,6 +8,7 @@ package me.zhanghai.android.files.settings
 import android.os.Build
 import android.os.Bundle
 import androidx.preference.Preference
+import androidx.preference.PreferenceGroup
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
@@ -29,6 +30,36 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 val activity = requireActivity() as SettingsActivity
                 activity.setApplicationLocalesPre33(locales)
             }
+        }
+    }
+
+    /** Hides the settings that do not match [query]; a blank query brings everything back. */
+    fun applySearch(query: String) {
+        val hiddenKey = getString(R.string.pref_key_material_design_3)
+        val preferences = mutableListOf<Preference>()
+        fun collect(group: PreferenceGroup) {
+            for (index in 0 until group.preferenceCount) {
+                val preference = group.getPreference(index)
+                preferences += preference
+                if (preference is PreferenceGroup) {
+                    collect(preference)
+                }
+            }
+        }
+        collect(preferenceScreen)
+        val ids = preferences.withIndex().associate { it.value to it.index }
+        val entries = preferences.map { preference ->
+            val parent = preference.parent?.takeIf { it !== preferenceScreen }
+            SettingsSearch.Entry(
+                id = ids.getValue(preference),
+                parentId = parent?.let { ids[it] },
+                isGroup = preference is PreferenceGroup,
+                text = "${preference.title ?: ""} ${preference.summary ?: ""}"
+            )
+        }
+        val visible = SettingsSearch.visibleIds(query, entries)
+        for (preference in preferences) {
+            preference.isVisible = preference.key != hiddenKey && ids.getValue(preference) in visible
         }
     }
 

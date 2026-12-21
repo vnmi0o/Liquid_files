@@ -814,4 +814,5 @@
     <string name="recents_mode_all">All</string>
     <string name="recents_mode_folders">Folders</string>
     <string name="recents_mode_files">Files</string>
+    <string name="settings_search_hint">Search settings</string>
 </resources>
