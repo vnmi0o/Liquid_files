@@ -37,7 +37,7 @@ import me.zhanghai.android.files.util.startActivitySafe
 abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.Listener {
     private lateinit var shellRoot: ViewGroup
     private lateinit var content: ViewGroup
-    private var pillTabBar: PillTabBar? = null
+    private var pillTabBar: ShellPill? = null
     private var sidebar: View? = null
 
     private lateinit var filesFragment: FileListFragment
@@ -75,7 +75,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         setContentView(R.layout.shell)
         shellRoot = findViewById(R.id.shellRoot)
         content = findViewById(R.id.shellContent)
-        pillTabBar = findViewById(R.id.pillTabBar)
+        pillTabBar = ShellPill.from(findViewById(R.id.pillTabBar), content)
         sidebar = findViewById(R.id.shellNav)
         onBackPressedDispatcher.addCallback(this, backCallback)
 
@@ -132,7 +132,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private fun setUpPill() {
         val pill = pillTabBar ?: return
         if (isPicking) {
-            pill.isVisible = false
+            pill.view.isVisible = false
             return
         }
         pill.setTabs(
@@ -150,7 +150,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         pill.selectedTabId = selectedTabId
         pill.onTabClickListener = { tab -> selectTab(tab.id) }
         // Keep the content clear of the pill whenever the pill's size or visibility changes.
-        pill.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+        pill.view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) {
                 content.requestApplyInsets()
             }
@@ -159,7 +159,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     @Suppress("DEPRECATION")
     private fun setUpInsets() {
-        val pill = pillTabBar
+        val pill = pillTabBar?.view
         if (pill != null) {
             val margin = resources.getDimensionPixelSize(R.dimen.pill_margin)
             // The pill floats above the navigation bar.
@@ -252,7 +252,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     override fun setPillVisible(visible: Boolean) {
         pillVisible = visible
-        val pill = pillTabBar ?: return
+        val pill = pillTabBar?.view ?: return
         pill.isVisible = visible && !isPicking
         content.requestApplyInsets()
     }

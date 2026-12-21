@@ -80,7 +80,10 @@ class HomeFragment : Fragment() {
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View = inflater.inflate(R.layout.home_fragment, container, false)
+    ): View {
+        val content = inflater.inflate(R.layout.home_fragment, container, false)
+        return ScrollEdgeBlur.wrapTop(content, content)
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)

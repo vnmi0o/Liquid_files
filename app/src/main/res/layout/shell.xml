@@ -18,10 +18,10 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <me.zhanghai.android.files.adaptive.PillTabBar
+    <com.example.liquidglass.LiquidGlassTabBar
         android:id="@+id/pillTabBar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/pill_height"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginStart="@dimen/pill_margin"
         android:layout_marginEnd="@dimen/pill_margin"

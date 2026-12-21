@@ -38,14 +38,17 @@ class PillTabBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : LinearLayout(context, attrs, defStyleAttr) {
+) : LinearLayout(context, attrs, defStyleAttr), ShellPill {
     class Tab(@IdRes val id: Int, @DrawableRes val icon: Int, @StringRes val label: Int)
 
+    override val view: View
+        get() = this
+
     /** Return true to make the clicked tab the selected one. */
-    var onTabClickListener: ((Tab) -> Boolean)? = null
+    override var onTabClickListener: ((Tab) -> Boolean)? = null
 
     @IdRes
-    var selectedTabId: Int = View.NO_ID
+    override var selectedTabId: Int = View.NO_ID
         set(value) {
             field = value
             for ((tab, view) in tabViews) {
@@ -81,7 +84,7 @@ class PillTabBar @JvmOverloads constructor(
         clipToPadding = false
     }
 
-    fun setTabs(tabs: List<Tab>) {
+    override fun setTabs(tabs: List<Tab>) {
         removeAllViews()
         tabViews.clear()
         for (tab in tabs) {

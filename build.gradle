@@ -26,6 +26,11 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Only the liquid glass library comes from JitPack.
+        maven {
+            url 'https://jitpack.io'
+            content { includeGroup 'com.github.QWEA0' }
+        }
     }
 }
 

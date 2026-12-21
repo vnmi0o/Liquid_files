@@ -45,7 +45,10 @@ class RecentsFragment : Fragment() {
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View = inflater.inflate(R.layout.recents_fragment, container, false)
+    ): View {
+        val content = inflater.inflate(R.layout.recents_fragment, container, false)
+        return ScrollEdgeBlur.wrapTop(content, content.findViewById(R.id.recentsList))
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
