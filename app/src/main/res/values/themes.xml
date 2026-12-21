@@ -56,6 +56,10 @@
         <item name="minTouchTargetSize">0dp</item>
 
         <item name="colorAppBarSurface">?colorSurface</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LiquidFiles.BottomSheet</item>
+        <item name="popupMenuStyle">@style/Widget.LiquidFiles.PopupMenu</item>
+        <item name="listPopupWindowStyle">@style/Widget.LiquidFiles.PopupMenu.ListPopupWindow</item>
     </style>
     <style name="Theme.MaterialFiles" parent="Base.Theme.MaterialFiles" />
 

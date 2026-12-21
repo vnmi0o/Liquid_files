@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+
+    <style name="ShapeAppearance.LiquidFiles.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="MaterialAlertDialog.LiquidFiles" parent="MaterialAlertDialog.MaterialComponents">
+        <item name="shapeAppearance">@style/ShapeAppearance.LiquidFiles.Dialog</item>
+        <item name="backgroundInsetStart">24dp</item>
+        <item name="backgroundInsetEnd">24dp</item>
+    </style>
+
+    <style name="MaterialAlertDialog.LiquidFiles.Title.Text" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+        <item name="android:textAppearance">@style/TextAppearance.LiquidFiles.Title</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="ThemeOverlay.LiquidFiles.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.LiquidFiles.Title.Text</item>
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.LiquidFiles</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
+    </style>
+
+    <style name="Widget.LiquidFiles.DialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">?colorOnSurface</item>
+    </style>
+
+    <style name="ShapeAppearance.LiquidFiles.BottomSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="Widget.LiquidFiles.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/ShapeAppearance.LiquidFiles.BottomSheet</item>
+    </style>
+
+    <style name="ThemeOverlay.LiquidFiles.BottomSheet" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.LiquidFiles.BottomSheet</item>
+    </style>
+
+    <style name="Widget.LiquidFiles.PopupMenu" parent="Widget.MaterialComponents.PopupMenu">
+        <item name="android:popupBackground">@drawable/ios_popup_background</item>
+        <item name="android:popupElevation">12dp</item>
+    </style>
+
+    <style name="Widget.LiquidFiles.PopupMenu.Overflow" parent="Widget.MaterialComponents.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/ios_popup_background</item>
+        <item name="android:popupElevation">12dp</item>
+    </style>
+
+    <style name="Widget.LiquidFiles.PopupMenu.ContextMenu" parent="Widget.MaterialComponents.PopupMenu.ContextMenu">
+        <item name="android:popupBackground">@drawable/ios_popup_background</item>
+        <item name="android:popupElevation">12dp</item>
+    </style>
+
+    <style name="Widget.LiquidFiles.PopupMenu.ListPopupWindow" parent="Widget.MaterialComponents.PopupMenu.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/ios_popup_background</item>
+        <item name="android:popupElevation">12dp</item>
+    </style>
+</resources>
