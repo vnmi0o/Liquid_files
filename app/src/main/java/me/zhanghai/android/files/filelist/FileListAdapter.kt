@@ -270,11 +270,14 @@ class FileListAdapter(
             CategoryColors.colorForMime(holder.iconImage.context, file.mimeType.value)
         }
         holder.iconImage.apply {
-            isVisible = true
+            isVisible = !(isDirectory && holder.directoryThumbnailImage != null)
             setImageResource(iconRes)
             if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
         }
-        holder.directoryThumbnailImage?.isVisible = isDirectory
+        holder.directoryThumbnailImage?.apply {
+            isVisible = isDirectory
+            if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
+        }
         holder.thumbnailOutlineView?.isVisible = !isDirectory
         val supportsThumbnail = file.supportsThumbnail
         val shouldLoadThumbnailIcon = supportsThumbnail && holder.thumbnailIconImage != null &&

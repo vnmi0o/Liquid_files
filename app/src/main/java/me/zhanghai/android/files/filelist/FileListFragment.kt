@@ -247,6 +247,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
 
         val viewLifecycleOwner = viewLifecycleOwner
+        SearchKeyboardBackHandler(
+            binding.root, requireActivity().onBackPressedDispatcher
+        ) { viewModel.isSearchViewExpanded }.also { callback ->
+            addOnBackPressedCallback(callback)
+            viewModel.searchViewExpandedLiveData.observe(viewLifecycleOwner) { callback.update() }
+        }
         addOnBackPressedCallback(
             object : OnBackPressedCallback(false) {
                 override fun handleOnBackPressed() {
@@ -573,6 +579,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 binding.errorText.text = error
             }
         }
+        EmptyStateStyle.apply(binding.emptyView as TextView, isSearching)
         binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
         if (files != null) {
             updateAdapterFileList()
