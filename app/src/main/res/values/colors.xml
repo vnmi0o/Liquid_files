@@ -21,7 +21,7 @@
 
     <!-- iOS-style monochrome: the accent is the label colour itself (near-black on light, white on
          dark) rather than a hue. -->
-    <color name="color_primary_light">#1C1C1E</color>
+    <color name="color_primary_light">#000000</color>
     <color name="color_primary_dark">#FFFFFF</color>
     <color name="color_primary">@color/color_primary_light</color>
 

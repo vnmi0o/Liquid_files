@@ -13,10 +13,12 @@
     <color name="ios_background_grouped">#FFF2F2F7</color>
     <color name="ios_background_card">#FFFFFFFF</color>
     <color name="ios_label_primary">#FF000000</color>
-    <color name="ios_label_secondary">#993C3C43</color>
-    <color name="ios_label_tertiary">#4D3C3C43</color>
-    <color name="ios_separator">#4D3C3C43</color>
-    <color name="ios_fill">#33787880</color>
+    <!-- Neutral (pure black at alpha) rather than Apple's blue-tinted #3C3C43: the product look is
+         strictly black and white. -->
+    <color name="ios_label_secondary">#99000000</color>
+    <color name="ios_label_tertiary">#4D000000</color>
+    <color name="ios_separator">#1F000000</color>
+    <color name="ios_fill">#14000000</color>
     <color name="ios_ripple">#14000000</color>
     <color name="ios_error">#FFFF3B30</color>
 

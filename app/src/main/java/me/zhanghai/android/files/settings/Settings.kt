@@ -11,11 +11,11 @@ import java8.nio.file.Path
 import java8.nio.file.Paths
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
-import me.zhanghai.android.files.compat.EnvironmentCompat2
 import me.zhanghai.android.files.filelist.FileSortOptions
 import me.zhanghai.android.files.filelist.FileViewType
 import me.zhanghai.android.files.filelist.OpenApkDefaultAction
 import me.zhanghai.android.files.navigation.BookmarkDirectory
+import me.zhanghai.android.files.navigation.ScreenshotsDirectory
 import me.zhanghai.android.files.navigation.StandardDirectorySettings
 import me.zhanghai.android.files.provider.root.RootStrategy
 import me.zhanghai.android.files.storage.FileSystemRoot
@@ -142,13 +142,13 @@ object Settings {
             R.string.pref_key_bookmark_directories, listOf(
                 BookmarkDirectory(
                     application.getString(R.string.settings_bookmark_directory_screenshots),
+                    // Samsung keeps screenshots in DCIM/Screenshots, stock Android in
+                    // Pictures/Screenshots, so pick whichever exists.
                     Paths.get(
-                        File(
+                        ScreenshotsDirectory.resolve(
                             @Suppress("DEPRECATION")
-                            Environment.getExternalStoragePublicDirectory(
-                                Environment.DIRECTORY_PICTURES
-                            ), EnvironmentCompat2.DIRECTORY_SCREENSHOTS
-                        ).absolutePath
+                            Environment.getExternalStorageDirectory().absolutePath
+                        ) { File(it).isDirectory }
                     )
                 )
             )

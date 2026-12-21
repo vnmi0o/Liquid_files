@@ -29,6 +29,14 @@
         <item name="colorSecondaryVariant">?colorSecondary</item>
         <item name="colorSurface">@color/color_surface</item>
         <item name="colorOnSurface">@color/ios_label_primary</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="textAppearanceHeadline6">@style/TextAppearance.LiquidFiles.Title</item>
+        <item name="textAppearanceSubtitle1">@style/TextAppearance.LiquidFiles.Body</item>
+        <item name="textAppearanceSubtitle2">@style/TextAppearance.LiquidFiles.Headline</item>
+        <item name="textAppearanceBody1">@style/TextAppearance.LiquidFiles.Body</item>
+        <item name="textAppearanceBody2">@style/TextAppearance.LiquidFiles.Subhead</item>
+        <item name="textAppearanceCaption">@style/TextAppearance.LiquidFiles.Caption</item>
+        <item name="textAppearanceButton">@style/TextAppearance.LiquidFiles.Button</item>
         <item name="colorError">@color/ios_error</item>
         <item name="android:textColorPrimary">@color/ios_label_primary</item>
         <item name="android:textColorSecondary">@color/ios_label_secondary</item>
