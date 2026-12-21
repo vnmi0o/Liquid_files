@@ -12,9 +12,9 @@ import android.widget.ImageButton
 import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
+import com.example.liquidglass.LiquidGlassView
 import com.google.android.material.appbar.AppBarLayout
 import me.zhanghai.android.files.adaptive.GlassStyle
-import me.zhanghai.android.files.adaptive.GpuGlassView
 
 /**
  * Glass behind the toolbar's buttons: one capsule under the action buttons and a circle under the
@@ -51,15 +51,14 @@ class GlassBubbles(
         toolbar.post { update() }
     }
 
-    private fun newGlass(): GpuGlassView =
-        GpuGlassView(toolbar.context).apply {
-            backdrop = this@GlassBubbles.backdrop
-            GlassStyle.applyGpu(this)
+    private fun newGlass(): LiquidGlassView =
+        LiquidGlassView(toolbar.context).apply {
+            GlassStyle.applyNav(this, backdrop)
             val density = resources.displayMetrics.density
-            bevelPx = 12 * density
-            refractionPx = 8 * density
-            tintColor = 0x59000000
-            blurPx = 4 * density
+            bevelWidth = 14 * density
+            refractionHeight = 18 * density
+            glassTint = 0x59000000
+            enablePressEffect = false
             visibility = View.GONE
         }
 
@@ -77,7 +76,7 @@ class GlassBubbles(
         place(circle, navigation, circle = true)
     }
 
-    private fun place(glass: GpuGlassView, anchor: View?, circle: Boolean) {
+    private fun place(glass: LiquidGlassView, anchor: View?, circle: Boolean) {
         if (anchor == null) {
             glass.visibility = View.GONE
             return
@@ -96,7 +95,7 @@ class GlassBubbles(
             lp.height = height
             glass.layoutParams = lp
         }
-        glass.cornerRadiusPx = height / 2f
+        glass.cornerRadius = height / 2f
         glass.translationX = left.toFloat()
         glass.translationY = top.toFloat()
         glass.visibility = View.VISIBLE

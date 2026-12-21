@@ -18,7 +18,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <me.zhanghai.android.files.adaptive.GpuGlassTabBar
+    <com.example.liquidglass.LiquidGlassTabBar
         android:id="@+id/pillTabBar"
         android:layout_width="match_parent"
         android:layout_height="@dimen/pill_height"

@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.liquidglass.ScrollEdgeBlurView
 
 /**
  * Progressive blur over the top edge: content scrolling up fades from sharp to blurred under the
@@ -50,18 +51,13 @@ object ScrollEdgeBlur {
         if (DebugFlags.on("noblur")) {
             return Band(parent, View(context), 0)
         }
-        // The band must not be inside what it blurs: use the child of [parent] that holds the list.
-        var source: View = scroller
-        while (source.parent !== parent && source.parent is View) {
-            source = source.parent as View
-        }
-        val blur = GpuGlassView(context).apply {
-            backdrop = source
-            fadeTop = true
-            blurPx = MAX_BLUR_RADIUS_DP * density
+        val blur = ScrollEdgeBlurView(context).apply {
+            edge = ScrollEdgeBlurView.Edge.TOP
+            maxBlurRadius = MAX_BLUR_RADIUS_DP * density
         }
         val band = Band(parent, blur, (EXTRA_BAND_DP * density).toInt())
         parent.addView(blur, band.params())
+        blur.bindScrollView(scroller)
         return band
     }
 
