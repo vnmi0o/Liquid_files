@@ -17,6 +17,11 @@ abstract class NavigationItem {
 
     fun getIcon(context: Context): Drawable = context.getDrawableCompat(iconRes!!)
 
+    fun getIconOrNull(context: Context): Drawable? = iconRes?.let { context.getDrawableCompat(it) }
+
+    open val isHeader: Boolean
+        get() = false
+
     @get:DrawableRes
     protected abstract val iconRes: Int?
 

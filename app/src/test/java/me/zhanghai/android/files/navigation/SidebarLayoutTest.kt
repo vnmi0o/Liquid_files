@@ -1,0 +1,63 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.navigation
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SidebarLayoutTest {
+    private fun header(section: SidebarSection) = "#${section.name}"
+
+    private fun assemble(
+        favorites: List<String> = emptyList(),
+        pinned: List<String> = emptyList(),
+        locations: List<String> = emptyList(),
+        menu: List<String> = emptyList()
+    ) = SidebarLayout.assemble(favorites, pinned, locations, menu, ::header)
+
+    @Test
+    fun fullSidebar_hasSectionsInOrderThenDividerAndMenu() {
+        val result = assemble(
+            favorites = listOf("DCIM", "Downloads"), pinned = listOf("Screenshots"),
+            locations = listOf("Internal storage", "Add storage"), menu = listOf("Settings", "About")
+        )
+        assertEquals(
+            listOf(
+                "#FAVORITES", "DCIM", "Downloads", "#PINNED", "Screenshots", "#LOCATIONS",
+                "Internal storage", "Add storage", null, "Settings", "About"
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun emptyPinned_hidesItsHeader() {
+        val result = assemble(favorites = listOf("DCIM"), locations = listOf("Internal storage"))
+        assertEquals(listOf("#FAVORITES", "DCIM", "#LOCATIONS", "Internal storage"), result)
+    }
+
+    @Test
+    fun emptyFavorites_hidesItsHeader() {
+        val result = assemble(pinned = listOf("Work"), locations = listOf("Internal storage"))
+        assertEquals(listOf("#PINNED", "Work", "#LOCATIONS", "Internal storage"), result)
+    }
+
+    @Test
+    fun menuOnly_hasNoLeadingDivider() {
+        assertEquals(listOf("Settings"), assemble(menu = listOf("Settings")))
+    }
+
+    @Test
+    fun nothingAtAll_isEmpty() {
+        assertEquals(emptyList<String?>(), assemble())
+    }
+
+    @Test
+    fun noMenu_hasNoTrailingDivider() {
+        val result = assemble(locations = listOf("Internal storage"))
+        assertEquals(listOf("#LOCATIONS", "Internal storage"), result)
+    }
+}

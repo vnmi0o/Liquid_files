@@ -37,29 +37,46 @@ import me.zhanghai.android.files.util.valueCompat
 
 val navigationItems: List<NavigationItem?>
     get() =
-        mutableListOf<NavigationItem?>().apply {
-            addAll(storageItems)
-            if (Environment::class.supportsExternalStorageManager()) {
-                // Starting with R, we can get read/write access to non-primary storage volumes with
-                // MANAGE_EXTERNAL_STORAGE. However before R, we only have read-only access to them
-                // and need to use the Storage Access Framework instead, so hide them in this case
-                // to avoid confusion.
-                addAll(storageVolumeItems)
+        SidebarLayout.assemble(
+            favorites = standardDirectoryItems,
+            pinned = bookmarkDirectoryItems,
+            locations = mutableListOf<NavigationItem>().apply {
+                addAll(storageItems)
+                if (Environment::class.supportsExternalStorageManager()) {
+                    // Non-primary volumes are only writable with MANAGE_EXTERNAL_STORAGE (R+).
+                    addAll(storageVolumeItems)
+                }
+                add(AddStorageItem())
+            },
+            menu = menuItems
+        ) { section ->
+            when (section) {
+                SidebarSection.FAVORITES ->
+                    SectionHeaderItem(
+                        R.string.navigation_section_favorites, R.drawable.star_icon_white_24dp
+                    )
+                SidebarSection.PINNED ->
+                    SectionHeaderItem(
+                        R.string.navigation_section_pinned, R.drawable.pin_icon_white_24dp
+                    )
+                SidebarSection.LOCATIONS ->
+                    SectionHeaderItem(R.string.navigation_section_locations, null)
             }
-            add(AddStorageItem())
-            val standardDirectoryItems = standardDirectoryItems
-            if (standardDirectoryItems.isNotEmpty()) {
-                add(null)
-                addAll(standardDirectoryItems)
-            }
-            val bookmarkDirectoryItems = bookmarkDirectoryItems
-            if (bookmarkDirectoryItems.isNotEmpty()) {
-                add(null)
-                addAll(bookmarkDirectoryItems)
-            }
-            add(null)
-            addAll(menuItems)
         }
+
+private class SectionHeaderItem(
+    @StringRes private val titleRes: Int,
+    @DrawableRes override val iconRes: Int?
+) : NavigationItem() {
+    override val id: Long = -titleRes.toLong()
+
+    override val isHeader: Boolean
+        get() = true
+
+    override fun getTitle(context: Context): String = context.getString(titleRes)
+
+    override fun onClick(listener: Listener) {}
+}
 
 private val storageItems: List<NavigationItem>
     @Size(min = 0)

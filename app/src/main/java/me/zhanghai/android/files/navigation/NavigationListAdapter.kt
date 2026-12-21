@@ -28,6 +28,7 @@ import me.zhanghai.android.files.compat.obtainStyledAttributesCompat
 import me.zhanghai.android.files.compat.setTextAppearanceCompat
 import me.zhanghai.android.files.compat.use
 import me.zhanghai.android.files.databinding.NavigationDividerItemBinding
+import me.zhanghai.android.files.databinding.NavigationHeaderItemBinding
 import me.zhanghai.android.files.databinding.NavigationItemBinding
 import me.zhanghai.android.files.ui.AutoMirrorDrawable
 import me.zhanghai.android.files.ui.SimpleAdapter
@@ -155,7 +156,12 @@ class NavigationListAdapter(
         getItem(position)?.id ?: list.subList(0, position).count { it == null }.toLong()
 
     override fun getItemViewType(position: Int): Int {
-        val viewType = if (getItem(position) != null) ViewType.ITEM else ViewType.DIVIDER
+        val item = getItem(position)
+        val viewType = when {
+            item == null -> ViewType.DIVIDER
+            item.isHeader -> ViewType.HEADER
+            else -> ViewType.ITEM
+        }
         return viewType.ordinal
     }
 
@@ -197,6 +203,21 @@ class NavigationListAdapter(
                     )
                     binding.subtitleText.setTextColor(viewAttributes.itemSubtitleTextColor)
                 }
+            ViewType.HEADER ->
+                HeaderHolder(
+                    NavigationHeaderItemBinding.inflate(
+                        parent.context.layoutInflater, parent, false
+                    )
+                ).apply {
+                    val horizontal = viewAttributes.itemHorizontalPadding +
+                        parent.resources.getDimensionPixelSize(R.dimen.navigation_header_extra_inset)
+                    binding.root.updatePaddingRelative(
+                        horizontal,
+                        parent.resources.getDimensionPixelSize(R.dimen.navigation_header_top_padding),
+                        horizontal,
+                        parent.resources.getDimensionPixelSize(R.dimen.navigation_header_bottom_padding)
+                    )
+                }
             ViewType.DIVIDER ->
                 DividerHolder(
                     NavigationDividerItemBinding.inflate(
@@ -236,6 +257,15 @@ class NavigationListAdapter(
                 binding.titleText.text = item.getTitle(binding.titleText.context)
                 binding.subtitleText.text = item.getSubtitle(binding.subtitleText.context)
             }
+            ViewType.HEADER -> {
+                val item = getItem(position)!!
+                val text = (holder as HeaderHolder).binding.headerText
+                text.text = item.getTitle(text.context)
+                val icon = item.getIconOrNull(text.context)?.mutate()
+                icon?.setTint(text.currentTextColor)
+                text.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+                text.compoundDrawablesRelative[0]?.setBounds(0, 0, text.lineHeight, text.lineHeight)
+            }
             ViewType.DIVIDER -> {}
         }
     }
@@ -264,8 +294,13 @@ class NavigationListAdapter(
 
     private enum class ViewType {
         ITEM,
+        HEADER,
         DIVIDER
     }
+
+    private class HeaderHolder(
+        val binding: NavigationHeaderItemBinding
+    ) : RecyclerView.ViewHolder(binding.root)
 
     private class ItemHolder(val binding: NavigationItemBinding) : RecyclerView.ViewHolder(
         binding.root
