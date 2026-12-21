@@ -87,3 +87,33 @@ class RecentsMergerTest {
         assertEquals(emptyList<RecentEntry>(), RecentsMerger.merge(emptyList(), emptyList(), 10))
     }
 }
+
+class RecentsMergerModeTest {
+    private val file = RecentEntry("/a/file.txt", false, 100)
+    private val newerFile = RecentEntry("/a/new.txt", false, 300)
+    private val folder = RecentEntry("/a/folder", true, 200)
+
+    @Test
+    fun allShowsFilesAndFoldersNewestFirst() {
+        val result = RecentsMerger.merge(listOf(file, newerFile), listOf(folder), 10, RecentsMode.ALL)
+        assertEquals(listOf(newerFile, folder, file), result)
+    }
+
+    @Test
+    fun foldersModeDropsFiles() {
+        val result = RecentsMerger.merge(listOf(file, newerFile), listOf(folder), 10, RecentsMode.FOLDERS)
+        assertEquals(listOf(folder), result)
+    }
+
+    @Test
+    fun filesModeDropsFolders() {
+        val result = RecentsMerger.merge(listOf(file, newerFile), listOf(folder), 10, RecentsMode.FILES)
+        assertEquals(listOf(newerFile, file), result)
+    }
+
+    @Test
+    fun modeStillRespectsTheLimit() {
+        val result = RecentsMerger.merge(listOf(file, newerFile), listOf(folder), 1, RecentsMode.FILES)
+        assertEquals(listOf(newerFile), result)
+    }
+}

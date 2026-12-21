@@ -5,16 +5,46 @@
   ~ All Rights Reserved.
   -->
 
-<TextView
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="@dimen/screen_edge_margin"
-    android:paddingTop="56dp"
-    android:paddingEnd="@dimen/screen_edge_margin"
-    android:paddingBottom="8dp"
-    android:accessibilityHeading="true"
-    android:text="@string/shell_tab_recents"
-    android:textColor="?android:textColorPrimary"
-    android:textSize="34sp"
-    android:textStyle="bold" />
+    android:orientation="vertical">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/screen_edge_margin"
+        android:paddingTop="56dp"
+        android:paddingEnd="@dimen/screen_edge_margin"
+        android:paddingBottom="8dp"
+        android:accessibilityHeading="true"
+        android:text="@string/shell_tab_recents"
+        android:textColor="?android:textColorPrimary"
+        android:textSize="34sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_edge_margin_minus_12dp"
+        android:paddingEnd="@dimen/screen_edge_margin"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/recentsModeAll"
+            style="@style/Widget.LiquidFiles.RecentsMode"
+            android:text="@string/recents_mode_all" />
+
+        <TextView
+            android:id="@+id/recentsModeFolders"
+            style="@style/Widget.LiquidFiles.RecentsMode"
+            android:text="@string/recents_mode_folders" />
+
+        <TextView
+            android:id="@+id/recentsModeFiles"
+            style="@style/Widget.LiquidFiles.RecentsMode"
+            android:text="@string/recents_mode_files" />
+    </LinearLayout>
+</LinearLayout>

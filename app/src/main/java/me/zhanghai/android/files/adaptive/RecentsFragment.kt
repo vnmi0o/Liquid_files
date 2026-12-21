@@ -26,6 +26,7 @@ import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.google.android.material.color.MaterialColors
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.guessFromPath
@@ -39,7 +40,10 @@ class RecentsFragment : Fragment() {
     private lateinit var list: RecyclerView
     private lateinit var emptyText: TextView
 
-    private val adapter = RecentsAdapter(onClick = { open(it) })
+    private val adapter = RecentsAdapter(
+        onMode = { viewModel.setMode(it) },
+        onClick = { open(it) }
+    )
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -57,6 +61,7 @@ class RecentsFragment : Fragment() {
         emptyText = view.findViewById(R.id.recentsEmpty)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        viewModel.mode.observe(viewLifecycleOwner) { adapter.setMode(it) }
         viewModel.entries.observe(viewLifecycleOwner) {
             adapter.submit(it)
             emptyText.isVisible = it.isEmpty()
@@ -91,18 +96,28 @@ class RecentsFragment : Fragment() {
 
 internal class RecentsAdapter(
     private val showTitle: Boolean = true,
+    private val onMode: ((RecentsMode) -> Unit)? = null,
     private val onClick: (RecentEntry) -> Unit
 ) :
     ListAdapter<RecentsAdapter.Row, RecyclerView.ViewHolder>(RowDiff) {
 
+    private var mode = RecentsMode.ALL
+    private var entries = emptyList<RecentEntry>()
+
+    fun setMode(mode: RecentsMode) {
+        this.mode = mode
+        submit(entries)
+    }
+
     sealed class Row {
-        object Title : Row()
+        data class Title(val mode: RecentsMode) : Row()
         data class Item(val entry: RecentEntry) : Row()
     }
 
     fun submit(entries: List<RecentEntry>) {
+        this.entries = entries
         val items = entries.map { Row.Item(it) }
-        submitList(if (showTitle) listOf(Row.Title) + items else items)
+        submitList(if (showTitle) listOf(Row.Title(mode)) + items else items)
     }
 
     override fun getItemViewType(position: Int): Int =
@@ -111,17 +126,43 @@ internal class RecentsAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == TYPE_TITLE) {
-            object : RecyclerView.ViewHolder(
-                inflater.inflate(R.layout.recents_title_item, parent, false)
-            ) {}
+            TitleHolder(inflater.inflate(R.layout.recents_title_item, parent, false))
         } else {
             ItemHolder(inflater.inflate(R.layout.recents_item, parent, false))
         }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        val row = getItem(position) as? Row.Item ?: return
-        (holder as ItemHolder).bind(row.entry, onClick)
+        when (val row = getItem(position)) {
+            is Row.Title -> (holder as TitleHolder).bind(row.mode, onMode)
+            is Row.Item -> (holder as ItemHolder).bind(row.entry, onClick)
+        }
+    }
+
+    private class TitleHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val buttons = mapOf(
+            RecentsMode.ALL to view.findViewById<TextView>(R.id.recentsModeAll),
+            RecentsMode.FOLDERS to view.findViewById<TextView>(R.id.recentsModeFolders),
+            RecentsMode.FILES to view.findViewById<TextView>(R.id.recentsModeFiles)
+        )
+
+        fun bind(mode: RecentsMode, onMode: ((RecentsMode) -> Unit)?) {
+            for ((buttonMode, button) in buttons) {
+                val selected = buttonMode == mode
+                button.isSelected = selected
+                button.setTextColor(
+                    MaterialColors.getColor(
+                        button,
+                        if (selected) {
+                            com.google.android.material.R.attr.colorOnSurface
+                        } else {
+                            android.R.attr.textColorSecondary
+                        }
+                    )
+                )
+                button.setOnClickListener { onMode?.invoke(buttonMode) }
+            }
+        }
     }
 
     private class ItemHolder(view: View) : RecyclerView.ViewHolder(view) {
