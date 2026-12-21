@@ -37,6 +37,10 @@ object StorageScanner {
             }
         } catch (e: SecurityException) {
             measured.clear()
+        } catch (e: IllegalArgumentException) {
+            measured.clear()
+        } catch (e: UnsupportedOperationException) {
+            measured.clear()
         }
         val categories = StorageMath.categories(total, free, measured, appsMeasured = false)
         return StorageSnapshot(total, free, categories, nowMillis)

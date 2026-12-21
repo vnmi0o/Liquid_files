@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import me.zhanghai.android.files.app.application
 import java.io.File
@@ -27,6 +28,7 @@ class RecentsViewModel : ViewModel() {
         job = viewModelScope.launch(Dispatchers.IO) {
             val files = RecentFilesQuery.load(application, FILE_LIMIT)
             val folders = VisitedFolders.entries().filter { File(it.path).isDirectory }
+            ensureActive()
             _entries.postValue(RecentsMerger.merge(files, folders, TOTAL_LIMIT))
         }
     }

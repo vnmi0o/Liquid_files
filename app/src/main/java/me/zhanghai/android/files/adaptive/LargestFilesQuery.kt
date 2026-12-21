@@ -13,7 +13,8 @@ data class LargeFile(val path: String, val sizeBytes: Long)
 object LargestList {
     /** The [limit] biggest files, biggest first, each path once. */
     fun top(files: List<LargeFile>, limit: Int): List<LargeFile> =
-        files.distinctBy { it.path }.sortedByDescending { it.sizeBytes }.take(limit.coerceAtLeast(0))
+        files.groupBy { it.path }.values.map { copies -> copies.maxByOrNull { it.sizeBytes }!! }
+            .sortedByDescending { it.sizeBytes }.take(limit.coerceAtLeast(0))
 }
 
 object LargestFilesQuery {

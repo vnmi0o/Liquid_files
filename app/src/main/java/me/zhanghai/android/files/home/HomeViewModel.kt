@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.zhanghai.android.files.adaptive.LargeFile
 import me.zhanghai.android.files.adaptive.LargestFilesQuery
@@ -45,13 +47,21 @@ class HomeViewModel : ViewModel() {
         _refreshing.value = true
         job = viewModelScope.launch(Dispatchers.IO) {
             try {
+                // The queries are blocking, so a cancelled scan only notices at these checks.
                 val result = StorageScanner.scan(application)
+                ensureActive()
                 preferences.edit { putString(CACHE_KEY, SnapshotCodec.encode(result)) }
                 _snapshot.postValue(result)
-                _recent.postValue(RecentFilesQuery.load(application, RECENT_COUNT))
-                _largest.postValue(LargestFilesQuery.load(application, LARGEST_COUNT))
+                val recent = RecentFilesQuery.load(application, RECENT_COUNT)
+                val largest = LargestFilesQuery.load(application, LARGEST_COUNT)
+                ensureActive()
+                _recent.postValue(recent)
+                _largest.postValue(largest)
             } finally {
-                _refreshing.postValue(false)
+                // A newer refresh owns the flag once this one has been cancelled.
+                if (isActive) {
+                    _refreshing.postValue(false)
+                }
             }
         }
     }

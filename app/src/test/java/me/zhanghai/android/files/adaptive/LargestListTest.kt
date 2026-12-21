@@ -30,6 +30,12 @@ class LargestListTest {
     }
 
     @Test
+    fun samePath_keepsTheLargestCopy() {
+        val result = LargestList.top(listOf(file("/a", 1), file("/a", 9), file("/b", 5)), 10)
+        assertEquals(listOf(file("/a", 9), file("/b", 5)), result)
+    }
+
+    @Test
     fun nonPositiveLimit_isEmpty() {
         assertEquals(emptyList<LargeFile>(), LargestList.top(listOf(file("/a", 1)), 0))
         assertEquals(emptyList<LargeFile>(), LargestList.top(listOf(file("/a", 1)), -3))

@@ -30,7 +30,12 @@ object MediaFilesQuery {
         }
         val fetch = limit * OVERFETCH
         val projection = arrayOf(DATA, SIZE, MODIFIED)
-        val uri = MediaStore.Files.getContentUri("external")
+        // Same volume as the Home storage numbers (StatFs measures the primary one).
+        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Files.getContentUri("external")
+        }
         val rows = mutableListOf<MediaFileRow>()
         try {
             val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -58,6 +63,10 @@ object MediaFilesQuery {
                 }
             }
         } catch (e: SecurityException) {
+            return emptyList()
+        } catch (e: IllegalArgumentException) {
+            return emptyList()
+        } catch (e: UnsupportedOperationException) {
             return emptyList()
         }
         return rows
