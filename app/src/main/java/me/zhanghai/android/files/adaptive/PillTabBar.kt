@@ -114,7 +114,7 @@ class PillTabBar @JvmOverloads constructor(
                 (6 * density).toInt())
             setTextColor(tint)
             TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                this, 9, 11, 1, TypedValue.COMPLEX_UNIT_SP
+                this, 6, 11, 1, TypedValue.COMPLEX_UNIT_SP
             )
             compoundDrawablePadding = (2 * density).toInt()
             val icon = ContextCompat.getDrawable(context, tab.icon)!!.mutate()

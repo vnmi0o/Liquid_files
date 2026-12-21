@@ -97,16 +97,18 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     add(R.id.shellContent, recentsFragment, TAG_RECENTS)
                 }
                 if (hasSidebar) {
-                    val sidebarFragment = NavigationFragment().apply {
-                        arguments = bundleOf(NavigationFragment.ARG_DESTINATIONS to true)
-                    }
-                    add(R.id.shellNav, sidebarFragment, TAG_SIDEBAR)
+                    add(R.id.shellNav, createSidebarFragment(), TAG_SIDEBAR)
                 }
             }
         } else {
             filesFragment = fragmentManager.findFragmentByTag(TAG_FILES) as FileListFragment
             homeFragment = fragmentManager.findFragmentByTag(TAG_HOME) ?: HomeFragment()
             recentsFragment = fragmentManager.findFragmentByTag(TAG_RECENTS) ?: RecentsFragment()
+            // The activity may have been created compact (no sidebar container) and recreated
+            // wide, for example by rotating a phone; the sidebar then has never been added.
+            if (hasSidebar && fragmentManager.findFragmentByTag(TAG_SIDEBAR) == null) {
+                fragmentManager.commit { add(R.id.shellNav, createSidebarFragment(), TAG_SIDEBAR) }
+            }
         }
 
         setUpPill()
@@ -114,6 +116,11 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         applySidebarVisibility(animate = false)
         applyTab(selectedTabId)
     }
+
+    private fun createSidebarFragment() =
+        NavigationFragment().apply {
+            arguments = bundleOf(NavigationFragment.ARG_DESTINATIONS to true)
+        }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
