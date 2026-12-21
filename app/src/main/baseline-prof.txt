@@ -1,0 +1,6 @@
+# Compiled ahead of time on install so the first launch skips the interpreter.
+HSPLme/zhanghai/android/files/**->**(**)**
+Lme/zhanghai/android/files/**;
+HSPLcom/example/liquidglass/**->**(**)**
+Lcom/example/liquidglass/**;
+HSPLcom/google/android/material/**->**(**)**
