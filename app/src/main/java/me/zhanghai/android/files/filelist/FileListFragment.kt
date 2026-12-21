@@ -248,10 +248,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
         val viewLifecycleOwner = viewLifecycleOwner
         SearchKeyboardBackHandler(
-            binding.root, requireActivity().onBackPressedDispatcher
+            binding.root, requireActivity(), ::collapseSearchView
         ) { viewModel.isSearchViewExpanded }.also { callback ->
             addOnBackPressedCallback(callback)
             viewModel.searchViewExpandedLiveData.observe(viewLifecycleOwner) { callback.update() }
+            viewLifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                    callback.detach()
+                }
+            })
         }
         addOnBackPressedCallback(
             object : OnBackPressedCallback(false) {

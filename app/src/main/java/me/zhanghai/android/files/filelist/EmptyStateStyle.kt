@@ -16,6 +16,7 @@ import me.zhanghai.android.files.R
 
 object EmptyStateStyle {
     private const val VARIANT_ALPHA = 0.6f
+    private const val ICON_SIZE_DP = 96
 
     @StringRes
     fun textRes(isSearching: Boolean): Int =
@@ -26,6 +27,10 @@ object EmptyStateStyle {
         val onSurface = MaterialColors.getColor(view, MaterialR.attr.colorOnSurface)
         val variant = ColorUtils.setAlphaComponent(onSurface, (VARIANT_ALPHA * 255).toInt())
         view.setTextColor(variant)
+        val size = (ICON_SIZE_DP * view.resources.displayMetrics.density).toInt()
+        val top = TextViewCompat.getCompoundDrawablesRelative(view)[1]?.mutate()
+        top?.setBounds(0, 0, size, size)
+        TextViewCompat.setCompoundDrawablesRelative(view, null, top, null, null)
         TextViewCompat.setCompoundDrawableTintList(view, ColorStateList.valueOf(variant))
     }
 }
