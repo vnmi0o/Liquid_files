@@ -50,6 +50,7 @@ import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.FavoriteFolders
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.compat.checkSelfPermissionCompat
@@ -840,6 +841,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menu.findItem(R.id.action_extract).isVisible = areAllFilesArchiveFiles
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
+            val areAllFilesDirectories = files.all { it.attributes.isDirectory }
+            menu.findItem(R.id.action_pin_selected).isVisible = areAllFilesDirectories
+            menu.findItem(R.id.action_favorite_selected).isVisible = areAllFilesDirectories
         }
         if (!overlayActionMode.isActive) {
             binding.appBarLayout.setExpanded(true)
@@ -891,6 +895,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             R.id.action_share -> {
                 shareFiles(viewModel.selectedFiles)
+                true
+            }
+            R.id.action_pin_selected -> {
+                viewModel.selectedFiles.forEach {
+                    BookmarkDirectories.add(BookmarkDirectory(null, it.path))
+                }
+                showToast(R.string.file_add_bookmark_success)
+                viewModel.clearSelectedFiles()
+                true
+            }
+            R.id.action_favorite_selected -> {
+                FavoriteFolders.add(viewModel.selectedFiles.map { it.path })
+                showToast(R.string.file_add_favorite_success)
+                viewModel.clearSelectedFiles()
                 true
             }
             R.id.action_select_all -> {
@@ -1320,6 +1338,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     override fun addBookmark(file: FileItem) {
         addBookmark(file.path)
+    }
+
+    override fun addFavorite(file: FileItem) {
+        FavoriteFolders.add(listOf(file.path))
+        showToast(R.string.file_add_favorite_success)
     }
 
     private fun addBookmark() {

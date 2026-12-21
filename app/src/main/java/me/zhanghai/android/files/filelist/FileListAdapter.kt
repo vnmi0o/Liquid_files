@@ -335,6 +335,7 @@ class FileListAdapter(
         menu.findItem(R.id.action_extract).isVisible = file.isArchiveFile
         menu.findItem(R.id.action_archive).isVisible = !isArchivePath
         menu.findItem(R.id.action_add_bookmark).isVisible = isDirectory
+        menu.findItem(R.id.action_add_favorite).isVisible = isDirectory
         holder.popupMenu.setOnMenuItemClickListener {
             when (it.itemId) {
                 R.id.action_open_with -> {
@@ -375,6 +376,10 @@ class FileListAdapter(
                 }
                 R.id.action_add_bookmark -> {
                     listener.addBookmark(file)
+                    true
+                }
+                R.id.action_add_favorite -> {
+                    listener.addFavorite(file)
                     true
                 }
                 R.id.action_create_shortcut -> {
@@ -481,6 +486,7 @@ class FileListAdapter(
         fun shareFile(file: FileItem)
         fun copyPath(file: FileItem)
         fun addBookmark(file: FileItem)
+        fun addFavorite(file: FileItem)
         fun createShortcut(file: FileItem)
         fun showPropertiesDialog(file: FileItem)
     }

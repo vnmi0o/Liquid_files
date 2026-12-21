@@ -806,4 +806,8 @@
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>
+    <string name="file_item_action_add_favorite">Add to Favorites</string>
+    <string name="file_list_select_action_pin">Pin folders</string>
+    <string name="file_list_select_action_favorite">Add to Favorites</string>
+    <string name="file_add_favorite_success">Added to Favorites</string>
 </resources>

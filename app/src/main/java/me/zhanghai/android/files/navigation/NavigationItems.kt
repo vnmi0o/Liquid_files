@@ -38,7 +38,7 @@ import me.zhanghai.android.files.util.valueCompat
 val navigationItems: List<NavigationItem?>
     get() =
         SidebarLayout.assemble(
-            favorites = standardDirectoryItems,
+            favorites = standardDirectoryItems + favoriteFolderItems,
             pinned = bookmarkDirectoryItems,
             locations = mutableListOf<NavigationItem>().apply {
                 addAll(storageItems)
