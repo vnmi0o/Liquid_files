@@ -50,8 +50,6 @@ import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
-import me.zhanghai.android.files.adaptive.ShellHost
-import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.compat.checkSelfPermissionCompat
@@ -84,7 +82,6 @@ import me.zhanghai.android.files.terminal.Terminal
 import me.zhanghai.android.files.ui.AppBarLayoutExpandHackListener
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
 import me.zhanghai.android.files.ui.FixQueryChangeSearchView
-import me.zhanghai.android.files.ui.LargeTitleHeader
 import me.zhanghai.android.files.ui.OverlayToolbarActionMode
 import me.zhanghai.android.files.ui.PersistentBarLayout
 import me.zhanghai.android.files.ui.PersistentBarLayoutToolbarActionMode
@@ -92,7 +89,6 @@ import me.zhanghai.android.files.ui.ScrollingViewOnApplyWindowInsetsListener
 import me.zhanghai.android.files.ui.SpeedDialViewOnBackPressedCallback
 import me.zhanghai.android.files.ui.ThemedFastScroller
 import me.zhanghai.android.files.ui.ToolbarActionMode
-import me.zhanghai.android.files.ui.ToolbarBubbles
 import me.zhanghai.android.files.util.DebouncedRunnable
 import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
@@ -165,10 +161,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var binding: Binding
 
-    private val shellHost: ShellHost?
-        get() = activity as? ShellHost
-
-    private lateinit var largeTitleHeader: LargeTitleHeader
+    private val shell = FileListShellDelegate(this, { viewModel }, { updateSpanCount() })
 
     private lateinit var menuBinding: MenuBinding
 
@@ -212,23 +205,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val activity = requireActivity() as AppCompatActivity
         activity.setTitle(R.string.file_list_title)
         activity.setSupportActionBar(binding.toolbar)
-        // The large title replaces the toolbar's own title; only the action bubbles remain.
-        activity.supportActionBar?.setDisplayShowTitleEnabled(false)
-        largeTitleHeader = LargeTitleHeader(
-            binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
-            binding.largeSubtitle, binding.breadcrumbLayout
-        )
-        // The list's width changes when the sidebar is shown or hidden, so re-derive the grid
-        // span count from the measured width.
-        binding.recyclerView.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft && viewModel.viewType == FileViewType.GRID) {
-                updateSpanCount()
-            }
-        }
-        if (shellHost?.hasSidebar == true) {
-            binding.toolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
-            binding.toolbar.setNavigationContentDescription(R.string.shell_toggle_sidebar)
-        }
+        shell.attach(binding.root, activity)
         overlayActionMode = OverlayToolbarActionMode(binding.overlayToolbar, binding.toolbar)
         bottomActionMode = PersistentBarLayoutToolbarActionMode(
             binding.persistentBarLayout, binding.bottomBarLayout, binding.bottomToolbar
@@ -387,8 +364,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         menuBinding = MenuBinding.inflate(menu, inflater)
         menuBinding.viewSortItem.subMenu!!.setGroupDividerEnabledCompat(true)
         setUpSearchView()
-        // The toolbar creates its action menu view lazily, so style the bubbles after it exists.
-        binding.toolbar.post { ToolbarBubbles.apply(binding.toolbar) }
+        shell.onMenuInflated()
     }
 
     private fun setUpSearchView() {
@@ -448,7 +424,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                shellHost?.toggleSidebar()
+                shell.toggleSidebar()
                 true
             }
             R.id.action_view_list -> {
@@ -564,52 +540,23 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onCurrentPathChanged(path: Path) {
-        if (viewModel.pickOptions == null) {
-            VisitedFolders.record(path)
-        }
-        updateTitle()
+        shell.onPathChanged(path)
         updateOverlayToolbar()
         updateBottomToolbar()
     }
 
     private fun onSearchViewExpandedChanged(expanded: Boolean) {
         updateViewSortMenuItems()
-        // The search field takes over the toolbar, so fold the large title away while searching.
-        binding.appBarLayout.setExpanded(!expanded, true)
-    }
-
-    /**
-     * The large title is the current folder's name (or the picker's prompt); the small toolbar
-     * title, which fades in as the large one collapses, shows the same text.
-     */
-    private fun updateTitle() {
-        val pickOptions = viewModel.pickOptions
-        val title = if (pickOptions != null) {
-            val count = if (pickOptions.allowMultiple) Int.MAX_VALUE else 1
-            when (pickOptions.mode) {
-                PickOptions.Mode.OPEN_FILE ->
-                    getQuantityString(R.plurals.file_list_title_open_file, count)
-                PickOptions.Mode.CREATE_FILE -> getString(R.string.file_list_title_create_file)
-                PickOptions.Mode.OPEN_DIRECTORY ->
-                    getQuantityString(R.plurals.file_list_title_open_directory, count)
-            }
-        } else {
-            val path = viewModel.currentPath
-            val name = NavigationRootMapLiveData.valueCompat[path]?.getName(requireContext())
-                ?: path.name
-            if (name.isNullOrEmpty()) getString(R.string.file_list_title) else name
-        }
-        requireActivity().title = title
-        largeTitleHeader.setTitle(title)
+        shell.onSearchExpandedChanged(expanded)
     }
 
     private fun onFileListChanged(stateful: Stateful<List<FileItem>>) {
         val files = stateful.value
         val isSearching = viewModel.searchState.isSearching
         when {
-            stateful is Failure -> largeTitleHeader.setSubtitle(R.string.error)
-            stateful is Loading && !isSearching -> largeTitleHeader.setSubtitle(R.string.loading)
-            else -> largeTitleHeader.setSubtitle(getSubtitle(files!!))
+            stateful is Failure -> shell.setSubtitle(R.string.error)
+            stateful is Loading && !isSearching -> shell.setSubtitle(R.string.loading)
+            else -> shell.setSubtitle(getSubtitle(files!!))
         }
         val hasFiles = !files.isNullOrEmpty()
         binding.swipeRefreshLayout.isRefreshing = stateful is Loading && (hasFiles || isSearching)
@@ -674,15 +621,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         layoutManager.spanCount = when (viewModel.viewType) {
             FileViewType.LIST -> 1
             FileViewType.GRID -> {
-                // Measure the actual list when it is laid out, so that the sidebar being shown or
-                // hidden is accounted for; fall back to the window width before first layout.
-                val width = binding.recyclerView.width
-                val widthDp = if (width > 0) {
-                    (width / resources.displayMetrics.density).toInt()
-                } else {
-                    resources.configuration.screenWidthDp
-                }
-                (widthDp / 180).coerceAtLeast(2)
+                (shell.listWidthDp() / 180).coerceAtLeast(2)
             }
         }
     }
@@ -800,7 +739,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onPickOptionsChanged(pickOptions: PickOptions?) {
-        updateTitle()
+        shell.updateTitle()
         updateSelectAllMenuItem()
         updateOverlayToolbar()
         updateBottomToolbar()
@@ -1108,8 +1047,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 .isEnabled = !isCurrentPathReadOnly
         }
         if (!bottomActionMode.isActive) {
-            // The paste / pick bar owns the bottom edge while it is showing.
-            shellHost?.setPillVisible(false)
+            shell.setPillVisible(false)
             bottomActionMode.start(object : ToolbarActionMode.Callback {
                 override fun onToolbarNavigationIconClicked(toolbarActionMode: ToolbarActionMode) {
                     onBottomToolbarNavigationIconClicked()
@@ -1167,7 +1105,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
 
     private fun onBottomActionModeFinished() {
-        shellHost?.setPillVisible(true)
+        shell.setPillVisible(true)
         val pickOptions = viewModel.pickOptions
         if (pickOptions == null) {
             viewModel.clearPasteState()
@@ -1667,10 +1605,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val toolbar: Toolbar,
         val overlayToolbar: Toolbar,
         val breadcrumbLayout: BreadcrumbLayout,
-        val toolbarFrame: View,
-        val titleBlock: View,
-        val largeTitle: TextView,
-        val largeSubtitle: TextView,
         val contentLayout: ViewGroup,
         val progress: ProgressBar,
         val errorText: TextView,
@@ -1698,9 +1632,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 return Binding(
                     bindingRoot, includeBinding.persistentBarLayout, appBarBinding.appBarLayout,
                     appBarBinding.toolbar, appBarBinding.overlayToolbar,
-                    appBarBinding.breadcrumbLayout, appBarBinding.toolbarFrame,
-                    appBarBinding.titleBlock, appBarBinding.largeTitle,
-                    appBarBinding.largeSubtitle, contentBinding.contentLayout,
+                    appBarBinding.breadcrumbLayout, contentBinding.contentLayout,
                     contentBinding.progress, contentBinding.errorText, contentBinding.emptyView,
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
