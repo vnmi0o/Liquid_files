@@ -1,0 +1,36 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.home
+
+object CategoryClassifier {
+    private val archiveTypes = setOf(
+        "application/zip", "application/x-zip-compressed", "application/x-rar-compressed",
+        "application/vnd.rar", "application/x-7z-compressed", "application/x-tar",
+        "application/gzip", "application/x-gzip", "application/x-bzip2", "application/x-xz",
+        "application/zstd"
+    )
+    private val documentTypes = setOf(
+        "application/pdf", "application/msword", "application/rtf", "application/epub+zip"
+    )
+    private val documentPrefixes = listOf(
+        "text/", "application/vnd.ms-", "application/vnd.openxmlformats-officedocument.",
+        "application/vnd.oasis.opendocument."
+    )
+
+    /** The category a file of this MIME type is counted under, or null when it has none. */
+    fun classify(mimeType: String?): StorageCategory? {
+        val type = mimeType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        return when {
+            type.startsWith("image/") -> StorageCategory.IMAGES
+            type.startsWith("video/") -> StorageCategory.VIDEOS
+            type.startsWith("audio/") -> StorageCategory.AUDIO
+            type in archiveTypes -> StorageCategory.ARCHIVES
+            type in documentTypes || documentPrefixes.any { type.startsWith(it) } ->
+                StorageCategory.DOCUMENTS
+            else -> null
+        }
+    }
+}

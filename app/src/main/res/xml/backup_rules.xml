@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="external" path="crash-logs" />
     <exclude domain="file" path="crash-logs" />
+    <exclude domain="sharedpref" path="home_storage_cache.xml" />
 </full-backup-content>
