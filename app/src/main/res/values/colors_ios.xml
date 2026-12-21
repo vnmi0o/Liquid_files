@@ -28,4 +28,7 @@
     <color name="ios_accent_pink">#FFFF2D55</color>
     <color name="ios_accent_purple">#FFAF52DE</color>
     <color name="ios_accent_teal">#FF5AC8FA</color>
+
+    <color name="ios_category_apps">#FF8E8E93</color>
+    <color name="ios_category_other">#FFAEAEB2</color>
 </resources>

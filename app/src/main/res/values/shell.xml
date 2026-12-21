@@ -14,6 +14,17 @@
     <dimen name="navigation_header_top_padding">20dp</dimen>
     <dimen name="navigation_header_bottom_padding">6dp</dimen>
 
+    <style name="HomeSectionLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:textColor">@color/ios_label_secondary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+
     <string name="shell_tab_home">Home</string>
     <string name="shell_tab_files">Files</string>
     <string name="shell_tab_recents">Recents</string>
@@ -21,6 +32,21 @@
     <string name="shell_recents_empty">Files you change and folders you open show up here</string>
     <string name="shell_internal_storage">Internal storage</string>
     <string name="shell_recent_subtitle">%1$s · %2$s</string>
+    <string name="home_free">%1$s free</string>
+    <string name="home_ring_free">free</string>
+    <string name="home_of_total">of %1$s</string>
+    <string name="home_updated">Updated %1$s</string>
+    <string name="home_updating">Updating…</string>
+    <string name="home_refresh">Refresh storage numbers</string>
+    <string name="home_categories">Categories</string>
+    <string name="home_category_images">Images</string>
+    <string name="home_category_videos">Videos</string>
+    <string name="home_category_audio">Audio</string>
+    <string name="home_category_documents">Documents</string>
+    <string name="home_category_archives">Archives</string>
+    <string name="home_category_apps">Apps &amp; other</string>
+    <string name="home_category_other">Other</string>
+    <string name="home_ring_description">%1$d%% of storage free, %2$s free of %3$s</string>
     <string name="shell_toggle_sidebar">Show or hide the sidebar</string>
     <string name="navigation_section_favorites">Favorites</string>
     <string name="navigation_section_pinned">Pinned</string>
