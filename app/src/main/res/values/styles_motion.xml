@@ -21,33 +21,4 @@
         <item name="android:windowEnterAnimation">@anim/ios_toolbar_popup_enter</item>
         <item name="android:windowExitAnimation">@anim/ios_toolbar_popup_exit</item>
     </style>
-
-    <!-- Chosen at runtime by ui/AnchoredPopupMotion, which animates the entrance itself. -->
-    <style name="Animation.IosPopup.Anchored">
-        <item name="android:windowEnterAnimation">@null</item>
-    </style>
-
-    <style name="Animation.IosPopup.Anchored.TopLeft">
-        <item name="android:windowExitAnimation">@anim/ios_popup_exit_top_left</item>
-    </style>
-
-    <style name="Animation.IosPopup.Anchored.TopCenter">
-        <item name="android:windowExitAnimation">@anim/ios_popup_exit_top_center</item>
-    </style>
-
-    <style name="Animation.IosPopup.Anchored.TopRight">
-        <item name="android:windowExitAnimation">@anim/ios_popup_exit_top_right</item>
-    </style>
-
-    <style name="Animation.IosPopup.Anchored.BottomLeft">
-        <item name="android:windowExitAnimation">@anim/ios_popup_exit_bottom_left</item>
-    </style>
-
-    <style name="Animation.IosPopup.Anchored.BottomCenter">
-        <item name="android:windowExitAnimation">@anim/ios_popup_exit_bottom_center</item>
-    </style>
-
-    <style name="Animation.IosPopup.Anchored.BottomRight">
-        <item name="android:windowExitAnimation">@anim/ios_popup_exit_bottom_right</item>
-    </style>
 </resources>

@@ -83,10 +83,10 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
             }
             if (!inRun) {
                 inRun = true
-                runTop = child.top.toFloat()
+                runTop = child.top + child.translationY
                 runStartsAbove = i == 0 && pos > 0 && adapter.getItem(pos - 1) !is PreferenceCategory
             }
-            runBottom = child.bottom.toFloat()
+            runBottom = child.bottom + child.translationY
         }
         val last = parent.childCount - 1
         val lastPos = if (last >= 0) parent.getChildAdapterPosition(parent.getChildAt(last)) else -1
@@ -100,7 +100,7 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
             if (pos == RecyclerView.NO_POSITION || nextPos == RecyclerView.NO_POSITION) continue
             if (adapter.getItem(pos) is PreferenceCategory
                 || adapter.getItem(nextPos) is PreferenceCategory) continue
-            val y = child.bottom.toFloat()
+            val y = child.bottom + child.translationY
             canvas.drawLine(child.left + dividerStart(child), y, parent.width - inset.toFloat(), y, dividerPaint)
         }
     }

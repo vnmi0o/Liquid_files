@@ -12,9 +12,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.RenderNode
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import androidx.annotation.RequiresApi
 import kotlin.math.roundToInt
 
 /**
@@ -23,7 +27,7 @@ import kotlin.math.roundToInt
  * the real glass does not flash.
  */
 @SuppressLint("ViewConstructor")
-class DockMorphView(context: Context) : View(context) {
+class DockMorphView(context: Context, private val backdrop: View) : View(context) {
     private val density = resources.displayMetrics.density
     private val night = GlassStyle.isNight(this)
     private val fillColor = if (night) 0xF02A2A2E.toInt() else 0xE6FFFFFF.toInt()
@@ -46,6 +50,21 @@ class DockMorphView(context: Context) : View(context) {
     private var blobs = emptyList<DockMorph.Blob>()
     private var icons = emptyList<Pair<Drawable, DockMorph.Icon>>()
     private var strength = 0f
+
+    // Frosted glass under the drops (Android 12+): the content is re-referenced, not re-rendered,
+    // blurred on the GPU and clipped to the liquid shape. Only runs during the transition.
+    private val frost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        RenderNode("dockMorph").apply {
+            val radius = FROST_BLUR_DP * density
+            setRenderEffect(
+                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+            )
+        }
+    } else {
+        null
+    }
+    private val frostTint = if (night) 0xB3242428.toInt() else 0xCCFFFFFF.toInt()
+    private val pathBounds = RectF()
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -103,7 +122,11 @@ class DockMorphView(context: Context) : View(context) {
             fill.setShadowLayer(10 * density, 0f, 3 * density, shadowAlpha shl 24)
         }
         rim.alpha = (Color.alpha(rimColor) * strength).roundToInt()
-        canvas.drawPath(path, fill)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated) {
+            drawFrost(canvas)
+        } else {
+            canvas.drawPath(path, fill)
+        }
         canvas.drawPath(path, rim)
         for ((drawable, icon) in icons) {
             val alpha = (255 * strength * icon.alpha).roundToInt()
@@ -118,5 +141,38 @@ class DockMorphView(context: Context) : View(context) {
             drawable.alpha = alpha
             drawable.draw(canvas)
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun drawFrost(canvas: Canvas) {
+        val node = frost ?: return
+        path.computeBounds(pathBounds, true)
+        val pad = (FROST_BLUR_DP * density).roundToInt()
+        val left = pathBounds.left.toInt() - pad
+        val top = pathBounds.top.toInt() - pad
+        val right = pathBounds.right.toInt() + pad
+        val bottom = pathBounds.bottom.toInt() + pad
+        if (right <= left || bottom <= top) {
+            return
+        }
+        node.setPosition(left, top, right, bottom)
+        val recording = node.beginRecording()
+        try {
+            recording.translate((backdrop.left - left).toFloat(), (backdrop.top - top).toFloat())
+            backdrop.draw(recording)
+        } finally {
+            node.endRecording()
+        }
+        node.alpha = strength
+        val save = canvas.save()
+        canvas.clipPath(path)
+        canvas.drawRenderNode(node)
+        canvas.drawColor((frostTint and 0xFFFFFF) or
+            ((Color.alpha(frostTint) * strength).roundToInt() shl 24))
+        canvas.restoreToCount(save)
+    }
+
+    private companion object {
+        const val FROST_BLUR_DP = 10
     }
 }

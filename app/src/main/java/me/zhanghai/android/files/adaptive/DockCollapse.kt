@@ -99,7 +99,7 @@ class DockCollapse(
         setOnClickListener { setCollapsed(false) }
     }
 
-    private val morph = DockMorphView(context).apply { visibility = View.GONE }
+    private val morph = DockMorphView(context, backdrop).apply { visibility = View.GONE }
 
     init {
         val margin = context.resources.getDimensionPixelSize(R.dimen.pill_margin)
@@ -419,8 +419,8 @@ class DockCollapse(
     private companion object {
         const val SCROLL_THRESHOLD_DP = 50
         const val HOLD_MS = 130L
-        const val COLLAPSE_MS = 540L
-        const val EXPAND_MS = 620L
+        const val COLLAPSE_MS = 280L
+        const val EXPAND_MS = 320L
         const val COLLAPSE_OVERSHOOT = 0.06f
         const val EXPAND_OVERSHOOT = 0.1f
         const val FADE_IN = 0.12f

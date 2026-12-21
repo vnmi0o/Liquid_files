@@ -12,11 +12,26 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
+    <!-- Before the app bar so that the glass layer lands between the list and the buttons. -->
+    <me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
+        android:id="@+id/settingsContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <fragment
+            android:id="@+id/preferenceFragment"
+            android:name="me.zhanghai.android.files.settings.SettingsPreferenceFragment"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout>
+
     <me.zhanghai.android.files.ui.CoordinatorAppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/ios_background_grouped"
+        android:background="@android:color/transparent"
+        android:elevation="2dp"
+        android:outlineProvider="none"
         android:theme="?actionBarTheme"
         android:stateListAnimator="@null"
         app:liftOnScroll="false">
@@ -75,15 +90,4 @@
             </FrameLayout>
         </FrameLayout>
     </me.zhanghai.android.files.ui.CoordinatorAppBarLayout>
-
-    <me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <fragment
-            android:id="@+id/preferenceFragment"
-            android:name="me.zhanghai.android.files.settings.SettingsPreferenceFragment"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-    </me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

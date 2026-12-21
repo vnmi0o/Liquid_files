@@ -9,7 +9,10 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceCategory android:title="@string/settings_interface_title">
+    <PreferenceCategory
+        android:title="@string/settings_interface_title"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
 
         <me.zhanghai.android.files.settings.LocalePreference
             android:key="@string/pref_key_locale"
@@ -61,7 +64,10 @@
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/settings_behavior_title">
+    <PreferenceCategory
+        android:title="@string/settings_behavior_title"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
 
         <me.zhanghai.android.files.settings.DefaultDirectoryPreference
             android:key="@string/pref_key_file_list_default_directory"

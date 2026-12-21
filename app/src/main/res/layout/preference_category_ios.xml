@@ -5,10 +5,9 @@
     android:id="@android:id/title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="16dp"
-    android:paddingTop="24dp"
+    android:paddingStart="20dp"
+    android:paddingTop="20dp"
     android:paddingEnd="16dp"
-    android:paddingBottom="8dp"
-    android:textAppearance="?textAppearanceCaption"
-    android:textColor="?android:textColorSecondary"
-    android:textStyle="bold" />
+    android:paddingBottom="6dp"
+    android:textColor="@color/ios_label_secondary"
+    android:textSize="13sp" />

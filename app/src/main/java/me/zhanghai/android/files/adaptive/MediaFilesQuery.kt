@@ -14,7 +14,12 @@ import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
 import java.io.File
 
-data class MediaFileRow(val path: String, val sizeBytes: Long, val modifiedMillis: Long)
+data class MediaFileRow(
+    val path: String,
+    val sizeBytes: Long,
+    val modifiedMillis: Long,
+    val durationMillis: Long = 0
+)
 
 object MediaFilesQuery {
     const val SIZE = MediaStore.Files.FileColumns.SIZE
@@ -26,12 +31,23 @@ object MediaFilesQuery {
      * Blocking; call off the main thread. Newest or biggest first depending on [sortColumn];
      * stale entries, dot-files and other apps' private storage are skipped. Empty without access.
      */
-    fun load(context: Context, selection: String, sortColumn: String, limit: Int): List<MediaFileRow> {
+    fun load(
+        context: Context,
+        selection: String,
+        sortColumn: String,
+        limit: Int,
+        withDuration: Boolean = false
+    ): List<MediaFileRow> {
         if (limit <= 0) {
             return emptyList()
         }
-        val fetch = limit * OVERFETCH
-        val projection = arrayOf(DATA, SIZE, MODIFIED)
+        val fetch = (limit.toLong() * OVERFETCH).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val hasDuration = withDuration && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val projection = if (hasDuration) {
+            arrayOf(DATA, SIZE, MODIFIED, MediaStore.MediaColumns.DURATION)
+        } else {
+            arrayOf(DATA, SIZE, MODIFIED)
+        }
         // Same volume as the Home storage numbers (StatFs measures the primary one).
         val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -39,11 +55,14 @@ object MediaFilesQuery {
             MediaStore.Files.getContentUri("external")
         }
         val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
+        // Hidden folders must be excluded by the query itself: caches there can hold many times
+        // more files than the user's own, and would fill a limited result entirely.
+        val query = if (showHidden) selection else "($selection) AND $DATA NOT LIKE '%/.%'"
         val rows = mutableListOf<MediaFileRow>()
         try {
             val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val args = Bundle().apply {
-                    putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                    putString(ContentResolver.QUERY_ARG_SQL_SELECTION, query)
                     putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(sortColumn))
                     putInt(
                         ContentResolver.QUERY_ARG_SORT_DIRECTION,
@@ -54,14 +73,15 @@ object MediaFilesQuery {
                 context.contentResolver.query(uri, projection, args, null)
             } else {
                 context.contentResolver.query(
-                    uri, projection, selection, null, "$sortColumn DESC LIMIT $fetch"
+                    uri, projection, query, null, "$sortColumn DESC LIMIT $fetch"
                 )
             }
             cursor?.use {
                 while (it.moveToNext() && rows.size < limit) {
                     val path = it.getString(0) ?: continue
                     if ((showHidden || RecentFilesFilter.isUserVisible(path)) && File(path).isFile) {
-                        rows += MediaFileRow(path, it.getLong(1), it.getLong(2) * 1000)
+                        val duration = if (hasDuration) it.getLong(3) else 0L
+                        rows += MediaFileRow(path, it.getLong(1), it.getLong(2) * 1000, duration)
                     }
                 }
             }

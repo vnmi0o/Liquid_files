@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <item name="glass_toolbar_menu_installed" type="id" />
+    <item name="glass_fab_glass" type="id" />
+</resources>

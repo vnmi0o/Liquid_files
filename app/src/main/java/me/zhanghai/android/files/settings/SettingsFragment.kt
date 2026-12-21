@@ -13,9 +13,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
+import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.LargeTitleHeader
 
 class SettingsFragment : Fragment() {
@@ -63,5 +65,9 @@ class SettingsFragment : Fragment() {
             binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
             binding.largeSubtitle, binding.breadcrumbPlaceholder
         ).setTitle(getString(R.string.settings_title))
+        GlassScreen.attach(
+            binding.toolbar, binding.appBarLayout, binding.settingsContent,
+            ContextCompat.getColor(activity, R.color.ios_background_grouped)
+        )
     }
 }

@@ -19,6 +19,7 @@ import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.GlassBubbles
 import me.zhanghai.android.files.ui.LargeTitleHeader
 import me.zhanghai.android.files.ui.RowDividerDecoration
@@ -80,6 +81,11 @@ class FileListShellDelegate(
         }
         recyclerView.addItemDecoration(
             RowDividerDecoration(fragment.requireContext()) { viewModel.viewType == FileViewType.LIST }
+        )
+        // Bottom only: the top edge belongs to pull-to-refresh.
+        BounceOverscroll.attach(
+            recyclerView, top = false,
+            followers = listOf(root.findViewById(R.id.emptyView), root.findViewById(R.id.errorText))
         )
         // The list's width changes when the sidebar is shown or hidden, so re-derive the grid
         // span count from the measured width.

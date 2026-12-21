@@ -33,7 +33,6 @@ import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
-import me.zhanghai.android.files.ui.AnchoredPopupMotion
 import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -42,6 +41,7 @@ import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
+import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
@@ -208,8 +208,9 @@ class FileListAdapter(
             popupMenu = PopupMenu(menuButton.context, menuButton)
                 .apply { inflate(R.menu.file_item) }
             menuButton.setOnClickListener {
-                popupMenu.show()
-                AnchoredPopupMotion.animate(menuButton)
+                GlassMenu.show(menuButton, popupMenu.menu) {
+                    popupMenu.menu.performIdentifierAction(it.itemId, 0)
+                }
             }
         }
     }

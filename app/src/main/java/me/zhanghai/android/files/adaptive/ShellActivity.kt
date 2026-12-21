@@ -5,6 +5,14 @@
 
 package me.zhanghai.android.files.adaptive
 
+import com.google.android.material.appbar.AppBarLayout
+import androidx.recyclerview.widget.RecyclerView
+import androidx.core.widget.NestedScrollView
+import androidx.core.view.children
+import android.widget.ScrollView
+import android.view.ViewConfiguration
+import android.view.HapticFeedbackConstants
+import android.graphics.Rect
 import android.content.Intent
 import android.os.Bundle
 import android.transition.TransitionManager
@@ -390,7 +398,70 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         dock?.onTouch(event)
-        return super.dispatchTouchEvent(event)
+        val reselected = trackReselect(event)
+        val handled = super.dispatchTouchEvent(event)
+        if (reselected) {
+            onTabReselected()
+        }
+        return handled
+    }
+
+    private val tapReselect by lazy {
+        TapReselect(ViewConfiguration.get(this).scaledTouchSlop.toFloat())
+    }
+
+    private fun trackReselect(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val pill = pillTabBar?.view
+                val bounds = Rect()
+                val x = event.rawX.toInt()
+                val y = event.rawY.toInt()
+                val onPill = pill != null && pill.isVisible && dock?.collapsed != true &&
+                    pill.getGlobalVisibleRect(bounds) && bounds.contains(x, y)
+                val index = if (onPill) {
+                    ((x - bounds.left) * TAB_IDS.size / bounds.width())
+                        .coerceIn(0, TAB_IDS.size - 1)
+                } else {
+                    -1
+                }
+                tapReselect.onDown(
+                    event.rawX, event.rawY, index, TAB_IDS.indexOf(selectedTabId)
+                )
+            }
+            MotionEvent.ACTION_MOVE -> tapReselect.onMove(event.rawX, event.rawY)
+            MotionEvent.ACTION_CANCEL -> tapReselect.onCancel()
+            MotionEvent.ACTION_UP -> return tapReselect.onUp(event.rawX, event.rawY)
+        }
+        return false
+    }
+
+    /** Tapping the open tab again: Files goes back to its main folder, the others to the top. */
+    private fun onTabReselected() {
+        val root = when (selectedTabId) {
+            R.id.shellTabHome -> homeFragment.view
+            R.id.shellTabRecents -> recentsFragment.view
+            else -> {
+                returnTarget.clear()
+                updateBackEnabled()
+                filesFragment.navigateToDefaultRoot()
+                filesFragment.view
+            }
+        } ?: return
+        pillTabBar?.view?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        root.findViewById<AppBarLayout>(R.id.appBarLayout)?.setExpanded(true, true)
+        scrollToTop(root)
+    }
+
+    private fun scrollToTop(view: View) {
+        when (view) {
+            is RecyclerView -> view.smoothScrollToPosition(0)
+            is NestedScrollView -> view.smoothScrollTo(0, 0)
+            is ScrollView -> view.smoothScrollTo(0, 0)
+            is ViewGroup -> for (child in view.children) {
+                scrollToTop(child)
+            }
+        }
     }
 
     override fun onResume() {
@@ -409,6 +480,9 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private companion object {
         const val HIGH_REFRESH_RATE = 120f
+        val TAB_IDS = listOf(
+            R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSettings
+        )
         const val TAG_FILES = "shell_files"
         const val TAG_HOME = "shell_home"
         const val TAG_RECENTS = "shell_recents"

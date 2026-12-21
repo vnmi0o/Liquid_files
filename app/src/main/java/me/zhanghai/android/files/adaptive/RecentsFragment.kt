@@ -15,6 +15,7 @@ import android.widget.ImageView
 import androidx.appcompat.widget.PopupMenu
 import android.widget.TextView
 import androidx.core.view.isVisible
+import coil.dispose
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -22,7 +23,8 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import me.zhanghai.android.files.ui.AnchoredPopupMotion
+import me.zhanghai.android.files.ui.GlassMenu
+import me.zhanghai.android.files.ui.BounceOverscroll
 import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,7 @@ import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
+import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.navigation.NavigationFragment
 
@@ -65,6 +68,7 @@ class RecentsFragment : Fragment() {
         emptyText = view.findViewById(R.id.recentsEmpty)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        BounceOverscroll.attach(list, followers = listOf(emptyText))
         viewModel.mode.observe(viewLifecycleOwner) { adapter.setMode(it) }
         viewModel.entries.observe(viewLifecycleOwner) {
             adapter.submit(it)
@@ -93,15 +97,11 @@ class RecentsFragment : Fragment() {
             return
         }
         val parent = Paths.get(entry.path).parent ?: return
-        PopupMenu(requireContext(), anchor).apply {
-            menu.add(R.string.shell_open_containing_folder)
-            setOnMenuItemClickListener {
-                (requireActivity() as NavigationFragment.Listener).navigateTo(parent)
-                true
-            }
-            show()
+        val menu = PopupMenu(requireContext(), anchor).menu
+        menu.add(R.string.shell_open_containing_folder)
+        GlassMenu.show(anchor, menu) {
+            (requireActivity() as NavigationFragment.Listener).navigateTo(parent)
         }
-        AnchoredPopupMotion.animate(anchor)
     }
 
     private fun openFile(path: Path) {
@@ -188,6 +188,7 @@ internal class RecentsAdapter(
 
     private class ItemHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val icon: ImageView = view.findViewById(R.id.recentIcon)
+        private val thumbnail: ImageView = view.findViewById(R.id.recentThumbnail)
         private val name: TextView = view.findViewById(R.id.recentName)
         private val subtitle: TextView = view.findViewById(R.id.recentSubtitle)
 
@@ -221,6 +222,14 @@ internal class RecentsAdapter(
             )
             val color = if (entry.isDirectory) null else CategoryColors.colorForMime(context, mimeType.value)
             if (color != null) icon.setColorFilter(color) else icon.clearColorFilter()
+            icon.isVisible = true
+            thumbnail.clipToOutline = true
+            if (entry.isDirectory) {
+                thumbnail.dispose()
+                thumbnail.isVisible = false
+            } else {
+                thumbnail.loadMediaThumbnail(entry.path, mimeType) { icon.isVisible = false }
+            }
             itemView.setOnClickListener { onClick(entry) }
             if (onLongClick != null) {
                 itemView.setOnLongClickListener {

@@ -33,6 +33,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -83,6 +84,9 @@ import me.zhanghai.android.files.terminal.Terminal
 import me.zhanghai.android.files.ui.AppBarLayoutExpandHackListener
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
 import me.zhanghai.android.files.ui.FixQueryChangeSearchView
+import me.zhanghai.android.files.ui.GlassFab
+import me.zhanghai.android.files.ui.GlassMenu
+import me.zhanghai.android.files.ui.GlassToolbarMenu
 import me.zhanghai.android.files.ui.OverlayToolbarActionMode
 import me.zhanghai.android.files.ui.PersistentBarLayout
 import me.zhanghai.android.files.ui.PersistentBarLayoutToolbarActionMode
@@ -208,6 +212,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val activity = requireActivity() as AppCompatActivity
         activity.setTitle(R.string.file_list_title)
         activity.setSupportActionBar(binding.toolbar)
+        GlassToolbarMenu.install(binding.toolbar)
         shell.attach(binding.root, activity)
         overlayActionMode = OverlayToolbarActionMode(binding.overlayToolbar, binding.toolbar)
         bottomActionMode = PersistentBarLayoutToolbarActionMode(
@@ -247,6 +252,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             //return false
             binding.speedDialView.close()
             true
+        }
+        GlassFab.install(binding.speedDialView, binding.root) { fab ->
+            val menu = PopupMenu(fab.context, fab).apply { inflate(R.menu.file_list_speed_dial) }.menu
+            GlassMenu.show(fab, menu) {
+                when (it.itemId) {
+                    R.id.action_create_file -> showCreateFileDialog()
+                    R.id.action_create_directory -> showCreateDirectoryDialog()
+                }
+            }
         }
 
         val viewLifecycleOwner = viewLifecycleOwner

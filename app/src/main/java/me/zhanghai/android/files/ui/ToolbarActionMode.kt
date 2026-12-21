@@ -28,6 +28,7 @@ abstract class ToolbarActionMode(
         toolbar.setOnMenuItemClickListener {
             callback?.onToolbarActionModeMenuItemClicked(this, it) ?: false
         }
+        GlassToolbarMenu.install(toolbar)
     }
 
     val onBackPressedCallback: OnBackPressedCallback = object : OnBackPressedCallback(false) {

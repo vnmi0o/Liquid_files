@@ -9,6 +9,7 @@ import android.animation.AnimatorInflater
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.updatePadding
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -17,6 +18,8 @@ import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.night.NightMode
 import me.zhanghai.android.files.theme.night.NightModeHelper
+import me.zhanghai.android.files.ui.GlassScreen
+import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
 
 class SettingsPreferenceFragment : PreferenceFragmentCompat() {
@@ -50,6 +53,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        BounceOverscroll.attach(listView)
+        // The list reaches up under the transparent app bar, where the glass buttons sample it.
+        listView.clipToPadding = false
+        listView.updatePadding(top = GlassScreen.actionBarSize(listView))
         // Rows dissolve under the collapsed toolbar instead of being cut off.
         listView.isVerticalFadingEdgeEnabled = true
         listView.setFadingEdgeLength((24 * resources.displayMetrics.density).toInt())

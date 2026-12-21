@@ -16,6 +16,9 @@ import me.zhanghai.android.files.app.application
 fun initializeCoil() {
     Coil.setImageLoader(
         ImageLoader.Builder(application)
+            // The glass samples the screen into a software bitmap, which cannot draw GPU-only
+            // thumbnails.
+            .allowHardware(false)
             .components {
                 add(AppIconApplicationInfoKeyer())
                 add(AppIconApplicationInfoFetcherFactory(application))
