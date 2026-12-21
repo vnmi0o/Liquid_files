@@ -34,6 +34,7 @@ import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.home.CategoryBarView
 import me.zhanghai.android.files.home.CategoryClassifier
+import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.home.CategoryFilesActivity
 import me.zhanghai.android.files.home.HomeViewModel
 import me.zhanghai.android.files.home.SegmentedBarView
@@ -327,18 +328,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun colorOf(category: StorageCategory): Int =
-        ContextCompat.getColor(
-            requireContext(),
-            when (category) {
-                StorageCategory.IMAGES -> R.color.ios_accent_orange
-                StorageCategory.VIDEOS -> R.color.ios_accent_purple
-                StorageCategory.AUDIO -> R.color.ios_accent_pink
-                StorageCategory.DOCUMENTS -> R.color.ios_accent_green
-                StorageCategory.ARCHIVES -> R.color.ios_accent_teal
-                StorageCategory.APPS -> R.color.ios_category_apps
-                StorageCategory.OTHER -> R.color.ios_category_other
-            }
-        )
+        ContextCompat.getColor(requireContext(), CategoryColors.colorRes(category))
 
     private fun iconOf(category: StorageCategory): Int =
         when (category) {

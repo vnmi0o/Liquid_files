@@ -31,6 +31,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
+import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.navigation.NavigationFragment
 
@@ -190,13 +191,12 @@ internal class RecentsAdapter(
             } else {
                 context.getString(R.string.shell_recent_subtitle, parent, time)
             }
+            val mimeType = MimeType.guessFromPath(entry.path)
             icon.setImageResource(
-                if (entry.isDirectory) {
-                    R.drawable.directory_icon_white_24dp
-                } else {
-                    MimeType.guessFromPath(entry.path).iconRes
-                }
+                if (entry.isDirectory) R.drawable.directory_icon_white_24dp else mimeType.iconRes
             )
+            val color = if (entry.isDirectory) null else CategoryColors.colorForMime(context, mimeType.value)
+            if (color != null) icon.setColorFilter(color) else icon.clearColorFilter()
             itemView.setOnClickListener { onClick(entry) }
         }
     }

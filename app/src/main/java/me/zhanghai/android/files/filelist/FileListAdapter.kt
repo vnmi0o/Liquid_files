@@ -30,6 +30,7 @@ import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
+import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
@@ -254,9 +255,15 @@ class FileListAdapter(
         }
         holder.iconLayout.setOnClickListener { selectFile(file) }
         val iconRes = file.mimeType.iconRes
+        val iconColor = if (isDirectory) {
+            null
+        } else {
+            CategoryColors.colorForMime(holder.iconImage.context, file.mimeType.value)
+        }
         holder.iconImage.apply {
             isVisible = true
             setImageResource(iconRes)
+            if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
         }
         holder.directoryThumbnailImage?.isVisible = isDirectory
         holder.thumbnailOutlineView?.isVisible = !isDirectory
@@ -268,6 +275,7 @@ class FileListAdapter(
             dispose()
             isVisible = !isDirectory
             setImageResource(iconRes)
+            if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
             if (shouldLoadThumbnailIcon) {
                 load(path to attributes)
             }
