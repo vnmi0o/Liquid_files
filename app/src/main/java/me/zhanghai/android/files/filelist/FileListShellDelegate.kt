@@ -19,6 +19,7 @@ import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.ui.LargeTitleHeader
+import me.zhanghai.android.files.ui.RowDividerDecoration
 import me.zhanghai.android.files.ui.ToolbarBubbles
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.valueCompat
@@ -65,6 +66,9 @@ class FileListShellDelegate(
         recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             blurBand.refreshFromRootInsets()
         }
+        recyclerView.addItemDecoration(
+            RowDividerDecoration(fragment.requireContext()) { viewModel.viewType == FileViewType.LIST }
+        )
         // The list's width changes when the sidebar is shown or hidden, so re-derive the grid
         // span count from the measured width.
         recyclerView.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
@@ -88,11 +92,13 @@ class FileListShellDelegate(
             VisitedFolders.record(path)
         }
         updateTitle()
+        shellHost?.expandDock()
     }
 
     /** The search field takes over the toolbar, so fold the large title away while searching. */
     fun onSearchExpandedChanged(expanded: Boolean) {
         appBarLayout.setExpanded(!expanded, true)
+        shellHost?.setSearchActive(expanded)
     }
 
     /**

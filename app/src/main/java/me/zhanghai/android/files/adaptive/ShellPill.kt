@@ -20,6 +20,9 @@ interface ShellPill {
 
     fun setTabs(tabs: List<PillTabBar.Tab>)
 
+    /** Called while a finger is on the pill, so the glass can show its lens effects. */
+    fun setLensActive(active: Boolean) {}
+
     companion object {
         fun from(view: View?, backdrop: View): ShellPill? =
             when (view) {
@@ -34,6 +37,7 @@ interface ShellPill {
 class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill {
     private var tabs = emptyList<PillTabBar.Tab>()
     private var syncing = false
+    private var lens: GlassStyle.Lens? = null
 
     override val view: View
         get() = bar
@@ -55,7 +59,7 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
         bar.enableDynamicBackground = true
         bar.backdropSource = backdrop
         GlassStyle.applyNav(bar, backdrop)
-        GlassStyle.tuneDroplet(bar)
+        lens = GlassStyle.tuneDroplet(bar)
         bar.onTabSelected = { index ->
             if (!syncing) {
                 val tab = tabs[index]
@@ -64,6 +68,10 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
                 }
             }
         }
+    }
+
+    override fun setLensActive(active: Boolean) {
+        lens?.setActive(active)
     }
 
     override fun setTabs(tabs: List<PillTabBar.Tab>) {

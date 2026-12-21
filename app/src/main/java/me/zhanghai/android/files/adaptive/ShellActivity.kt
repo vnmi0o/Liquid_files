@@ -48,6 +48,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private var selectedTabId = R.id.shellTabFiles
     private var pillVisible = true
+    private var searchActive = false
     private var sidebarVisible = true
 
     /** Pick / create modes only ever show the Files screen, without any navigation chrome. */
@@ -133,7 +134,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private fun setUpPill() {
         val pill = pillTabBar ?: return
-        if (isPicking) {
+        if (isPicking || DebugFlags.on("nopill")) {
             pill.view.isVisible = false
             return
         }
@@ -230,6 +231,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         }
         pillTabBar?.selectedTabId = tabId
         dock?.selectedTabId = tabId
+        dock?.setCollapsed(false)
         (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
             ?.notifyDestinationChanged()
         backCallback.isEnabled = target !== filesFragment
@@ -259,9 +261,23 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     override fun setPillVisible(visible: Boolean) {
         pillVisible = visible
+        applyPillVisibility()
+    }
+
+    override fun setSearchActive(active: Boolean) {
+        searchActive = active
+        applyPillVisibility()
+    }
+
+    override fun expandDock() {
+        dock?.setCollapsed(false)
+    }
+
+    private fun applyPillVisibility() {
         val pill = pillTabBar?.view ?: return
-        pill.isVisible = visible && !isPicking
-        dock?.setHostVisible(visible && !isPicking)
+        val show = pillVisible && !searchActive && !isPicking
+        pill.isVisible = show
+        dock?.setHostVisible(show)
         content.requestApplyInsets()
     }
 

@@ -5,7 +5,6 @@
 
 package me.zhanghai.android.files.adaptive
 
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -19,10 +18,10 @@ import com.example.liquidglass.ScrollEdgeBlurView
  * status bar instead of being cut off or colliding with the clock and icons.
  */
 object ScrollEdgeBlur {
-    private const val EXTRA_BAND_DP = 72
+    private const val EXTRA_BAND_DP = 28
 
     // The library takes the radius in pixels (it clamps at 100), so scale with the density.
-    private const val MAX_BLUR_RADIUS_DP = 26f
+    private const val MAX_BLUR_RADIUS_DP = 14f
 
     /** Wraps [content], which holds [scroller], in a frame that also holds the blur band. */
     fun wrapTop(content: View, scroller: View): FrameLayout {
@@ -43,26 +42,21 @@ object ScrollEdgeBlur {
     }
 
     /**
-     * Adds the blur band and a dark veil (which makes the fade read clearly) to the top of
-     * [parent], which must contain [scroller]. The band covers the status bar plus a little more.
+     * Adds the blur band to the top of [parent], which must contain [scroller]. The band covers
+     * the status bar plus a little more; it only blurs, it does not darken.
      */
     fun attachTop(parent: FrameLayout, scroller: View): Band {
         val context = parent.context
         val density = context.resources.displayMetrics.density
+        if (DebugFlags.on("noblur")) {
+            return Band(parent, View(context), 0)
+        }
         val blur = ScrollEdgeBlurView(context).apply {
             edge = ScrollEdgeBlurView.Edge.TOP
             maxBlurRadius = MAX_BLUR_RADIUS_DP * density
         }
-        val veil = View(context).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xCC000000.toInt(), 0x66000000, 0x00000000)
-            )
-            isClickable = false
-        }
-        val band = Band(parent, blur, veil, (EXTRA_BAND_DP * density).toInt())
+        val band = Band(parent, blur, (EXTRA_BAND_DP * density).toInt())
         parent.addView(blur, band.params())
-        parent.addView(veil, band.params())
         blur.bindScrollView(scroller)
         return band
     }
@@ -70,7 +64,6 @@ object ScrollEdgeBlur {
     class Band(
         private val parent: View,
         private val blur: View,
-        private val veil: View,
         private val extraPx: Int
     ) {
         private var statusBarPx = 0
@@ -83,7 +76,6 @@ object ScrollEdgeBlur {
             if (px != statusBarPx) {
                 statusBarPx = px
                 blur.layoutParams = params()
-                veil.layoutParams = params()
             }
         }
 

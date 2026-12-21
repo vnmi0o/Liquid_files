@@ -24,6 +24,12 @@ interface ShellHost {
      */
     fun setPillVisible(visible: Boolean)
 
+    /** The search field takes over the top bar, so the bottom pill steps aside while it is open. */
+    fun setSearchActive(active: Boolean)
+
+    /** Brings the collapsed pill back, for example after navigating to another folder. */
+    fun expandDock()
+
     /** Opens [file] with the viewer the Files screen would use. */
     fun openFile(file: FileItem)
 }

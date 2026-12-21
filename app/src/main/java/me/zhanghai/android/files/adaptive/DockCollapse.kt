@@ -94,7 +94,11 @@ class DockCollapse(
     fun onTouch(event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tracking = hostVisible && !contains(pill.view, event) && !contains(circle, event)
+                val onPill = hostVisible && !collapsed && contains(pill.view, event)
+                if (onPill) {
+                    pill.setLensActive(true)
+                }
+                tracking = hostVisible && !onPill && !contains(circle, event)
                 if (tracking) {
                     tracker.onDown(event.rawY)
                 }
@@ -106,7 +110,10 @@ class DockCollapse(
                     DockScrollTracker.Action.NONE -> {}
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> tracking = false
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                tracking = false
+                pill.setLensActive(false)
+            }
         }
     }
 
