@@ -97,6 +97,8 @@ import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
 import me.zhanghai.android.files.util.addOnBackPressedCallback
+import me.zhanghai.android.files.util.getDimensionPixelSizeByAttr
+import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.util.asFileName
 import me.zhanghai.android.files.util.asFileNameOrNull
@@ -220,11 +222,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         binding.appBarLayout.syncBackgroundColorTo(binding.overlayToolbar)
         binding.breadcrumbLayout.setListener(this)
-        if (!(activity.hasSw600Dp && activity.isOrientationLandscape)) {
-            binding.swipeRefreshLayout.setProgressViewEndTarget(
-                true, binding.swipeRefreshLayout.progressViewEndOffset
-            )
-        }
+        // The list reaches up under the toolbar, so keep the refresh spinner below it.
+        val toolbarHeight =
+            activity.getDimensionPixelSizeByAttr(androidx.appcompat.R.attr.actionBarSize)
+        binding.swipeRefreshLayout.setProgressViewOffset(
+            true, toolbarHeight, toolbarHeight + activity.dpToDimensionPixelSize(24)
+        )
         binding.swipeRefreshLayout.setOnRefreshListener { this.refresh() }
         layoutManager = GridLayoutManager(activity, 1)
         binding.recyclerView.layoutManager = layoutManager
@@ -569,12 +572,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val isSearching = viewModel.searchState.isSearching
         when {
             stateful is Failure -> shell.setSubtitle(R.string.error)
-            stateful is Loading && !isSearching -> shell.setSubtitle(R.string.loading)
+            stateful is Loading && (!isSearching || files.isNullOrEmpty()) ->
+                shell.setSubtitle(R.string.loading)
             else -> shell.setSubtitle(getSubtitle(files!!))
         }
         val hasFiles = !files.isNullOrEmpty()
-        binding.swipeRefreshLayout.isRefreshing = stateful is Loading && (hasFiles || isSearching)
-        binding.progress.fadeToVisibilityUnsafe(stateful is Loading && !(hasFiles || isSearching))
+        binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles
+        binding.progress.fadeToVisibilityUnsafe(stateful is Loading && !hasFiles)
         binding.errorText.fadeToVisibilityUnsafe(stateful is Failure && !hasFiles)
         val throwable = (stateful as? Failure)?.throwable
         if (throwable != null) {

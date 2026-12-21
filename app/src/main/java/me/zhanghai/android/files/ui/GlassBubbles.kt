@@ -47,7 +47,8 @@ class GlassBubbles(
         layer.addView(capsule)
         layer.addView(circle)
         appBar.addOnOffsetChangedListener { _, _ -> update() }
-        toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
+        // The buttons can change size without the toolbar doing so, for example after search closes.
+        toolbar.viewTreeObserver.addOnGlobalLayoutListener { update() }
         toolbar.post { update() }
     }
 
@@ -100,7 +101,9 @@ class GlassBubbles(
             lp.height = height
             glass.layoutParams = lp
         }
-        glass.cornerRadius = height / 2f
+        if (glass.cornerRadius != height / 2f) {
+            glass.cornerRadius = height / 2f
+        }
         glass.translationX = left.toFloat()
         glass.translationY = top.toFloat()
         glass.visibility = View.VISIBLE

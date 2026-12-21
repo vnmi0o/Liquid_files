@@ -33,6 +33,7 @@ import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
+import me.zhanghai.android.files.ui.AnchoredPopupMotion
 import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -206,7 +207,10 @@ class FileListAdapter(
             }
             popupMenu = PopupMenu(menuButton.context, menuButton)
                 .apply { inflate(R.menu.file_item) }
-            menuButton.setOnClickListener { popupMenu.show() }
+            menuButton.setOnClickListener {
+                popupMenu.show()
+                AnchoredPopupMotion.animate(menuButton)
+            }
         }
     }
 
@@ -257,6 +261,10 @@ class FileListAdapter(
             }
         }
         holder.iconLayout.setOnClickListener { selectFile(file) }
+        // In the grid it only carries badges, so taps fall through to the card.
+        if (holder.directoryThumbnailImage != null) {
+            holder.iconLayout.isClickable = false
+        }
         val iconRes = file.mimeType.iconRes
         val iconColor = if (isDirectory) {
             FolderTint.soften(
@@ -270,7 +278,8 @@ class FileListAdapter(
             CategoryColors.colorForMime(holder.iconImage.context, file.mimeType.value)
         }
         holder.iconImage.apply {
-            isVisible = !(isDirectory && holder.directoryThumbnailImage != null)
+            // Grid tiles already show a large type icon in the card.
+            isVisible = holder.directoryThumbnailImage == null
             setImageResource(iconRes)
             if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
         }
@@ -278,7 +287,6 @@ class FileListAdapter(
             isVisible = isDirectory
             if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
         }
-        holder.thumbnailOutlineView?.isVisible = !isDirectory
         val supportsThumbnail = file.supportsThumbnail
         val shouldLoadThumbnailIcon = supportsThumbnail && holder.thumbnailIconImage != null &&
             file.mimeType.isApk

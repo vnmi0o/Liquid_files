@@ -15,7 +15,8 @@
     android:layout_margin="4dp"
     android:background="@drawable/home_card_background"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="14dp"
+    android:stateListAnimator="@animator/press_scale">
 
     <ImageView
         android:id="@+id/categoryIcon"

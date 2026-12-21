@@ -5,10 +5,13 @@
 
 package me.zhanghai.android.files.settings
 
+import android.animation.AnimatorInflater
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
+import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
@@ -21,6 +24,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
 
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.settings)
+        wrapTitles(preferenceScreen)
 
         preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_material_design_3))
             ?.isVisible = false
@@ -31,6 +35,36 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 activity.setApplicationLocalesPre33(locales)
             }
         }
+    }
+
+    private fun wrapTitles(group: PreferenceGroup) {
+        for (index in 0 until group.preferenceCount) {
+            val preference = group.getPreference(index)
+            preference.isSingleLineTitle = false
+            if (preference is PreferenceGroup) {
+                wrapTitles(preference)
+            }
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        // Rows dissolve under the collapsed toolbar instead of being cut off.
+        listView.isVerticalFadingEdgeEnabled = true
+        listView.setFadingEdgeLength((24 * resources.displayMetrics.density).toInt())
+        listView.addOnChildAttachStateChangeListener(
+            object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(row: View) {
+                    if (row.stateListAnimator == null) {
+                        row.stateListAnimator =
+                            AnimatorInflater.loadStateListAnimator(row.context, R.animator.press_scale)
+                    }
+                }
+
+                override fun onChildViewDetachedFromWindow(row: View) {}
+            }
+        )
     }
 
     /** Hides the settings that do not match [query]; a blank query brings everything back. */

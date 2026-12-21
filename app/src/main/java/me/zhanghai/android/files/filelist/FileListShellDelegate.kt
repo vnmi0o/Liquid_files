@@ -52,6 +52,8 @@ class FileListShellDelegate(
 
     /** Call once the fragment's toolbar is the support action bar. */
     fun attach(root: View, activity: AppCompatActivity) {
+        // The view is rebuilt after a tab switch; the bubbles belong to the old one.
+        glassBubbles = null
         appBarLayout = root.findViewById(R.id.appBarLayout)
         toolbar = root.findViewById(R.id.toolbar)
         recyclerView = root.findViewById(R.id.recyclerView)

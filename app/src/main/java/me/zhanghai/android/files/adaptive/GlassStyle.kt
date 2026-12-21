@@ -79,10 +79,11 @@ object GlassStyle {
             val droplet = field.get(bar) as? LiquidGlassView ?: return null
             val density = bar.resources.displayMetrics.density
             droplet.bevelWidth = 18 * density
-            droplet.refractionHeight = 36 * density
+            // At rest a deep lens over-stretched the bar's own label into a clipped second copy;
+            // it only refracts hard while pressed (see Lens.setActive).
+            droplet.refractionHeight = REST_REFRACTION_DP * density
             droplet.dispersionStrength = 0f
             droplet.glassTint = if (isNight(bar)) 0x1AFFFFFF else 0x1A000000
-            droplet.scaleY = DROPLET_SCALE_Y
             bar.clipChildren = false
             (bar.parent as? ViewGroup)?.clipChildren = false
             if (DebugFlags.on("nodroplet")) {
@@ -123,19 +124,33 @@ object GlassStyle {
             (droplet.parent as? android.view.View)?.invalidate()
         }
 
+        /** Pressed: deep refraction and the rainbow fringe; released: a shallow, clean lens. */
         fun setActive(active: Boolean) {
+            val density = droplet.resources.displayMetrics.density
+            val fromRefraction = droplet.refractionHeight
+            val toRefraction =
+                (if (active) ACTIVE_REFRACTION_DP else REST_REFRACTION_DP) * density
+            val toDispersion = if (active) ACTIVE_DISPERSION else 0f
+            // Called on every touch anywhere on screen; nothing to animate when already there.
+            if (animator?.isStarted != true && fromRefraction == toRefraction &&
+                droplet.dispersionStrength == toDispersion) {
+                return
+            }
             animator?.cancel()
-            animator = ValueAnimator.ofFloat(
-                droplet.dispersionStrength, if (active) ACTIVE_DISPERSION else 0f
-            ).apply {
+            animator = ValueAnimator.ofFloat(droplet.dispersionStrength, toDispersion).apply {
                 duration = if (active) 120 else 260
                 startDelay = if (active) 0 else 150
-                addUpdateListener { droplet.dispersionStrength = it.animatedValue as Float }
+                addUpdateListener {
+                    droplet.dispersionStrength = it.animatedValue as Float
+                    droplet.refractionHeight =
+                        fromRefraction + (toRefraction - fromRefraction) * it.animatedFraction
+                }
                 start()
             }
         }
     }
 
-    private const val DROPLET_SCALE_Y = 1.18f
+    private const val REST_REFRACTION_DP = 2f
+    private const val ACTIVE_REFRACTION_DP = 36f
     private const val ACTIVE_DISPERSION = 0.25f
 }

@@ -10,7 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.widget.PopupMenu
+import androidx.appcompat.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.isVisible
@@ -28,6 +28,7 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.ui.AnchoredPopupMotion
 import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.startActivitySafe
@@ -86,6 +87,7 @@ class CategoryFilesActivity : AppActivity() {
             }
             show()
         }
+        AnchoredPopupMotion.animate(anchor)
     }
 
     private fun openFile(entry: RecentEntry) {

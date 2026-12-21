@@ -65,7 +65,7 @@
     <style name="Widget.LiquidFiles.PopupMenu.Overflow" parent="Widget.MaterialComponents.PopupMenu.Overflow">
         <item name="android:popupBackground">@drawable/ios_popup_background</item>
         <item name="android:popupElevation">12dp</item>
-        <item name="android:popupAnimationStyle">@style/Animation.IosPopup</item>
+        <item name="android:popupAnimationStyle">@style/Animation.IosPopup.Toolbar</item>
     </style>
 
     <style name="Widget.LiquidFiles.PopupMenu.ContextMenu" parent="Widget.MaterialComponents.PopupMenu.ContextMenu">

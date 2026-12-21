@@ -18,6 +18,7 @@ import androidx.core.view.isVisible
 import java8.nio.file.Path
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.BreadcrumbItemBinding
+import me.zhanghai.android.files.ui.AnchoredPopupMotion
 import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.getDimensionPixelSize
 import me.zhanghai.android.files.util.getResourceIdByAttr
@@ -163,6 +164,7 @@ class BreadcrumbLayout : HorizontalScrollView {
                 .apply { inflate(R.menu.file_list_breadcrumb) }
             binding.root.setOnLongClickListener {
                 menu.show()
+                AnchoredPopupMotion.animate(binding.root)
                 true
             }
             binding.text.setTextColor(itemColor)

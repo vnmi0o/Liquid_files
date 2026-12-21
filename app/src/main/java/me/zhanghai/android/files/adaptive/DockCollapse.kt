@@ -5,14 +5,17 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.PathInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.appcompat.content.res.AppCompatResources
@@ -21,7 +24,8 @@ import me.zhanghai.android.files.R
 
 /**
  * Collapses the bottom pill into one glass circle (the selected tab) while the user scrolls down,
- * and brings it back when they scroll up or tap the circle.
+ * and brings it back when they scroll up or tap the circle. In between, [DockMorphView] draws
+ * the dock as liquid blobs ([DockMorph]) and the glass views stay hidden.
  */
 class DockCollapse(
     private val root: ViewGroup,
@@ -33,6 +37,7 @@ class DockCollapse(
     private val size = context.resources.getDimensionPixelSize(R.dimen.pill_height)
     private val tracker = DockScrollTracker(SCROLL_THRESHOLD_DP * density)
     private val rect = Rect()
+    private val overlayCoverage = if (GlassStyle.isNight(root)) 0.94f else 0.9f
 
     private var tabs = emptyList<PillTabBar.Tab>()
     private var tracking = false
@@ -47,6 +52,18 @@ class DockCollapse(
     private var lastRawY = 0f
     private var wantForward = false
     private var animator: ValueAnimator? = null
+
+    // The running animation: where it started, where it goes, how far it is in time, and how
+    // strongly the liquid overlay is drawn over (and the glass faded under) it.
+    private var animFrom = 0f
+    private var animTarget = 0f
+    private var animTime = 0f
+    private var overlay = 0f
+
+    private var tabIcons = emptyList<Drawable?>()
+    private var iconStarts: FloatArray? = null
+    private val rootLocation = IntArray(2)
+    private val iconLocation = IntArray(2)
 
     var collapsed = false
         private set
@@ -82,6 +99,8 @@ class DockCollapse(
         setOnClickListener { setCollapsed(false) }
     }
 
+    private val morph = DockMorphView(context).apply { visibility = View.GONE }
+
     init {
         val margin = context.resources.getDimensionPixelSize(R.dimen.pill_margin)
         root.addView(
@@ -90,10 +109,21 @@ class DockCollapse(
                 marginStart = margin
             }
         )
+        root.addView(
+            morph,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     fun setTabs(tabs: List<PillTabBar.Tab>) {
         this.tabs = tabs
+        val color = GlassStyle.glyphColor(root)
+        tabIcons = tabs.map {
+            AppCompatResources.getDrawable(context, it.icon)?.mutate()?.apply { setTint(color) }
+        }
+        iconStarts = null
         selectedTabId = selectedTabId
     }
 
@@ -156,6 +186,8 @@ class DockCollapse(
                 }
                 forwarding = false
                 holding = false
+                // The finger left before the pill finished opening: nothing to hand over.
+                wantForward = false
                 pill.setLensActive(false)
             }
         }
@@ -169,7 +201,7 @@ class DockCollapse(
         }
         setCollapsed(false)
         wantForward = true
-        if (progress == 0f) {
+        if (progress == 0f && animator == null) {
             startForwarding()
         }
     }
@@ -199,32 +231,68 @@ class DockCollapse(
             return
         }
         this.collapsed = collapsed
+        if (collapsed) {
+            wantForward = false
+        }
         if (!collapsed && progress > 0f) {
             pill.setLensHidden(true)
         }
-        animator?.cancel()
+        // Cancel still calls onAnimationEnd; clearing the field first lets that call see it is stale.
+        val previous = animator
+        animator = null
+        previous?.cancel()
+        if (previous == null && progress <= 0f) {
+            captureIconStarts()
+        }
+        val from = progress
         val target = if (collapsed) 1f else 0f
-        animator = ValueAnimator.ofFloat(progress, target).apply {
-            duration = if (collapsed) 300 else 260
-            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
-            addUpdateListener {
-                progress = it.animatedValue as Float
-                render()
+        val startOverlay = overlay
+        val slow = DebugFlags.value("slow").toFloatOrNull()?.takeIf { it > 0f } ?: 1f
+        animFrom = from
+        animTarget = target
+        animTime = 0f
+        val anim = ValueAnimator.ofFloat(0f, 1f)
+        animator = anim
+        anim.duration = ((if (collapsed) COLLAPSE_MS else EXPAND_MS) * slow).toLong()
+        anim.interpolator = LinearInterpolator()
+        val overshoot = if (collapsed) COLLAPSE_OVERSHOOT else EXPAND_OVERSHOOT
+        anim.addUpdateListener {
+            if (animator !== it) {
+                return@addUpdateListener
             }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (progress == 0f) {
-                        pill.refreshLens()
-                        pill.view.post { pill.refreshLens() }
-                        pill.setLensHidden(false)
-                    }
-                    if (wantForward && progress == 0f) {
+            val t = it.animatedValue as Float
+            animTime = t
+            progress = DockMorph.travel(from, target, t, overshoot)
+            overlay = (startOverlay + (1f - startOverlay) * DockMorph.smoothstep(0f, FADE_IN, t)) *
+                (1f - DockMorph.smoothstep(FADE_OUT, 1f, t))
+            render()
+        }
+        anim.addListener(object : AnimatorListenerAdapter() {
+            private var canceled = false
+
+            override fun onAnimationCancel(animation: Animator) {
+                canceled = true
+            }
+
+            override fun onAnimationEnd(animation: Animator) {
+                if (canceled || animator !== animation) {
+                    return
+                }
+                animator = null
+                progress = target
+                overlay = 0f
+                render()
+                if (target == 0f) {
+                    pill.refreshLens()
+                    pill.view.post { pill.refreshLens() }
+                    pill.setLensHidden(false)
+                    if (wantForward) {
                         startForwarding()
                     }
                 }
-            })
-            start()
-        }
+            }
+        })
+        anim.start()
     }
 
     private fun render() {
@@ -235,26 +303,114 @@ class DockCollapse(
             circleLp.bottomMargin = pillBottom
             circle.layoutParams = circleLp
         }
-        val width = pillView.width
-        pillView.pivotX = 0f
-        pillView.pivotY = pillView.height / 2f
-        val ratio = if (width > 0) size.toFloat() / width else 1f
-        pillView.scaleX = 1f - (1f - ratio) * progress
-        pillView.alpha = 1f - (progress / PILL_FADE_END).coerceAtMost(1f)
-        val circleAlpha = ((progress - CIRCLE_FADE_START) / (1f - CIRCLE_FADE_START))
-            .coerceIn(0f, 1f)
+        val running = animator != null
+        val pillAlpha: Float
+        val circleAlpha: Float
+        if (running) {
+            // Before the midpoint the glass being left fades out; after it, the one being reached
+            // fades in. The overlay is fully drawn in between, so the switch is never seen.
+            val showPill = if (animTime < 0.5f) animFrom < 0.5f else animTarget < 0.5f
+            val glass = glassAlpha(overlay)
+            pillAlpha = if (showPill) glass else 0f
+            circleAlpha = if (showPill) 0f else glass
+        } else {
+            pillAlpha = if (collapsed) 0f else 1f
+            circleAlpha = if (collapsed) 1f else 0f
+        }
+        pillView.scaleX = 1f
+        pillView.alpha = pillAlpha
+        circle.scaleX = 1f
+        circle.scaleY = 1f
         circle.alpha = circleAlpha
-        circle.scaleX = 0.6f + 0.4f * progress
-        circle.scaleY = 0.6f + 0.4f * progress
-        circle.pivotX = 0f
-        circle.pivotY = size / 2f
-        val pillShown = hostVisible && progress < 1f
         // INVISIBLE, not GONE, so the screens behind keep the same bottom inset.
         if (hostVisible) {
-            pillView.visibility = if (pillShown) View.VISIBLE else View.INVISIBLE
+            pillView.visibility = if (pillAlpha > 0f) View.VISIBLE else View.INVISIBLE
         }
         circle.visibility =
-            if (hostVisible && progress > 0f) View.VISIBLE else View.INVISIBLE
+            if (hostVisible && circleAlpha > 0f) View.VISIBLE else View.INVISIBLE
+        val showMorph = hostVisible && running && overlay > 0f && pillView.width > 0
+        morph.visibility = if (showMorph) View.VISIBLE else View.GONE
+        if (showMorph) {
+            updateMorph()
+        }
+    }
+
+    /**
+     * How much glass to keep under an overlay drawn at [strength], so the two together cover as
+     * much as either alone and the hand-over does not blink.
+     */
+    private fun glassAlpha(strength: Float): Float {
+        val a = overlayCoverage
+        return ((1f - (1f - a) / (1f - a * strength)) / a).coerceIn(0f, 1f)
+    }
+
+    private fun updateMorph() {
+        val pillView = pill.view
+        val left = pillView.left.toFloat()
+        val width = pillView.width.toFloat()
+        val radius = size / 2f
+        val centerY = pillView.top + pillView.height / 2f
+        val targetX = circle.left + radius
+        val count = tabs.size.coerceAtLeast(1)
+        val blobs = DockMorph.blobs(progress, left, width, centerY, radius, targetX, count)
+        val selected = tabs.indexOfFirst { it.id == selectedTabId }
+        val starts = iconStarts
+        val endSize = ICON_DP * density
+        val icons = ArrayList<Pair<Drawable, DockMorph.Icon>>(tabIcons.size)
+        for ((i, drawable) in tabIcons.withIndex()) {
+            if (drawable == null || i >= blobs.size) {
+                continue
+            }
+            val startX = starts?.get(3 * i) ?: (left + width * (i + 0.5f) / count)
+            val startY = starts?.get(3 * i + 1) ?: centerY
+            val startSize = starts?.get(3 * i + 2) ?: endSize
+            icons += drawable to DockMorph.icon(
+                progress, i, count, selected, blobs[i], radius, startX, startY, startSize, endSize
+            )
+        }
+        morph.update(blobs, icons, overlay)
+    }
+
+    /** Where the bar draws each tab's icon, so the liquid ones start exactly on top of them. */
+    private fun captureIconStarts() {
+        val bar = pill.view as? ViewGroup ?: return
+        if (!bar.isShown || tabs.isEmpty()) {
+            return
+        }
+        val found = ArrayList<ImageView>()
+        collectIcons(bar, found)
+        if (found.size != tabs.size) {
+            iconStarts = null
+            return
+        }
+        found.sortBy { view ->
+            view.getLocationInWindow(iconLocation)
+            iconLocation[0]
+        }
+        root.getLocationInWindow(rootLocation)
+        val starts = FloatArray(3 * found.size)
+        for ((i, view) in found.withIndex()) {
+            view.getLocationInWindow(iconLocation)
+            starts[3 * i] = iconLocation[0] - rootLocation[0] + view.width / 2f
+            starts[3 * i + 1] = iconLocation[1] - rootLocation[1] + view.height / 2f
+            val inner = minOf(
+                view.width - view.paddingLeft - view.paddingRight,
+                view.height - view.paddingTop - view.paddingBottom
+            )
+            starts[3 * i + 2] = inner.coerceAtLeast(1).toFloat()
+        }
+        iconStarts = starts
+    }
+
+    private fun collectIcons(view: View, out: MutableList<ImageView>) {
+        when (view) {
+            is ImageView -> if (view.isShown && view.drawable != null && view.width > 0) {
+                out += view
+            }
+            is ViewGroup -> for (i in 0 until view.childCount) {
+                collectIcons(view.getChildAt(i), out)
+            }
+        }
     }
 
     private fun contains(view: View, event: MotionEvent): Boolean =
@@ -263,7 +419,12 @@ class DockCollapse(
     private companion object {
         const val SCROLL_THRESHOLD_DP = 50
         const val HOLD_MS = 130L
-        const val PILL_FADE_END = 0.55f
-        const val CIRCLE_FADE_START = 0.35f
+        const val COLLAPSE_MS = 540L
+        const val EXPAND_MS = 620L
+        const val COLLAPSE_OVERSHOOT = 0.06f
+        const val EXPAND_OVERSHOOT = 0.1f
+        const val FADE_IN = 0.12f
+        const val FADE_OUT = DockMorph.SETTLED
+        const val ICON_DP = 24
     }
 }

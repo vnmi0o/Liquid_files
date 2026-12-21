@@ -1,0 +1,122 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.adaptive
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.view.View
+import kotlin.math.roundToInt
+
+/**
+ * Draws the dock as liquid while it collapses or expands, standing in for the glass views. Gone
+ * at rest, so it costs nothing then. Tint and outline follow [GlassStyle] so the hand-over with
+ * the real glass does not flash.
+ */
+@SuppressLint("ViewConstructor")
+class DockMorphView(context: Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val night = GlassStyle.isNight(this)
+    private val fillColor = if (night) 0xF02A2A2E.toInt() else 0xE6FFFFFF.toInt()
+    private val rimColor = if (night) 0x66FFFFFF else 0x14000000
+    private val shadowColor = 0x2E000000
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = fillColor
+    }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+        color = rimColor
+    }
+    private val path = Path()
+    private val piece = Path()
+    private val rect = RectF()
+    private val neck = FloatArray(16)
+
+    private var blobs = emptyList<DockMorph.Blob>()
+    private var icons = emptyList<Pair<Drawable, DockMorph.Icon>>()
+    private var strength = 0f
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        // Above the glass, which has elevation in light mode; no outline, so no shadow of its own.
+        outlineProvider = null
+        elevation = 10 * density
+    }
+
+    fun update(
+        blobs: List<DockMorph.Blob>,
+        icons: List<Pair<Drawable, DockMorph.Icon>>,
+        strength: Float
+    ) {
+        this.blobs = blobs
+        this.icons = icons
+        this.strength = strength
+        invalidate()
+    }
+
+    override fun hasOverlappingRendering(): Boolean = false
+
+    override fun onDraw(canvas: Canvas) {
+        if (blobs.isEmpty() || strength <= 0f) {
+            return
+        }
+        path.reset()
+        for (blob in blobs) {
+            rect.set(
+                blob.cx - blob.halfWidth, blob.cy - blob.radius, blob.cx + blob.halfWidth,
+                blob.cy + blob.radius
+            )
+            piece.reset()
+            piece.addRoundRect(rect, blob.radius, blob.radius, Path.Direction.CW)
+            if (!path.op(piece, Path.Op.UNION)) {
+                path.addPath(piece)
+            }
+        }
+        for (i in 0 until blobs.size - 1) {
+            if (!DockMorph.neck(blobs[i], blobs[i + 1], neck)) {
+                continue
+            }
+            piece.reset()
+            piece.moveTo(neck[0], neck[1])
+            piece.cubicTo(neck[2], neck[3], neck[4], neck[5], neck[6], neck[7])
+            piece.lineTo(neck[8], neck[9])
+            piece.cubicTo(neck[10], neck[11], neck[12], neck[13], neck[14], neck[15])
+            piece.close()
+            if (!path.op(piece, Path.Op.UNION)) {
+                path.addPath(piece)
+            }
+        }
+        fill.alpha = (Color.alpha(fillColor) * strength).roundToInt()
+        if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val shadowAlpha = (Color.alpha(shadowColor) * strength).roundToInt()
+            fill.setShadowLayer(10 * density, 0f, 3 * density, shadowAlpha shl 24)
+        }
+        rim.alpha = (Color.alpha(rimColor) * strength).roundToInt()
+        canvas.drawPath(path, fill)
+        canvas.drawPath(path, rim)
+        for ((drawable, icon) in icons) {
+            val alpha = (255 * strength * icon.alpha).roundToInt()
+            if (alpha <= 0) {
+                continue
+            }
+            val half = icon.size / 2
+            drawable.setBounds(
+                (icon.x - half).roundToInt(), (icon.y - half).roundToInt(),
+                (icon.x + half).roundToInt(), (icon.y + half).roundToInt()
+            )
+            drawable.alpha = alpha
+            drawable.draw(canvas)
+        }
+    }
+}
