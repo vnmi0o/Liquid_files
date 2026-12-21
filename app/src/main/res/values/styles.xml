@@ -69,10 +69,16 @@
     <style name="ThemeOverlay.MaterialFiles.ActionBar" parent="">
         <item name="colorControlNormal">?android:textColorPrimary</item>
         <item name="searchViewStyle">@style/Widget.AppCompat.SearchView.ActionBar</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.MaterialFiles.ActionButton.Overflow</item>
+    </style>
+
+    <style name="Widget.MaterialFiles.ActionButton.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
+        <item name="srcCompat">@drawable/more_horizontal_icon_control_normal_24dp</item>
     </style>
 
     <style name="ThemeOverlay.MaterialFiles.ActionBarPopup" parent="">
         <item name="colorControlNormal">?android:textColorSecondary</item>
         <item name="searchViewStyle">@style/Widget.AppCompat.SearchView</item>
+        <item name="popupMenuBackground">@drawable/ios_popup_background</item>
     </style>
 </resources>

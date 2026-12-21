@@ -120,7 +120,8 @@ class NavigationListAdapter(
                 a.getDimensionPixelSize(
                     com.google.android.material.R.styleable.NavigationView_dividerInsetEnd, 0
                 ),
-                a2.getDimensionPixelSize(R.styleable.NavigationViewExtra_dividerVerticalPadding, 0)
+                a2.getDimensionPixelSize(R.styleable.NavigationViewExtra_dividerVerticalPadding, 0),
+                itemShapeInsetStart
             )
         }
     }
@@ -209,14 +210,26 @@ class NavigationListAdapter(
                         parent.context.layoutInflater, parent, false
                     )
                 ).apply {
-                    val horizontal = viewAttributes.itemHorizontalPadding +
-                        parent.resources.getDimensionPixelSize(R.dimen.navigation_header_extra_inset)
+                    // Same columns as the rows: icon where the row icons are, title where the row
+                    // titles start.
+                    val start = viewAttributes.itemShapeInsetStart + viewAttributes.itemHorizontalPadding
+                    val resources = parent.resources
                     binding.root.updatePaddingRelative(
-                        horizontal,
-                        parent.resources.getDimensionPixelSize(R.dimen.navigation_header_top_padding),
-                        horizontal,
-                        parent.resources.getDimensionPixelSize(R.dimen.navigation_header_bottom_padding)
+                        start,
+                        resources.getDimensionPixelSize(R.dimen.navigation_header_top_padding),
+                        viewAttributes.itemHorizontalPadding,
+                        resources.getDimensionPixelSize(R.dimen.navigation_header_bottom_padding)
                     )
+                    val iconSize = viewAttributes.itemIconSize
+                    val glyphPadding = iconSize / 5
+                    binding.headerIcon.updateLayoutParams {
+                        width = iconSize
+                        height = iconSize
+                    }
+                    binding.headerIcon.setPadding(glyphPadding, glyphPadding, glyphPadding, glyphPadding)
+                    binding.headerText.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                        marginStart = viewAttributes.itemIconPadding
+                    }
                 }
             ViewType.DIVIDER ->
                 DividerHolder(
@@ -259,12 +272,12 @@ class NavigationListAdapter(
             }
             ViewType.HEADER -> {
                 val item = getItem(position)!!
-                val text = (holder as HeaderHolder).binding.headerText
-                text.text = item.getTitle(text.context)
-                val icon = item.getIconOrNull(text.context)?.mutate()
-                icon?.setTint(text.currentTextColor)
-                text.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-                text.compoundDrawablesRelative[0]?.setBounds(0, 0, text.lineHeight, text.lineHeight)
+                val binding = (holder as HeaderHolder).binding
+                binding.headerText.text = item.getTitle(binding.headerText.context)
+                binding.headerIcon.setImageDrawable(item.getIconOrNull(binding.headerIcon.context))
+                binding.headerIcon.imageTintList = ColorStateList.valueOf(
+                    binding.headerText.currentTextColor
+                )
             }
             ViewType.DIVIDER -> {}
         }
@@ -289,7 +302,8 @@ class NavigationListAdapter(
         @Px val itemSubtitleTextSize: Float,
         @Px val dividerInsetStart: Int,
         @Px val dividerInsetEnd: Int,
-        @Px val dividerVerticalPadding: Int
+        @Px val dividerVerticalPadding: Int,
+        @Px val itemShapeInsetStart: Int
     )
 
     private enum class ViewType {

@@ -60,7 +60,9 @@ val navigationItems: List<NavigationItem?>
                         R.string.navigation_section_pinned, R.drawable.pin_icon_white_24dp
                     )
                 SidebarSection.LOCATIONS ->
-                    SectionHeaderItem(R.string.navigation_section_locations, null)
+                    SectionHeaderItem(
+                        R.string.navigation_section_locations, R.drawable.device_icon_white_24dp
+                    )
             }
         }
 
