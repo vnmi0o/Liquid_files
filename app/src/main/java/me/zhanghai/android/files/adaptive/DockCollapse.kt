@@ -7,6 +7,7 @@ package me.zhanghai.android.files.adaptive
 
 import android.animation.ValueAnimator
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -35,8 +36,16 @@ class DockCollapse(
 
     private var tabs = emptyList<PillTabBar.Tab>()
     private var tracking = false
+    private var holding = false
+    private var forwarding = false
+    private var forwardDownTime = 0L
+    private val pillLocation = IntArray(2)
+    private val holdRunnable = Runnable { onHold() }
     private var hostVisible = true
     private var progress = 0f
+    private var lastRawX = 0f
+    private var lastRawY = 0f
+    private var wantForward = false
     private var animator: ValueAnimator? = null
 
     var collapsed = false
@@ -92,8 +101,19 @@ class DockCollapse(
     }
 
     fun onTouch(event: MotionEvent) {
+        if (holding) {
+            onHoldingTouch(event)
+            return
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (collapsed && hostVisible && contains(circle, event)) {
+                    holding = true
+                    lastRawX = event.rawX
+                    lastRawY = event.rawY
+                    circle.postDelayed(holdRunnable, HOLD_MS)
+                    return
+                }
                 val onPill = hostVisible && !collapsed && contains(pill.view, event)
                 if (onPill) {
                     pill.setLensActive(true)
@@ -117,6 +137,61 @@ class DockCollapse(
         }
     }
 
+    /** Touch that began on the collapsed circle: hold to open, then carry on dragging over tabs. */
+    private fun onHoldingTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (forwarding) {
+                forward(MotionEvent.ACTION_MOVE, event.eventTime, event.rawX, event.rawY)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                circle.removeCallbacks(holdRunnable)
+                if (forwarding) {
+                    forward(
+                        if (event.actionMasked == MotionEvent.ACTION_UP) MotionEvent.ACTION_UP
+                        else MotionEvent.ACTION_CANCEL,
+                        event.eventTime, event.rawX, event.rawY
+                    )
+                }
+                forwarding = false
+                holding = false
+                pill.setLensActive(false)
+            }
+        }
+        lastRawX = event.rawX
+        lastRawY = event.rawY
+    }
+
+    private fun onHold() {
+        if (!holding) {
+            return
+        }
+        setCollapsed(false)
+        wantForward = true
+        if (progress == 0f) {
+            startForwarding()
+        }
+    }
+
+    private fun startForwarding() {
+        wantForward = false
+        if (!holding) {
+            return
+        }
+        forwarding = true
+        forwardDownTime = SystemClock.uptimeMillis()
+        pill.setLensActive(true)
+        forward(MotionEvent.ACTION_DOWN, forwardDownTime, lastRawX, lastRawY)
+    }
+
+    private fun forward(action: Int, eventTime: Long, rawX: Float, rawY: Float) {
+        pill.view.getLocationOnScreen(pillLocation)
+        val synthetic = MotionEvent.obtain(
+            forwardDownTime, eventTime, action, rawX - pillLocation[0], rawY - pillLocation[1], 0
+        )
+        pill.view.dispatchTouchEvent(synthetic)
+        synthetic.recycle()
+    }
+
     fun setCollapsed(collapsed: Boolean) {
         if (this.collapsed == collapsed) {
             return
@@ -131,6 +206,13 @@ class DockCollapse(
                 progress = it.animatedValue as Float
                 render()
             }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (wantForward && progress == 0f) {
+                        startForwarding()
+                    }
+                }
+            })
             start()
         }
     }
@@ -170,6 +252,7 @@ class DockCollapse(
 
     private companion object {
         const val SCROLL_THRESHOLD_DP = 50
+        const val HOLD_MS = 130L
         const val PILL_FADE_END = 0.55f
         const val CIRCLE_FADE_START = 0.35f
     }

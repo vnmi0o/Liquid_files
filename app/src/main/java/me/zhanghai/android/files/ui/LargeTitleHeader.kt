@@ -5,13 +5,10 @@
 
 package me.zhanghai.android.files.ui
 
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.color.MaterialColors
 
 /**
  * Drives an iOS-style large title that collapses away.
@@ -36,7 +33,6 @@ class LargeTitleHeader(
         private set
 
     init {
-        applyTopFade()
         appBarLayout.addOnOffsetChangedListener { _, offset -> onOffsetChanged(offset) }
         // The first layout can happen before any offset callback.
         appBarLayout.post { onOffsetChanged(appBarLayout.top.coerceAtMost(0)) }
@@ -53,21 +49,6 @@ class LargeTitleHeader(
 
     fun setSubtitle(subtitleRes: Int) {
         setSubtitle(largeSubtitle.context.getString(subtitleRes))
-    }
-
-    /** Solid page colour at the very top fading to nothing, so rows slide away under the bubbles. */
-    private fun applyTopFade() {
-        val surface = MaterialColors.getColor(
-            appBarLayout, com.google.android.material.R.attr.colorSurface
-        )
-        appBarLayout.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(surface, 0xF2),
-                ColorUtils.setAlphaComponent(surface, 0xB0),
-                ColorUtils.setAlphaComponent(surface, 0x00)
-            )
-        )
     }
 
     private fun onOffsetChanged(offset: Int) {

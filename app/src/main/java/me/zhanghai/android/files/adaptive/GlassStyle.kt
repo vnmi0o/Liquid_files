@@ -47,6 +47,9 @@ object GlassStyle {
             droplet.scaleY = DROPLET_SCALE_Y
             bar.clipChildren = false
             (bar.parent as? ViewGroup)?.clipChildren = false
+            if (DebugFlags.on("nodroplet")) {
+                droplet.visibility = android.view.View.INVISIBLE
+            }
             return Lens(droplet)
         } catch (ignored: Throwable) {
             return null

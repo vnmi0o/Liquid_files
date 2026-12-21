@@ -111,11 +111,10 @@ class CoordinatorScrollingFrameLayout : FrameLayout, AttachedBehavior {
     }
 
     // The list slides up under the (transparent) app bar by one toolbar height; the list view pads
-    // itself by the same amount so its first row still starts below the expanded header.
-    override fun getBehavior(): CoordinatorLayout.Behavior<*> =
-        Behavior().apply {
-            overlayTop = (56 * resources.displayMetrics.density).toInt()
-        }
+    // itself by the same amount so its first row still starts below the expanded header. The
+    // overlap comes from a negative top margin in the layout: the behavior's own overlay shrinks
+    // to nothing as the app bar collapses, and the rows must stay under the toolbar buttons.
+    override fun getBehavior(): CoordinatorLayout.Behavior<*> = Behavior()
 
     private class Behavior : ScrollingViewBehavior() {
         override fun onMeasureChild(

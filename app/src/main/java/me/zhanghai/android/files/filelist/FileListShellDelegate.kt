@@ -14,10 +14,12 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.DebugFlags
 import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.ui.GlassBubbles
 import me.zhanghai.android.files.ui.LargeTitleHeader
 import me.zhanghai.android.files.ui.RowDividerDecoration
 import me.zhanghai.android.files.ui.ToolbarBubbles
@@ -45,12 +47,15 @@ class FileListShellDelegate(
     private lateinit var appBarLayout: AppBarLayout
     private lateinit var toolbar: Toolbar
     private lateinit var recyclerView: RecyclerView
+    private lateinit var contentLayout: View
+    private var glassBubbles: GlassBubbles? = null
 
     /** Call once the fragment's toolbar is the support action bar. */
     fun attach(root: View, activity: AppCompatActivity) {
         appBarLayout = root.findViewById(R.id.appBarLayout)
         toolbar = root.findViewById(R.id.toolbar)
         recyclerView = root.findViewById(R.id.recyclerView)
+        contentLayout = root.findViewById(R.id.contentLayout)
         // The large title replaces the toolbar's own title; only the action bubbles remain.
         activity.supportActionBar?.setDisplayShowTitleEnabled(false)
         largeTitleHeader = LargeTitleHeader(
@@ -84,7 +89,16 @@ class FileListShellDelegate(
 
     /** The toolbar creates its action menu view lazily, so style the bubbles after it exists. */
     fun onMenuInflated() {
-        toolbar.post { ToolbarBubbles.apply(toolbar) }
+        toolbar.post {
+            val glass = !DebugFlags.on("opaquebubbles")
+            ToolbarBubbles.apply(toolbar, glass)
+            if (glass && glassBubbles == null) {
+                glassBubbles = GlassBubbles(
+                    toolbar, appBarLayout, contentLayout
+                )
+            }
+            glassBubbles?.update()
+        }
     }
 
     fun onPathChanged(path: Path) {

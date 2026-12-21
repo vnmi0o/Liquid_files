@@ -30,10 +30,10 @@ object ToolbarBubbles {
     private const val BUBBLE_SIZE_DP = 44
     private const val BUBBLE_ALPHA = 0xF0
 
-    fun apply(toolbar: Toolbar) {
+    fun apply(toolbar: Toolbar, glass: Boolean = false) {
         val density = toolbar.resources.displayMetrics.density
         val size = BUBBLE_SIZE_DP * density
-        val fill = bubbleFill(toolbar)
+        val fill = if (glass) android.graphics.Color.TRANSPARENT else bubbleFill(toolbar)
         toolbar.overflowIcon = AppCompatResources.getDrawable(
             toolbar.context, R.drawable.more_horizontal_icon_control_normal_24dp
         )
