@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.preference.ListPreference
 import androidx.preference.Preference
+import me.zhanghai.android.files.R
 import com.takisoft.preferencex.PreferenceFragmentCompat as TakisoftPreferenceFragmentCompat
 
 abstract class PreferenceFragmentCompat : TakisoftPreferenceFragmentCompat() {
@@ -20,6 +21,9 @@ abstract class PreferenceFragmentCompat : TakisoftPreferenceFragmentCompat() {
         }
 
         super.onViewCreated(view, savedInstanceState)
+
+        listView.setBackgroundResource(R.color.ios_background_grouped)
+        listView.addItemDecoration(GroupedCardDecoration(requireContext()))
     }
 
     override fun onDisplayPreferenceDialog(preference: Preference) {

@@ -23,7 +23,8 @@
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="ThemeOverlay.LiquidFiles.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+    <style name="ThemeOverlay.LiquidFiles.Dialog.Base" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">@color/ios_background_card</item>
         <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.LiquidFiles.Title.Text</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.LiquidFiles</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
@@ -49,7 +50,8 @@
         <item name="shapeAppearance">@style/ShapeAppearance.LiquidFiles.BottomSheet</item>
     </style>
 
-    <style name="ThemeOverlay.LiquidFiles.BottomSheet" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+    <style name="ThemeOverlay.LiquidFiles.BottomSheet.Base" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="colorSurface">@color/ios_background_card</item>
         <item name="bottomSheetStyle">@style/Widget.LiquidFiles.BottomSheet</item>
     </style>
 
@@ -71,5 +73,15 @@
     <style name="Widget.LiquidFiles.PopupMenu.ListPopupWindow" parent="Widget.MaterialComponents.PopupMenu.ListPopupWindow">
         <item name="android:popupBackground">@drawable/ios_popup_background</item>
         <item name="android:popupElevation">12dp</item>
+    </style>
+
+    <style name="ThemeOverlay.LiquidFiles.Dialog" parent="ThemeOverlay.LiquidFiles.Dialog.Base" />
+
+    <style name="ThemeOverlay.LiquidFiles.BottomSheet" parent="ThemeOverlay.LiquidFiles.BottomSheet.Base" />
+
+    <style name="Preference.LiquidFiles.Category" parent="Preference.Category.Material">
+        <item name="android:layout">@layout/preference_category_ios</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
     </style>
 </resources>

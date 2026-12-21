@@ -58,6 +58,7 @@
         <item name="colorAppBarSurface">?colorSurface</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LiquidFiles.BottomSheet</item>
+        <item name="preferenceCategoryStyle">@style/Preference.LiquidFiles.Category</item>
         <item name="popupMenuStyle">@style/Widget.LiquidFiles.PopupMenu</item>
         <item name="listPopupWindowStyle">@style/Widget.LiquidFiles.PopupMenu.ListPopupWindow</item>
     </style>

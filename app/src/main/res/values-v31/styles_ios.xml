@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+
+    <style name="ThemeOverlay.LiquidFiles.Dialog" parent="ThemeOverlay.LiquidFiles.Dialog.Base">
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">28dp</item>
+        <item name="android:backgroundDimAmount">0.3</item>
+    </style>
+
+    <style name="ThemeOverlay.LiquidFiles.BottomSheet" parent="ThemeOverlay.LiquidFiles.BottomSheet.Base">
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">28dp</item>
+        <item name="android:backgroundDimAmount">0.3</item>
+    </style>
+</resources>

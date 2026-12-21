@@ -34,4 +34,5 @@
     <color name="ios_card_edge">#14000000</color>
     <color name="ios_category_apps">#FF8E8E93</color>
     <color name="ios_category_other">#FFAEAEB2</color>
+    <color name="ios_switch_off">#FFE9E9EA</color>
 </resources>
