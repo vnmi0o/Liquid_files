@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!-- Preference keys that only this fork uses; upstream's donottranslate_prefs.xml stays as is. -->
+<resources>
+    <string name="pref_key_visited_folders">key_visited_folders</string>
+</resources>

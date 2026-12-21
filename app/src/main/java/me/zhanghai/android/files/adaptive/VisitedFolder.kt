@@ -8,7 +8,9 @@ package me.zhanghai.android.files.adaptive
 import android.os.Parcelable
 import java8.nio.file.Path
 import kotlinx.parcelize.Parcelize
-import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.settings.ParcelValueSettingLiveData
+import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.util.valueCompat
 
 @Parcelize
@@ -17,17 +19,20 @@ data class VisitedFolder(val path: String, val lastVisitedMillis: Long) : Parcel
 object VisitedFolders {
     private const val MAX_FOLDERS = 50
 
+    // Declared here rather than in Settings.kt so upstream edits to that file never touch it.
+    private val setting: SettingLiveData<List<VisitedFolder>> =
+        ParcelValueSettingLiveData(R.string.pref_key_visited_folders, emptyList())
+
     fun record(path: Path, nowMillis: Long = System.currentTimeMillis()) {
         if (path.toUri().scheme != "file") {
             return
         }
         val updated = RecentList.record(
-            Settings.VISITED_FOLDERS.valueCompat, VisitedFolder(path.toString(), nowMillis),
-            MAX_FOLDERS
+            setting.valueCompat, VisitedFolder(path.toString(), nowMillis), MAX_FOLDERS
         ) { it.path }
-        Settings.VISITED_FOLDERS.putValue(updated)
+        setting.putValue(updated)
     }
 
     fun entries(): List<RecentEntry> =
-        Settings.VISITED_FOLDERS.valueCompat.map { RecentEntry(it.path, true, it.lastVisitedMillis) }
+        setting.valueCompat.map { RecentEntry(it.path, true, it.lastVisitedMillis) }
 }

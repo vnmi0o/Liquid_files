@@ -18,7 +18,6 @@ private const val VERSION_CODE_1_4_0 = 26
 private const val VERSION_CODE_1_5_0 = 29
 private const val VERSION_CODE_1_6_0 = 32
 private const val VERSION_CODE_1_7_2 = 37
-private const val VERSION_CODE_LIQUIDFILES_1 = 41
 private const val VERSION_CODE_LATEST = BuildConfig.VERSION_CODE
 
 private var lastVersionCode: Int
@@ -35,7 +34,9 @@ private var lastVersionCode: Int
     }
 
 fun upgradeApp() {
-    upgradeAppFrom(lastVersionCode)
+    val fromVersionCode = lastVersionCode
+    upgradeAppFrom(fromVersionCode)
+    ForkMigrations.upgradeFrom(fromVersionCode)
     lastVersionCode = VERSION_CODE_LATEST
 }
 
@@ -61,14 +62,5 @@ private fun upgradeAppFrom(lastVersionCode: Int) {
     if (lastVersionCode < VERSION_CODE_1_7_2) {
         upgradeAppTo1_7_2()
     }
-    if (lastVersionCode < VERSION_CODE_LIQUIDFILES_1) {
-        upgradeAppToLiquidFiles1()
-    }
     // Continue with new `if`s on lastVersionCode instead of `else if`.
-}
-
-private fun upgradeAppToLiquidFiles1() {
-    // Android 12+ used to default to the wallpaper-coloured Material 3 theme, which written-out
-    // defaults kept alive; the monochrome theme replaces it.
-    defaultSharedPreferences.edit { putBoolean("key_material_design_3", false) }
 }
