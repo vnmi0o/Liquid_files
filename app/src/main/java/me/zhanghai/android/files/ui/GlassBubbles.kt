@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 LiquidFiles contributors
  * All Rights Reserved.
  */
@@ -57,7 +57,11 @@ class GlassBubbles(
             val density = resources.displayMetrics.density
             bevelWidth = 14 * density
             refractionHeight = 18 * density
-            glassTint = 0x59000000
+            val night = (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            // Dark glass under light icons at night, light glass under dark icons by day.
+            glassTint = if (night) 0x59000000 else 0xE6FFFFFF.toInt()
             enablePressEffect = false
             visibility = View.GONE
         }
