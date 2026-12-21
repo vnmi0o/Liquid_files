@@ -33,4 +33,25 @@ object CategoryClassifier {
             else -> null
         }
     }
+
+    /**
+     * The MediaStore WHERE clause matching exactly the files [classify] puts under [category];
+     * null for categories that cannot be listed (apps, other).
+     */
+    fun selection(category: StorageCategory): String? {
+        val column = "mime_type"
+        fun prefix(value: String) = "$column LIKE '$value%'"
+        fun anyOf(values: Collection<String>) =
+            "$column IN (" + values.sorted().joinToString(",") { "'$it'" } + ")"
+        return when (category) {
+            StorageCategory.IMAGES -> prefix("image/")
+            StorageCategory.VIDEOS -> prefix("video/")
+            StorageCategory.AUDIO -> prefix("audio/")
+            StorageCategory.ARCHIVES -> anyOf(archiveTypes)
+            StorageCategory.DOCUMENTS ->
+                (documentPrefixes.map { prefix(it) } + anyOf(documentTypes)).joinToString(" OR ")
+                    .let { "($it)" }
+            StorageCategory.APPS, StorageCategory.OTHER -> null
+        }
+    }
 }

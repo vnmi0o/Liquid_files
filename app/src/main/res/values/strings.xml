@@ -810,4 +810,5 @@
     <string name="file_list_select_action_pin">Pin folders</string>
     <string name="file_list_select_action_favorite">Add to Favorites</string>
     <string name="file_add_favorite_success">Added to Favorites</string>
+    <string name="category_files_empty">No files found</string>
 </resources>

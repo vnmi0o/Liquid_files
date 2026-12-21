@@ -39,7 +39,7 @@ class RecentsFragment : Fragment() {
     private lateinit var list: RecyclerView
     private lateinit var emptyText: TextView
 
-    private val adapter = RecentsAdapter { open(it) }
+    private val adapter = RecentsAdapter(onClick = { open(it) })
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -89,7 +89,10 @@ class RecentsFragment : Fragment() {
     }
 }
 
-private class RecentsAdapter(private val onClick: (RecentEntry) -> Unit) :
+internal class RecentsAdapter(
+    private val showTitle: Boolean = true,
+    private val onClick: (RecentEntry) -> Unit
+) :
     ListAdapter<RecentsAdapter.Row, RecyclerView.ViewHolder>(RowDiff) {
 
     sealed class Row {
@@ -98,7 +101,8 @@ private class RecentsAdapter(private val onClick: (RecentEntry) -> Unit) :
     }
 
     fun submit(entries: List<RecentEntry>) {
-        submitList(listOf(Row.Title) + entries.map { Row.Item(it) })
+        val items = entries.map { Row.Item(it) }
+        submitList(if (showTitle) listOf(Row.Title) + items else items)
     }
 
     override fun getItemViewType(position: Int): Int =

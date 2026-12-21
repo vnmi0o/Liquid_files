@@ -33,6 +33,8 @@ import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.home.CategoryBarView
+import me.zhanghai.android.files.home.CategoryClassifier
+import me.zhanghai.android.files.home.CategoryFilesActivity
 import me.zhanghai.android.files.home.HomeViewModel
 import me.zhanghai.android.files.home.SegmentedBarView
 import me.zhanghai.android.files.home.SpringNumber
@@ -181,6 +183,13 @@ class HomeFragment : Fragment() {
                 bytes[index].asFileSize().formatHumanReadable(context)
             row.findViewById<CategoryBarView>(R.id.categoryBar)
                 .setBar(StorageMath.relativeToLargest(bytes[index], largest), color)
+            if (CategoryClassifier.selection(category) != null) {
+                row.setOnClickListener {
+                    CategoryFilesActivity.start(
+                        requireContext(), category, getString(nameOf(category))
+                    )
+                }
+            }
             categories.addView(row)
         }
         bindUpdated()
