@@ -108,6 +108,21 @@ object GlassStyle {
             }
         }
 
+        /** Drops the droplet's cached backdrop so it re-samples the pill after it was scaled. */
+        fun refresh() {
+            try {
+                val cache = LiquidGlassView::class.java.getDeclaredField("cachedBackdrop")
+                cache.isAccessible = true
+                cache.set(droplet, null)
+                val hash = LiquidGlassView::class.java.getDeclaredField("lastBackdropHash")
+                hash.isAccessible = true
+                hash.setInt(droplet, 0)
+            } catch (_: ReflectiveOperationException) {
+            }
+            droplet.invalidate()
+            (droplet.parent as? android.view.View)?.invalidate()
+        }
+
         fun setActive(active: Boolean) {
             animator?.cancel()
             animator = ValueAnimator.ofFloat(

@@ -26,6 +26,9 @@ interface ShellPill {
     /** Hides the lens while the pill is not fully open. */
     fun setLensHidden(hidden: Boolean) {}
 
+    /** Makes the lens sample the pill again, after the pill was scaled and restored. */
+    fun refreshLens() {}
+
     companion object {
         fun from(view: View?, backdrop: View): ShellPill? =
             when (view) {
@@ -85,6 +88,10 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
 
     override fun setLensHidden(hidden: Boolean) {
         lens?.setHidden(hidden)
+    }
+
+    override fun refreshLens() {
+        lens?.refresh()
     }
 
     override fun setTabs(tabs: List<PillTabBar.Tab>) {

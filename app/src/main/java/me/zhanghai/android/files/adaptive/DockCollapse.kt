@@ -214,6 +214,8 @@ class DockCollapse(
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (progress == 0f) {
+                        pill.refreshLens()
+                        pill.view.post { pill.refreshLens() }
                         pill.setLensHidden(false)
                     }
                     if (wantForward && progress == 0f) {
