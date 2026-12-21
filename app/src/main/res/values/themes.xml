@@ -28,7 +28,18 @@
         <item name="colorOnSecondary">?colorOnPrimary</item>
         <item name="colorSecondaryVariant">?colorSecondary</item>
         <item name="colorSurface">@color/color_surface</item>
+        <item name="colorOnSurface">@color/ios_label_primary</item>
+        <item name="colorError">@color/ios_error</item>
+        <item name="android:textColorPrimary">@color/ios_label_primary</item>
+        <item name="android:textColorSecondary">@color/ios_label_secondary</item>
+        <item name="android:textColorHint">@color/ios_label_tertiary</item>
+        <item name="colorControlNormal">@color/ios_label_secondary</item>
+        <item name="colorControlHighlight">@color/ios_ripple</item>
+        <!-- Flat, iOS-like surfaces: no tonal elevation tint. -->
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.MaterialFiles.SmallComponent</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialFiles.MediumComponent</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.MaterialFiles.LargeComponent</item>
         <item name="buttonBarButtonStyle">@style/Widget.MaterialComponents.Button.TextButton.Dialog</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.NavigationView</item>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!-- iOS-style colour tokens, dark mode (true black page, #1C1C1E cards). -->
+<resources>
+    <color name="ios_background_grouped">#FF000000</color>
+    <color name="ios_background_card">#FF1C1C1E</color>
+    <color name="ios_label_primary">#FFFFFFFF</color>
+    <color name="ios_label_secondary">#99EBEBF5</color>
+    <color name="ios_label_tertiary">#4DEBEBF5</color>
+    <color name="ios_separator">#99545458</color>
+    <color name="ios_fill">#5C787880</color>
+    <color name="ios_ripple">#1FFFFFFF</color>
+    <color name="ios_error">#FFFF453A</color>
+
+    <color name="ios_accent_orange">#FFFF9F0A</color>
+    <color name="ios_accent_green">#FF30D158</color>
+    <color name="ios_accent_pink">#FFFF375F</color>
+    <color name="ios_accent_purple">#FFBF5AF2</color>
+    <color name="ios_accent_teal">#FF64D2FF</color>
+</resources>

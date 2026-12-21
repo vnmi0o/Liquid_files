@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!--
+  ~ iOS-style colour tokens, light mode. Values approximate Apple's system colours (not verified
+  ~ against Apple's tables). Token set first drafted by DeepSeek, then reviewed and trimmed.
+  -->
+<resources>
+    <color name="ios_background_grouped">#FFF2F2F7</color>
+    <color name="ios_background_card">#FFFFFFFF</color>
+    <color name="ios_label_primary">#FF000000</color>
+    <color name="ios_label_secondary">#993C3C43</color>
+    <color name="ios_label_tertiary">#4D3C3C43</color>
+    <color name="ios_separator">#4D3C3C43</color>
+    <color name="ios_fill">#33787880</color>
+    <color name="ios_ripple">#14000000</color>
+    <color name="ios_error">#FFFF3B30</color>
+
+    <!-- Optional accents; the default is monochrome (the label colour), set in colors.xml. -->
+    <color name="ios_accent_orange">#FFFF9500</color>
+    <color name="ios_accent_green">#FF34C759</color>
+    <color name="ios_accent_pink">#FFFF2D55</color>
+    <color name="ios_accent_purple">#FFAF52DE</color>
+    <color name="ios_accent_teal">#FF5AC8FA</color>
+</resources>

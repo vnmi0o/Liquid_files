@@ -11,8 +11,18 @@
         <item name="android:widgetLayout">@layout/switch_preference_compat_widget</item>
     </style>
 
-    <style name="ShapeAppearance.MaterialFiles.MediumComponent" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+    <!-- Rounder, iOS-like corners: 8dp small, 12dp medium, 16dp large. -->
+    <style name="ShapeAppearance.MaterialFiles.SmallComponent" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerFamily">rounded</item>
         <item name="cornerSize">8dp</item>
+    </style>
+    <style name="ShapeAppearance.MaterialFiles.MediumComponent" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+    <style name="ShapeAppearance.MaterialFiles.LargeComponent" parent="ShapeAppearance.MaterialComponents.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 
     <style name="TextAppearance.AppCompat.Widget.ActionBar.Subtitle.Small">

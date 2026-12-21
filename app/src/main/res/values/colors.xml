@@ -19,12 +19,15 @@
     <!-- Make lint happy, although actually we never use this in a non-night configuration. -->
     <color name="color_primary_dark_black">@android:color/transparent</color>
 
-    <color name="color_primary_light">@color/google_blue_600</color>
-    <color name="color_primary_dark">@color/google_blue_300</color>
+    <!-- iOS-style monochrome: the accent is the label colour itself (near-black on light, white on
+         dark) rather than a hue. -->
+    <color name="color_primary_light">#1C1C1E</color>
+    <color name="color_primary_dark">#FFFFFF</color>
     <color name="color_primary">@color/color_primary_light</color>
 
+    <!-- White page in light mode, true black in dark mode (OLED friendly, like iOS). -->
     <color name="color_surface_light">@android:color/white</color>
-    <color name="color_surface_dark">@color/google_grey_900</color>
+    <color name="color_surface_dark">#000000</color>
     <color name="color_surface">@color/color_surface_light</color>
 
     <color name="activity_icon_tint">@color/secondary_text_default_material_light</color>
