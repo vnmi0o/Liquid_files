@@ -117,7 +117,11 @@ class FileListShellDelegate(
         }
         updateTitle()
         shellHost?.expandDock()
+        shellHost?.onFilesPathChanged(path)
     }
+
+    /** Back at the top of a folder opened from Home or Recents returns there first. */
+    fun onBack(): Boolean = shellHost?.returnToPreviousTab() == true
 
     /** The search field takes over the toolbar, so fold the large title away while searching. */
     fun onSearchExpandedChanged(expanded: Boolean) {

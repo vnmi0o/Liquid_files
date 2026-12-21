@@ -58,9 +58,13 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     override val hasSidebar: Boolean
         get() = sidebar != null && !isPicking
 
+    private val returnTarget = ReturnTarget<Path>()
+
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            selectTab(R.id.shellTabFiles)
+            if (!returnToPreviousTab()) {
+                selectTab(R.id.shellTabFiles)
+            }
         }
     }
 
@@ -211,6 +215,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             // Settings is a separate screen; it never stays selected.
             return false
         }
+        returnTarget.clear()
         selectedTabId = tabId
         applyTab(tabId)
         return true
@@ -249,7 +254,11 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         dock?.setCollapsed(false)
         (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
             ?.notifyDestinationChanged()
-        backCallback.isEnabled = target !== filesFragment
+        updateBackEnabled()
+    }
+
+    private fun updateBackEnabled() {
+        backCallback.isEnabled = selectedTabId != R.id.shellTabFiles || returnTarget.isArmed
     }
 
     // region ShellHost
@@ -315,18 +324,42 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         get() = filesFragment.currentPath
 
     override fun navigateTo(path: Path) {
-        showFiles()
+        showFilesRememberingTab(path)
         filesFragment.navigateTo(path)
     }
 
     override fun navigateToRoot(path: Path) {
-        showFiles()
+        showFilesRememberingTab(path)
         filesFragment.navigateToRoot(path)
     }
 
     override fun navigateToDefaultRoot() {
-        showFiles()
+        showFilesRememberingTab(null)
         filesFragment.navigateToDefaultRoot()
+    }
+
+    /** Back from a folder opened on Home or Recents returns there before it goes up a level. */
+    private fun showFilesRememberingTab(path: Path?) {
+        val from = selectedTabId
+        showFiles()
+        if (from == R.id.shellTabHome || from == R.id.shellTabRecents) {
+            returnTarget.arm(from, path)
+            updateBackEnabled()
+        }
+    }
+
+    override fun returnToPreviousTab(): Boolean {
+        val tabId = returnTarget.consume()
+        if (tabId == ReturnTarget.NO_TAB) {
+            return false
+        }
+        selectTab(tabId)
+        return true
+    }
+
+    override fun onFilesPathChanged(path: Path) {
+        returnTarget.onPathChanged(path)
+        updateBackEnabled()
     }
 
     override fun observeCurrentPath(owner: LifecycleOwner, observer: (Path) -> Unit) {

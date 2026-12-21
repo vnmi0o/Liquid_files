@@ -32,4 +32,10 @@ interface ShellHost {
 
     /** Opens [file] with the viewer the Files screen would use. */
     fun openFile(file: FileItem)
+
+    /** Goes back to the tab a folder was opened from; false when there is none. */
+    fun returnToPreviousTab(): Boolean
+
+    /** Tells the shell the Files screen now shows [path]. */
+    fun onFilesPathChanged(path: java8.nio.file.Path)
 }
