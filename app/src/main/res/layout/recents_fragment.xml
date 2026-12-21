@@ -12,11 +12,20 @@
     android:background="?colorSurface"
     android:fitsSystemWindows="true">
 
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recentsList"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false" />
+
     <TextView
+        android:id="@+id/recentsEmpty"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:padding="16dp"
-        android:text="@string/shell_recents_placeholder"
-        android:textAppearance="?textAppearanceHeadline6" />
+        android:text="@string/shell_recents_empty"
+        android:textAppearance="@style/TextAppearance.LiquidFiles.Body"
+        android:textColor="?android:textColorSecondary"
+        android:visibility="gone" />
 </FrameLayout>

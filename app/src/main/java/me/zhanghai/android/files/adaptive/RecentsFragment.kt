@@ -6,17 +6,163 @@
 package me.zhanghai.android.files.adaptive
 
 import android.os.Bundle
+import android.os.Environment
+import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import java8.nio.file.Path
+import java8.nio.file.Paths
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.file.iconRes
+import me.zhanghai.android.files.file.loadFileItem
+import me.zhanghai.android.files.navigation.NavigationFragment
 
-/** Placeholder until Recents has a real data source. */
 class RecentsFragment : Fragment() {
+    private val viewModel: RecentsViewModel by viewModels()
+
+    private lateinit var list: RecyclerView
+    private lateinit var emptyText: TextView
+
+    private val adapter = RecentsAdapter { open(it) }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View = inflater.inflate(R.layout.recents_fragment, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        list = view.findViewById(R.id.recentsList)
+        emptyText = view.findViewById(R.id.recentsEmpty)
+        list.layoutManager = LinearLayoutManager(requireContext())
+        list.adapter = adapter
+        viewModel.entries.observe(viewLifecycleOwner) {
+            adapter.submit(it)
+            emptyText.isVisible = it.isEmpty()
+        }
+    }
+
+    // Fragments hidden by the shell stay at CREATED, so this runs again whenever the tab is shown.
+    override fun onResume() {
+        super.onResume()
+
+        viewModel.refresh()
+    }
+
+    private fun open(entry: RecentEntry) {
+        val path = Paths.get(entry.path)
+        if (entry.isDirectory) {
+            (requireActivity() as NavigationFragment.Listener).navigateTo(path)
+        } else {
+            openFile(path)
+        }
+    }
+
+    private fun openFile(path: Path) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching { path.loadFileItem() }.getOrNull() }
+            if (file != null) {
+                (requireActivity() as ShellHost).openFile(file)
+            }
+        }
+    }
+}
+
+private class RecentsAdapter(private val onClick: (RecentEntry) -> Unit) :
+    ListAdapter<RecentsAdapter.Row, RecyclerView.ViewHolder>(RowDiff) {
+
+    sealed class Row {
+        object Title : Row()
+        data class Item(val entry: RecentEntry) : Row()
+    }
+
+    fun submit(entries: List<RecentEntry>) {
+        submitList(listOf(Row.Title) + entries.map { Row.Item(it) })
+    }
+
+    override fun getItemViewType(position: Int): Int =
+        if (getItem(position) is Row.Title) TYPE_TITLE else TYPE_ITEM
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_TITLE) {
+            object : RecyclerView.ViewHolder(
+                inflater.inflate(R.layout.recents_title_item, parent, false)
+            ) {}
+        } else {
+            ItemHolder(inflater.inflate(R.layout.recents_item, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val row = getItem(position) as? Row.Item ?: return
+        (holder as ItemHolder).bind(row.entry, onClick)
+    }
+
+    private class ItemHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val icon: ImageView = view.findViewById(R.id.recentIcon)
+        private val name: TextView = view.findViewById(R.id.recentName)
+        private val subtitle: TextView = view.findViewById(R.id.recentSubtitle)
+
+        fun bind(entry: RecentEntry, onClick: (RecentEntry) -> Unit) {
+            val context = itemView.context
+            @Suppress("DEPRECATION")
+            val storageRoot = Environment.getExternalStorageDirectory().path
+            val storageLabel = context.getString(R.string.shell_internal_storage)
+            val isStorageRoot = entry.path == storageRoot
+            name.text = if (isStorageRoot) storageLabel else RecentPaths.name(entry.path)
+            val parent = if (isStorageRoot) {
+                ""
+            } else {
+                RecentPaths.parentLabel(entry.path, storageRoot, storageLabel)
+            }
+            val time = DateUtils.getRelativeTimeSpanString(
+                entry.lastActivityMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
+            ).toString()
+            subtitle.text = if (parent.isEmpty()) {
+                time
+            } else {
+                context.getString(R.string.shell_recent_subtitle, parent, time)
+            }
+            icon.setImageResource(
+                if (entry.isDirectory) {
+                    R.drawable.directory_icon_white_24dp
+                } else {
+                    MimeType.guessFromPath(entry.path).iconRes
+                }
+            )
+            itemView.setOnClickListener { onClick(entry) }
+        }
+    }
+
+    private object RowDiff : DiffUtil.ItemCallback<Row>() {
+        override fun areItemsTheSame(old: Row, new: Row): Boolean =
+            old is Row.Title && new is Row.Title ||
+                old is Row.Item && new is Row.Item && old.entry.path == new.entry.path
+
+        override fun areContentsTheSame(old: Row, new: Row): Boolean = old == new
+    }
+
+    private companion object {
+        const val TYPE_TITLE = 0
+        const val TYPE_ITEM = 1
+    }
 }

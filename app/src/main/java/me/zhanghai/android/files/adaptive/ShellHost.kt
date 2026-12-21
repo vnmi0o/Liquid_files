@@ -5,6 +5,8 @@
 
 package me.zhanghai.android.files.adaptive
 
+import me.zhanghai.android.files.file.FileItem
+
 /**
  * Implemented by the activity that owns the adaptive navigation shell (bottom pill on compact
  * windows, sidebar on wider ones), so that screens hosted inside it can cooperate with it.
@@ -21,4 +23,7 @@ interface ShellHost {
      * paste bar). No-op when there is no pill.
      */
     fun setPillVisible(visible: Boolean)
+
+    /** Opens [file] with the viewer the Files screen would use. */
+    fun openFile(file: FileItem)
 }

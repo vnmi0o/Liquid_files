@@ -27,6 +27,7 @@ import me.zhanghai.android.files.adaptive.PillTabBar
 import me.zhanghai.android.files.adaptive.RecentsFragment
 import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.settings.SettingsActivity
@@ -244,6 +245,10 @@ class FileListActivity : AppActivity(), ShellHost, NavigationFragment.Listener {
         val pill = pillTabBar ?: return
         pill.isVisible = visible && !isPicking
         content.requestApplyInsets()
+    }
+
+    override fun openFile(file: FileItem) {
+        filesFragment.openFile(file)
     }
 
     // endregion
