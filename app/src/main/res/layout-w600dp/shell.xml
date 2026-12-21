@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!--
+  ~ Window >= 600dp wide: permanent (hideable) sidebar next to the content. The content is offset
+  ~ by the sidebar width with a start margin (the activity zeroes it when the sidebar is hidden)
+  ~ instead of using a weighted LinearLayout, because PersistentBarLayout needs an exact measure
+  ~ spec.
+  -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/shellRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/shellContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="@dimen/shell_sidebar_width" />
+
+    <me.zhanghai.android.files.ui.NavigationFrameLayout
+        android:id="@+id/shellNav"
+        android:layout_width="@dimen/shell_sidebar_width"
+        android:layout_height="match_parent"
+        android:background="?colorSurface" />
+</FrameLayout>

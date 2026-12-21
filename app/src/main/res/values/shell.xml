@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <item name="shellTabHome" type="id" />
+    <item name="shellTabFiles" type="id" />
+    <item name="shellTabRecents" type="id" />
+    <item name="shellTabSettings" type="id" />
+
+    <dimen name="pill_height">64dp</dimen>
+    <dimen name="pill_margin">16dp</dimen>
+    <dimen name="pill_max_width">480dp</dimen>
+    <dimen name="shell_sidebar_width">280dp</dimen>
+
+    <string name="shell_tab_home">Home</string>
+    <string name="shell_tab_files">Files</string>
+    <string name="shell_tab_recents">Recents</string>
+    <string name="shell_tab_settings">Settings</string>
+    <string name="shell_recents_placeholder">Recents are coming soon</string>
+    <string name="shell_toggle_sidebar">Show or hide the sidebar</string>
+</resources>

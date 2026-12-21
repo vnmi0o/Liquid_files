@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!--
+  ~ Placeholder for the Home dashboard (Phase 3). Until then it hosts the locations list that the
+  ~ navigation drawer used to show, so that folders stay reachable in the compact layout.
+  -->
+<me.zhanghai.android.files.ui.NavigationFrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeNavigationContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?colorSurface" />

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!-- Compact window (< 600dp wide): content with a floating bottom pill. -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/shellRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- The Files fragment keeps the intent's directory; Home and Recents sit on top of it. -->
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/shellContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <me.zhanghai.android.files.adaptive.PillTabBar
+        android:id="@+id/pillTabBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="@dimen/pill_margin"
+        android:layout_marginEnd="@dimen/pill_margin"
+        android:layout_marginBottom="@dimen/pill_margin" />
+</FrameLayout>
