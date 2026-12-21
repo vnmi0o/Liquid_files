@@ -51,6 +51,7 @@ import java8.nio.file.Paths
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.ShellHost
+import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.compat.checkSelfPermissionCompat
@@ -563,6 +564,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onCurrentPathChanged(path: Path) {
+        if (viewModel.pickOptions == null) {
+            VisitedFolders.record(path)
+        }
         updateTitle()
         updateOverlayToolbar()
         updateBottomToolbar()

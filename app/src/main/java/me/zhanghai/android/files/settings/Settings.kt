@@ -14,6 +14,7 @@ import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.filelist.FileSortOptions
 import me.zhanghai.android.files.filelist.FileViewType
 import me.zhanghai.android.files.filelist.OpenApkDefaultAction
+import me.zhanghai.android.files.adaptive.VisitedFolder
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.ScreenshotsDirectory
 import me.zhanghai.android.files.navigation.StandardDirectorySettings
@@ -153,6 +154,9 @@ object Settings {
                 )
             )
         )
+
+    val VISITED_FOLDERS: SettingLiveData<List<VisitedFolder>> =
+        ParcelValueSettingLiveData(R.string.pref_key_visited_folders, emptyList())
 
     val ROOT_STRATEGY: SettingLiveData<RootStrategy> =
         EnumSettingLiveData(
