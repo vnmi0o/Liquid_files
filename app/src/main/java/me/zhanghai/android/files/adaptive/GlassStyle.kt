@@ -29,6 +29,15 @@ object GlassStyle {
         view.collectFrameStats = false
     }
 
+    fun applyGpu(view: GpuGlassView) {
+        val density = view.resources.displayMetrics.density
+        view.tintColor = 0x73000000
+        view.blurPx = 6 * density
+        view.bevelPx = 14 * density
+        view.refractionPx = 16 * density
+        view.dispersion = 0f
+    }
+
     /**
      * The tab bar draws its moving lens with a private child view. Make that lens refract harder
      * and overflow the bar a little, like a bead of glass sitting on top of it. Best effort: if

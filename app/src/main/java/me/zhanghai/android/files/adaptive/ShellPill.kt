@@ -30,6 +30,7 @@ interface ShellPill {
         fun from(view: View?, backdrop: View): ShellPill? =
             when (view) {
                 is PillTabBar -> view
+                is GpuGlassTabBar -> view.also { it.setBackdrop(backdrop) }
                 is LiquidGlassTabBar -> GlassPill(view, backdrop)
                 else -> null
             }

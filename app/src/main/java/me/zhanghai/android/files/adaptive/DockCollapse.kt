@@ -16,7 +16,6 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.appcompat.content.res.AppCompatResources
-import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 
 /**
@@ -64,13 +63,15 @@ class DockCollapse(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    private val circle = LiquidGlassView(context).apply {
-        cornerRadius = size / 2f
-        GlassStyle.applyNav(this, backdrop)
+    private val circle = FrameLayout(context).apply {
+        val glass = GpuGlassView(context).apply {
+            this.backdrop = backdrop
+            cornerRadiusPx = size / 2f
+            GlassStyle.applyGpu(this)
+        }
+        addView(glass, FrameLayout.LayoutParams(size, size))
         val padding = size / 4
-        addView(icon, FrameLayout.LayoutParams(size, size).apply {
-            setMargins(0, 0, 0, 0)
-        })
+        addView(icon, FrameLayout.LayoutParams(size, size))
         icon.setPadding(padding, padding, padding, padding)
         contentDescription = context.getString(R.string.shell_dock_expand)
         isClickable = true
