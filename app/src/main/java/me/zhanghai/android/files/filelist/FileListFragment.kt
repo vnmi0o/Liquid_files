@@ -83,6 +83,7 @@ import me.zhanghai.android.files.terminal.Terminal
 import me.zhanghai.android.files.ui.AppBarLayoutExpandHackListener
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
 import me.zhanghai.android.files.ui.FixQueryChangeSearchView
+import me.zhanghai.android.files.ui.LargeTitleHeader
 import me.zhanghai.android.files.ui.OverlayToolbarActionMode
 import me.zhanghai.android.files.ui.PersistentBarLayout
 import me.zhanghai.android.files.ui.PersistentBarLayoutToolbarActionMode
@@ -165,6 +166,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val shellHost: ShellHost?
         get() = activity as? ShellHost
 
+    private lateinit var largeTitleHeader: LargeTitleHeader
+
     private lateinit var menuBinding: MenuBinding
 
     private lateinit var overlayActionMode: ToolbarActionMode
@@ -207,6 +210,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val activity = requireActivity() as AppCompatActivity
         activity.setTitle(R.string.file_list_title)
         activity.setSupportActionBar(binding.toolbar)
+        largeTitleHeader = LargeTitleHeader(
+            binding.appBarLayout, binding.toolbar, binding.toolbarFrame, binding.titleBlock,
+            binding.largeTitle, binding.largeSubtitle, binding.breadcrumbLayout
+        )
         // The list's width changes when the sidebar is shown or hidden, so re-derive the grid
         // span count from the measured width.
         binding.recyclerView.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
@@ -551,21 +558,49 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onCurrentPathChanged(path: Path) {
+        updateTitle()
         updateOverlayToolbar()
         updateBottomToolbar()
     }
 
     private fun onSearchViewExpandedChanged(expanded: Boolean) {
         updateViewSortMenuItems()
+        // The search field takes over the toolbar, so fold the large title away while searching.
+        binding.appBarLayout.setExpanded(!expanded, true)
+    }
+
+    /**
+     * The large title is the current folder's name (or the picker's prompt); the small toolbar
+     * title, which fades in as the large one collapses, shows the same text.
+     */
+    private fun updateTitle() {
+        val pickOptions = viewModel.pickOptions
+        val title = if (pickOptions != null) {
+            val count = if (pickOptions.allowMultiple) Int.MAX_VALUE else 1
+            when (pickOptions.mode) {
+                PickOptions.Mode.OPEN_FILE ->
+                    getQuantityString(R.plurals.file_list_title_open_file, count)
+                PickOptions.Mode.CREATE_FILE -> getString(R.string.file_list_title_create_file)
+                PickOptions.Mode.OPEN_DIRECTORY ->
+                    getQuantityString(R.plurals.file_list_title_open_directory, count)
+            }
+        } else {
+            val path = viewModel.currentPath
+            val name = NavigationRootMapLiveData.valueCompat[path]?.getName(requireContext())
+                ?: path.name
+            if (name.isNullOrEmpty()) getString(R.string.file_list_title) else name
+        }
+        requireActivity().title = title
+        largeTitleHeader.setTitle(title)
     }
 
     private fun onFileListChanged(stateful: Stateful<List<FileItem>>) {
         val files = stateful.value
         val isSearching = viewModel.searchState.isSearching
         when {
-            stateful is Failure -> binding.toolbar.setSubtitle(R.string.error)
-            stateful is Loading && !isSearching -> binding.toolbar.setSubtitle(R.string.loading)
-            else -> binding.toolbar.subtitle = getSubtitle(files!!)
+            stateful is Failure -> largeTitleHeader.setSubtitle(R.string.error)
+            stateful is Loading && !isSearching -> largeTitleHeader.setSubtitle(R.string.loading)
+            else -> largeTitleHeader.setSubtitle(getSubtitle(files!!))
         }
         val hasFiles = !files.isNullOrEmpty()
         binding.swipeRefreshLayout.isRefreshing = stateful is Loading && (hasFiles || isSearching)
@@ -756,19 +791,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onPickOptionsChanged(pickOptions: PickOptions?) {
-        val title = if (pickOptions == null) {
-            getString(R.string.file_list_title)
-        } else {
-            val count = if (pickOptions.allowMultiple) Int.MAX_VALUE else 1
-            when (pickOptions.mode) {
-                PickOptions.Mode.OPEN_FILE ->
-                    getQuantityString(R.plurals.file_list_title_open_file, count)
-                PickOptions.Mode.CREATE_FILE -> getString(R.string.file_list_title_create_file)
-                PickOptions.Mode.OPEN_DIRECTORY ->
-                    getQuantityString(R.plurals.file_list_title_open_directory, count)
-            }
-        }
-        requireActivity().title = title
+        updateTitle()
         updateSelectAllMenuItem()
         updateOverlayToolbar()
         updateBottomToolbar()
@@ -1635,6 +1658,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val toolbar: Toolbar,
         val overlayToolbar: Toolbar,
         val breadcrumbLayout: BreadcrumbLayout,
+        val toolbarFrame: View,
+        val titleBlock: View,
+        val largeTitle: TextView,
+        val largeSubtitle: TextView,
         val contentLayout: ViewGroup,
         val progress: ProgressBar,
         val errorText: TextView,
@@ -1662,7 +1689,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 return Binding(
                     bindingRoot, includeBinding.persistentBarLayout, appBarBinding.appBarLayout,
                     appBarBinding.toolbar, appBarBinding.overlayToolbar,
-                    appBarBinding.breadcrumbLayout, contentBinding.contentLayout,
+                    appBarBinding.breadcrumbLayout, appBarBinding.toolbarFrame,
+                    appBarBinding.titleBlock, appBarBinding.largeTitle,
+                    appBarBinding.largeSubtitle, contentBinding.contentLayout,
                     contentBinding.progress, contentBinding.errorText, contentBinding.emptyView,
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
