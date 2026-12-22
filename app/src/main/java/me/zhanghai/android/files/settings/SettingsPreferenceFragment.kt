@@ -31,6 +31,9 @@ import me.zhanghai.android.files.util.createIntent
 class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     private lateinit var localePreference: LocalePreference
 
+    // Hidden on this device or Android version; a search must never bring these back.
+    private val unavailable = mutableSetOf<Preference>()
+
     private val glassEnabled by lazy { GlassStyle.isEnabled }
 
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
@@ -48,6 +51,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 activity.setApplicationLocalesPre33(locales)
             }
         }
+        rememberUnavailable(preferenceScreen)
     }
 
     private fun styleRows(group: PreferenceGroup) {
@@ -122,11 +126,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
 
     /** Hides the settings that do not match [query]; a blank query brings everything back. */
     fun applySearch(query: String) {
-        val hiddenKey = getString(R.string.pref_key_material_design_3)
         val preferences = mutableListOf<Preference>()
         fun collect(group: PreferenceGroup) {
             for (index in 0 until group.preferenceCount) {
                 val preference = group.getPreference(index)
+                if (preference in unavailable) {
+                    continue
+                }
                 preferences += preference
                 if (preference is PreferenceGroup) {
                     collect(preference)
@@ -146,7 +152,18 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         }
         val visible = SettingsSearch.visibleIds(query, entries)
         for (preference in preferences) {
-            preference.isVisible = preference.key != hiddenKey && ids.getValue(preference) in visible
+            preference.isVisible = ids.getValue(preference) in visible
+        }
+    }
+
+    private fun rememberUnavailable(group: PreferenceGroup) {
+        for (index in 0 until group.preferenceCount) {
+            val preference = group.getPreference(index)
+            if (!preference.isVisible) {
+                unavailable += preference
+            } else if (preference is PreferenceGroup) {
+                rememberUnavailable(preference)
+            }
         }
     }
 
