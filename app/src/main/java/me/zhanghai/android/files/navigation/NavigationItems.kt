@@ -16,7 +16,6 @@ import androidx.annotation.StringRes
 import java8.nio.file.Path
 import java8.nio.file.Paths
 import me.zhanghai.android.files.R
-import me.zhanghai.android.files.about.AboutActivity
 import me.zhanghai.android.files.compat.getDescriptionCompat
 import me.zhanghai.android.files.compat.isPrimaryCompat
 import me.zhanghai.android.files.compat.pathCompat
@@ -40,7 +39,9 @@ import me.zhanghai.android.files.util.valueCompat
 val navigationItems: List<NavigationItem?>
     get() =
         SidebarLayout.assemble(
-            favorites = standardDirectoryItems + favoriteFolderItems,
+            favorites = SidebarOrder.sort(
+                SidebarOrderSettings.favorites, standardDirectoryItems + favoriteFolderItems
+            ) { it.orderKey },
             pinned = bookmarkDirectoryItems,
             locations = mutableListOf<NavigationItem>().apply {
                 addAll(storageItems)
@@ -53,7 +54,8 @@ val navigationItems: List<NavigationItem?>
                 }
                 add(AddStorageItem())
             },
-            menu = menuItems
+            menu = menuItems,
+            order = SidebarOrderSettings.sections
         ) { section ->
             when (section) {
                 SidebarSection.FAVORITES ->
@@ -261,6 +263,9 @@ private class StandardDirectoryItem(
     override val id: Long
         get() = standardDirectory.id
 
+    override val orderKey: String
+        get() = SidebarOrderSettings.standardDirectoryOrderKey(standardDirectory.key)
+
     override val iconRes: Int
         @DrawableRes
         get() = standardDirectory.iconRes
@@ -386,6 +391,9 @@ private class BookmarkDirectoryItem(
     override val id: Long
         get() = bookmarkDirectory.id
 
+    override val orderKey: String
+        get() = SidebarOrderSettings.pinnedOrderKey(bookmarkDirectory.id)
+
     @DrawableRes
     override val iconRes: Int = R.drawable.directory_icon_white_24dp
 
@@ -404,17 +412,13 @@ private class BookmarkDirectoryItem(
 }
 
 private val menuItems: List<NavigationItem>
-    @Size(2)
+    @Size(1)
     get() = listOf(
         // The FTP server entry is intentionally not listed: this fork does not promote file
         // sharing over FTP. The activity itself is still reachable by intent.
         IntentMenuItem(
             R.drawable.settings_icon_white_24dp, R.string.navigation_settings,
             SettingsActivity::class.createIntent()
-        ),
-        IntentMenuItem(
-            R.drawable.about_icon_white_24dp, R.string.navigation_about,
-            AboutActivity::class.createIntent()
         )
     )
 

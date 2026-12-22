@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_settings_open_with">Open with</string>
+    <string name="lf_open_with_audio">Audio</string>
+    <string name="lf_open_with_video">Video</string>
+    <string name="lf_open_with_image">Images</string>
+    <string name="lf_open_with_document">Documents</string>
+    <string name="lf_open_with_system">Ask every time / system default</string>
+</resources>

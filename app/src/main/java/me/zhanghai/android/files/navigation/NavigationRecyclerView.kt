@@ -33,6 +33,15 @@ class NavigationRecyclerView : RecyclerView {
 
     private val slide = NavigationSlide(this, { insetTop }, ::cancelTouch)
 
+    /** While the rows are being rearranged, the slide gesture stands aside. */
+    var isEditing = false
+        set(value) {
+            field = value
+            if (value) {
+                slide.stop()
+            }
+        }
+
     constructor(context: Context) : super(context)
 
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
@@ -93,7 +102,7 @@ class NavigationRecyclerView : RecyclerView {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        slide.onTouch(event) || super.dispatchTouchEvent(event)
+        (!isEditing && slide.onTouch(event)) || super.dispatchTouchEvent(event)
 
     /** Takes the gesture away from the row and from scrolling. */
     private fun cancelTouch() {

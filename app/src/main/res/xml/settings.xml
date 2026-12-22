@@ -24,12 +24,6 @@
             app:useSimpleSummaryProvider="true" />
 
         <SwitchPreferenceCompat
-            android:key="@string/pref_key_black_night_mode"
-            android:icon="@drawable/ic_settings_contrast"
-            android:title="@string/settings_black_night_mode"
-            android:defaultValue="@bool/pref_default_value_black_night_mode" />
-
-        <SwitchPreferenceCompat
             android:key="@string/pref_key_liquid_glass"
             android:icon="@drawable/ic_settings_glass"
             android:title="@string/lf_settings_liquid_glass_title"
@@ -116,6 +110,42 @@
             android:icon="@drawable/ic_settings_bookmark"
             android:title="@string/settings_bookmark_directories_title"
             android:summary="@string/settings_bookmark_directories_summary_empty" />
+
+        <Preference
+            android:key="@string/pref_key_sidebar_arrange"
+            android:icon="@drawable/drag_handle_icon_white_24dp"
+            android:title="@string/lf_sidebar_arrange_title"
+            android:summary="@string/lf_sidebar_arrange_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/lf_settings_open_with"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_audio"
+            android:icon="@drawable/audio_icon_white_24dp"
+            android:title="@string/lf_open_with_audio"
+            android:defaultValue="" />
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_video"
+            android:icon="@drawable/video_icon_white_24dp"
+            android:title="@string/lf_open_with_video"
+            android:defaultValue="" />
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_image"
+            android:icon="@drawable/image_icon_white_24dp"
+            android:title="@string/lf_open_with_image"
+            android:defaultValue="" />
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_document"
+            android:icon="@drawable/document_icon_white_24dp"
+            android:title="@string/lf_open_with_document"
+            android:defaultValue="" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -165,5 +195,17 @@
             android:entries="@array/settings_root_strategy_entries"
             android:entryValues="@array/pref_entry_values_root_strategy"
             app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/about_title"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <Preference
+            android:key="@string/pref_key_about"
+            android:icon="@drawable/about_icon_white_24dp"
+            android:title="@string/lf_settings_about_title"
+            android:summary="@string/lf_settings_about_summary" />
     </PreferenceCategory>
 </PreferenceScreen>

@@ -13,28 +13,28 @@ enum class SidebarSection {
 
 object SidebarLayout {
     /**
-     * Orders the sidebar: Favorites, Pinned, Locations, then a divider and the menu entries.
-     * Favorites and Pinned disappear when empty; a null in the result is a divider.
+     * Orders the sidebar: the sections in [order] (Favorites, Pinned, Locations by default), then
+     * a divider and the menu entries. Empty sections disappear; a null in the result is a divider.
      */
     fun <T : Any> assemble(
         favorites: List<T>,
         pinned: List<T>,
         locations: List<T>,
         menu: List<T>,
+        order: List<SidebarSection> = SidebarSection.entries,
         header: (SidebarSection) -> T
     ): List<T?> {
         val result = mutableListOf<T?>()
-        if (favorites.isNotEmpty()) {
-            result += header(SidebarSection.FAVORITES)
-            result += favorites
-        }
-        if (pinned.isNotEmpty()) {
-            result += header(SidebarSection.PINNED)
-            result += pinned
-        }
-        if (locations.isNotEmpty()) {
-            result += header(SidebarSection.LOCATIONS)
-            result += locations
+        for (section in order) {
+            val items = when (section) {
+                SidebarSection.FAVORITES -> favorites
+                SidebarSection.PINNED -> pinned
+                SidebarSection.LOCATIONS -> locations
+            }
+            if (items.isNotEmpty()) {
+                result += header(section)
+                result += items
+            }
         }
         if (menu.isNotEmpty()) {
             if (result.isNotEmpty()) {

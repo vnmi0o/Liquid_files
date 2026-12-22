@@ -36,7 +36,7 @@ A clean merge is not proof that it works: always build and test.
 ## Keeping future merges easy
 
 - Put new features in new files. Our own packages are `adaptive`, `folderstyle`, `home`,
-  `preview`, `selection` and `trash`.
+  `openwith`, `preview`, `selection` and `trash`.
 - In an upstream file, add a call into our code instead of writing the feature there.
 - Do not reformat, rename or move upstream files.
 - New strings, dimensions and styles go in our own resource files (`res/values/lf_*.xml`,

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_sidebar_edit">Edit sidebar</string>
+    <string name="lf_sidebar_done">Done</string>
+    <string name="lf_sidebar_sections">Sections</string>
+    <string name="lf_sidebar_reorder">Reorder %1$s</string>
+    <string name="lf_sidebar_move_up">Move up</string>
+    <string name="lf_sidebar_move_down">Move down</string>
+    <string name="lf_sidebar_arrange_title">Arrange sidebar and Home</string>
+    <string name="lf_sidebar_arrange_summary">Order of favorites, pinned folders and sections</string>
+</resources>

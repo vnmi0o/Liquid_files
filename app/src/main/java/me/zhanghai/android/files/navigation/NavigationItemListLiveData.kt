@@ -21,6 +21,7 @@ object NavigationItemListLiveData : MediatorLiveData<List<NavigationItem?>>() {
         addSource(StandardDirectoriesLiveData) { loadValue() }
         addSource(Settings.BOOKMARK_DIRECTORIES) { loadValue() }
         addSource(FavoriteFolders.liveData) { loadValue() }
+        addSource(SidebarOrderSettings.liveData) { loadValue() }
         addSource(FolderStyles.liveData) { loadValue() }
         addSource(TrashManager.setting) { loadValue() }
         addSource(TrashManager.changes) { loadValue() }

@@ -15,8 +15,11 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.about.AboutActivity
 import me.zhanghai.android.files.adaptive.GlassStyle
 import me.zhanghai.android.files.compat.getColorCompat
+import me.zhanghai.android.files.navigation.SidebarEditDialogFragment
+import me.zhanghai.android.files.openwith.DefaultAppPreference
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.custom.ThemeColorPreference
@@ -44,6 +47,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             ?.isVisible = false
         preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_trash_open))
             ?.intent = TrashActivity::class.createIntent()
+        preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_about))
+            ?.intent = AboutActivity::class.createIntent()
+        preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_sidebar_arrange))
+            ?.setOnPreferenceClickListener {
+                SidebarEditDialogFragment().show(childFragmentManager, null)
+                true
+            }
         localePreference = preferenceScreen.findPreference(getString(R.string.pref_key_locale))!!
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             localePreference.setApplicationLocalesPre33 = { locales ->
@@ -88,9 +98,11 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             is StandardDirectoriesPreference -> R.color.tile_teal
             is BookmarkDirectoriesPreference -> R.color.tile_red
             is CharsetPreference -> R.color.tile_teal
+            is DefaultAppPreference -> R.color.tile_purple
             else -> when (preference.key) {
                 getString(R.string.pref_key_night_mode) -> R.color.tile_indigo
                 getString(R.string.pref_key_liquid_glass) -> R.color.tile_blue
+                getString(R.string.pref_key_sidebar_arrange) -> R.color.tile_teal
                 getString(R.string.pref_key_trash) -> R.color.tile_red
                 getString(R.string.pref_key_file_list_animation) -> R.color.tile_green
                 getString(R.string.pref_key_file_name_ellipsize) -> R.color.tile_orange
@@ -183,7 +195,6 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         Settings.THEME_COLOR.observe(viewLifecycleOwner, this::onThemeColorChanged)
         Settings.MATERIAL_DESIGN_3.observe(viewLifecycleOwner, this::onMaterialDesign3Changed)
         Settings.NIGHT_MODE.observe(viewLifecycleOwner, this::onNightModeChanged)
-        Settings.BLACK_NIGHT_MODE.observe(viewLifecycleOwner, this::onBlackNightModeChanged)
         GlassStyle.setting.observe(viewLifecycleOwner, this::onLiquidGlassChanged)
     }
 
@@ -203,10 +214,6 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
 
     private fun onNightModeChanged(nightMode: NightMode) {
         NightModeHelper.sync()
-    }
-
-    private fun onBlackNightModeChanged(blackNightMode: Boolean) {
-        CustomThemeHelper.sync()
     }
 
     override fun onResume() {

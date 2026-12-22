@@ -16,7 +16,7 @@ class SidebarLayoutTest {
         pinned: List<String> = emptyList(),
         locations: List<String> = emptyList(),
         menu: List<String> = emptyList()
-    ) = SidebarLayout.assemble(favorites, pinned, locations, menu, ::header)
+    ) = SidebarLayout.assemble(favorites, pinned, locations, menu, header = ::header)
 
     @Test
     fun fullSidebar_hasSectionsInOrderThenDividerAndMenu() {
@@ -43,6 +43,22 @@ class SidebarLayoutTest {
     fun emptyFavorites_hidesItsHeader() {
         val result = assemble(pinned = listOf("Work"), locations = listOf("Internal storage"))
         assertEquals(listOf("#PINNED", "Work", "#LOCATIONS", "Internal storage"), result)
+    }
+
+    @Test
+    fun givenOrder_isFollowedAndStillHidesEmptySections() {
+        val result = SidebarLayout.assemble(
+            favorites = listOf("DCIM"), pinned = emptyList(),
+            locations = listOf("Internal storage"), menu = listOf("Settings"),
+            order = listOf(
+                SidebarSection.LOCATIONS, SidebarSection.PINNED, SidebarSection.FAVORITES
+            ),
+            header = ::header
+        )
+        assertEquals(
+            listOf("#LOCATIONS", "Internal storage", "#FAVORITES", "DCIM", null, "Settings"),
+            result
+        )
     }
 
     @Test

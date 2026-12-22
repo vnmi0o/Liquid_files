@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.databinding.LfSidebarEditBarBinding
 import me.zhanghai.android.files.databinding.NavigationDividerItemBinding
 import me.zhanghai.android.files.databinding.NavigationHeaderItemBinding
 import me.zhanghai.android.files.databinding.NavigationItemBinding
@@ -18,7 +19,8 @@ import me.zhanghai.android.files.util.layoutInflater
 
 class NavigationListAdapter(
     private val listener: NavigationItem.Listener,
-    private val onHeaderClick: (NavigationItem) -> Unit
+    private val onHeaderClick: (NavigationItem) -> Unit,
+    private val onEditClick: () -> Unit
 ) : SimpleAdapter<NavigationItem?, RecyclerView.ViewHolder>() {
     private var foldedSections = emptySet<String>()
 
@@ -65,6 +67,7 @@ class NavigationListAdapter(
         val item = getItem(position)
         val viewType = when {
             item == null -> ViewType.DIVIDER
+            item is SidebarEditItem -> ViewType.EDIT
             item.isHeader -> ViewType.HEADER
             else -> ViewType.ITEM
         }
@@ -81,6 +84,7 @@ class NavigationListAdapter(
                 }
             ViewType.DIVIDER ->
                 DividerHolder(NavigationDividerItemBinding.inflate(inflater, parent, false))
+            ViewType.EDIT -> EditHolder(LfSidebarEditBarBinding.inflate(inflater, parent, false))
         }
     }
 
@@ -98,6 +102,8 @@ class NavigationListAdapter(
             bindItem(holder.binding, item, payloads.isNotEmpty())
         } else if (holder is HeaderHolder && payloads.isEmpty()) {
             bindHeader(holder, item)
+        } else if (holder is EditHolder && payloads.isEmpty()) {
+            holder.binding.bindSidebarBar(false, onEditClick)
         }
     }
 
@@ -157,7 +163,8 @@ class NavigationListAdapter(
     private enum class ViewType {
         ITEM,
         HEADER,
-        DIVIDER
+        DIVIDER,
+        EDIT
     }
 
     private class HeaderHolder(
@@ -167,6 +174,10 @@ class NavigationListAdapter(
     }
 
     private class ItemHolder(val binding: NavigationItemBinding) : RecyclerView.ViewHolder(
+        binding.root
+    )
+
+    private class EditHolder(val binding: LfSidebarEditBarBinding) : RecyclerView.ViewHolder(
         binding.root
     )
 

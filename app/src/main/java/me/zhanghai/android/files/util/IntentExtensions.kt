@@ -19,6 +19,7 @@ import me.zhanghai.android.files.compat.DocumentsContractCompat
 import me.zhanghai.android.files.compat.removeFlagsCompat
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.intentType
+import me.zhanghai.android.files.openwith.DefaultApps
 import kotlin.reflect.KClass
 
 fun <T : Context> KClass<T>.createIntent(): Intent = Intent(application, java)
@@ -93,7 +94,7 @@ fun <T : Parcelable?> Intent.getParcelableArrayListExtraSafe(key: String?): Arra
 }
 
 fun Intent.withChooser(title: CharSequence? = null, vararg initialIntents: Intent): Intent =
-    Intent.createChooser(this, title).apply {
+    Intent.createChooser(also { DefaultApps.removeFrom(it) }, title).apply {
         putExtra(Intent.EXTRA_INITIAL_INTENTS, initialIntents)
     }
 
@@ -165,6 +166,7 @@ fun Uri.createViewIntent(mimeType: MimeType): Intent =
         // Calling setType() will clear data.
         .setDataAndType(this, mimeType.intentType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .also { DefaultApps.applyTo(it) }
 
 @Suppress("DEPRECATION")
 fun Uri.createInstallPackageIntent(): Intent =

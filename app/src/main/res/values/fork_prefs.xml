@@ -9,4 +9,11 @@
     <string name="pref_key_trash">key_trash</string>
     <bool name="pref_default_value_trash">false</bool>
     <string name="pref_key_trash_open">key_trash_open</string>
+    <string name="pref_key_sidebar_order">key_sidebar_order</string>
+    <string name="pref_key_sidebar_arrange">key_sidebar_arrange</string>
+    <string name="pref_key_about">key_about</string>
+    <string name="pref_key_open_with_audio">key_open_with_audio</string>
+    <string name="pref_key_open_with_video">key_open_with_video</string>
+    <string name="pref_key_open_with_image">key_open_with_image</string>
+    <string name="pref_key_open_with_document">key_open_with_document</string>
 </resources>

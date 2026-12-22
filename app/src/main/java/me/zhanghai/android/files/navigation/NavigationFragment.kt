@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import androidx.preference.PreferenceManager
@@ -20,6 +21,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.NavigationFragmentBinding
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.util.startActivitySafe
+import me.zhanghai.android.files.util.valueCompat
 
 class NavigationFragment : Fragment(), NavigationItem.Listener {
     private lateinit var binding: NavigationFragmentBinding
@@ -29,6 +31,14 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
     private var items: List<NavigationItem?> = emptyList()
 
     lateinit var listener: Listener
+
+    private var editor: SidebarEditor? = null
+
+    private val editBackCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            stopEditing()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -47,7 +57,7 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         //binding.recyclerView.setItemAnimator(new NoChangeAnimationItemAnimator())
         val context = requireContext()
         binding.recyclerView.layoutManager = LinearLayoutManager(context)
-        adapter = NavigationListAdapter(this, ::toggleSection)
+        adapter = NavigationListAdapter(this, ::toggleSection, ::startEditing)
         binding.recyclerView.adapter = adapter
         BounceOverscroll.attach(binding.recyclerView)
 
@@ -56,9 +66,38 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         listener.observeCurrentPath(viewLifecycleOwner) { onCurrentPathChanged(it) }
     }
 
+    override fun onDestroyView() {
+        super.onDestroyView()
+
+        editor?.detach()
+        editor = null
+    }
+
     private fun onNavigationItemsChanged(navigationItems: List<NavigationItem?>) {
-        items = destinationItems + navigationItems
+        items = listOf(SidebarEditItem()) + destinationItems + navigationItems
+        editor?.submit(navigationItems)
         showItems()
+    }
+
+    private fun startEditing() {
+        if (editor != null) {
+            return
+        }
+        val editor = SidebarEditor(binding.recyclerView, ::stopEditing).also { this.editor = it }
+        binding.recyclerView.isEditing = true
+        editor.attach()
+        editor.submit(NavigationItemListLiveData.valueCompat)
+        // Added now so that it comes before the callbacks of the screens beside the sidebar.
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, editBackCallback)
+    }
+
+    private fun stopEditing() {
+        val editor = editor ?: return
+        this.editor = null
+        editor.detach()
+        editBackCallback.remove()
+        binding.recyclerView.isEditing = false
+        binding.recyclerView.adapter = adapter
     }
 
     private fun showItems() {
