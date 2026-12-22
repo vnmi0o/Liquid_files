@@ -24,29 +24,30 @@
         android:textSize="34sp"
         android:textStyle="bold" />
 
-    <LinearLayout
+    <me.zhanghai.android.files.adaptive.SlidingSelectionLayout
+        android:id="@+id/recentsModes"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="@dimen/screen_edge_margin"
+        android:layout_marginEnd="@dimen/screen_edge_margin"
+        android:layout_marginBottom="8dp"
         android:orientation="horizontal"
-        android:paddingStart="@dimen/screen_edge_margin_minus_12dp"
-        android:paddingEnd="@dimen/screen_edge_margin"
-        android:paddingBottom="8dp">
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp">
 
+        <!-- In the order of RecentsMode. -->
         <TextView
-            android:id="@+id/recentsModeAll"
-            style="@style/Widget.LiquidFiles.RecentsMode"
+            style="@style/Widget.LiquidFiles.RecentsSegment"
             android:text="@string/recents_mode_all" />
 
         <TextView
-            android:id="@+id/recentsModeFolders"
-            style="@style/Widget.LiquidFiles.RecentsMode"
+            style="@style/Widget.LiquidFiles.RecentsSegment"
             android:text="@string/recents_mode_folders" />
 
         <TextView
-            android:id="@+id/recentsModeFiles"
-            style="@style/Widget.LiquidFiles.RecentsMode"
+            style="@style/Widget.LiquidFiles.RecentsSegment"
             android:text="@string/recents_mode_files" />
-    </LinearLayout>
+    </me.zhanghai.android.files.adaptive.SlidingSelectionLayout>
 
     <!-- The apps that made the recent files, when there is more than one to choose from. -->
     <HorizontalScrollView
@@ -56,7 +57,7 @@
         android:scrollbars="none"
         android:visibility="gone">
 
-        <LinearLayout
+        <me.zhanghai.android.files.adaptive.SlidingSelectionLayout
             android:id="@+id/recentsSourceList"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

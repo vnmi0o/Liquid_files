@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <color name="lf_segment_track">#3D767680</color>
+    <color name="lf_segment_thumb">#FF636366</color>
+</resources>

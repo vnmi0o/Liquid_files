@@ -14,6 +14,9 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.appcompat.widget.PopupMenu
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import coil.dispose
 import androidx.fragment.app.Fragment
@@ -49,6 +52,8 @@ class RecentsFragment : Fragment() {
     private lateinit var list: RecyclerView
     private lateinit var emptyText: TextView
 
+    private var shownState: RecentsState? = null
+
     private val adapter = RecentsAdapter(
         onMode = { viewModel.setMode(it) },
         onSource = { viewModel.setSource(it) },
@@ -75,24 +80,53 @@ class RecentsFragment : Fragment() {
         emptyText = view.findViewById(R.id.recentsEmpty)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        // Switching swaps the rows at once; staggered removes and moves would only delay it.
+        list.itemAnimator = null
         list.addItemDecoration(CategoryDividerDecoration(requireContext()))
         BounceOverscroll.attach(list, followers = listOf(emptyText))
-        viewModel.mode.observe(viewLifecycleOwner) { adapter.setMode(it) }
-        viewModel.sources.observe(viewLifecycleOwner) { adapter.setSources(it) }
         // The rows' data is the same after a folder changes colour, so the diff would skip them.
         FolderStyles.liveData.observe(viewLifecycleOwner) {
             adapter.notifyItemRangeChanged(0, adapter.itemCount)
         }
-        viewModel.entries.observe(viewLifecycleOwner) {
-            adapter.submit(it)
-            emptyText.isVisible = it.isEmpty()
+        viewModel.state.observe(viewLifecycleOwner) { show(it) }
+    }
+
+    private fun show(state: RecentsState) {
+        val isSwitch = shownState?.let {
+            it.mode != state.mode || it.sources.selected != state.sources.selected
+        } == true
+        shownState = state
+        adapter.submit(state) {
+            emptyText.isVisible = state.isLoaded && state.entries.isEmpty()
+            if (isSwitch) {
+                fadeInRows()
+            }
         }
     }
 
-    // Fragments hidden by the shell stay at CREATED, so this runs again whenever the tab is shown.
+    /** The rows below the title, whose highlight is still sliding. */
+    private fun fadeInRows() {
+        list.doOnPreDraw {
+            for (child in list.children) {
+                if (child.findViewById<View>(R.id.recentName) == null) {
+                    continue
+                }
+                child.alpha = 0f
+                child.animate()
+                    .alpha(1f)
+                    .setDuration(FADE_DURATION_MS)
+                    // The dividers are drawn by the list and follow the rows' alpha.
+                    .setUpdateListener { list.invalidate() }
+                    .start()
+            }
+        }
+    }
+
+    // The shell lets only the shown tab resume, so this runs again whenever the tab is shown.
     override fun onResume() {
         super.onResume()
 
+        adapter.refreshTimes()
         viewModel.refresh()
     }
 
@@ -136,40 +170,35 @@ class RecentsFragment : Fragment() {
             }
         }
     }
+
+    private companion object {
+        const val FADE_DURATION_MS = 180L
+    }
 }
 
 internal class RecentsAdapter(
-    private val showTitle: Boolean = true,
-    private val onMode: ((RecentsMode) -> Unit)? = null,
-    private val onSource: ((String?) -> Unit)? = null,
-    private val onLongClick: ((View, RecentEntry) -> Unit)? = null,
+    private val onMode: (RecentsMode) -> Unit,
+    private val onSource: (String?) -> Unit,
+    private val onLongClick: (View, RecentEntry) -> Unit,
     private val onClick: (RecentEntry) -> Unit
 ) :
     ListAdapter<RecentsAdapter.Row, RecyclerView.ViewHolder>(RowDiff) {
-
-    private var mode = RecentsMode.ALL
-    private var entries = emptyList<RecentEntry>()
-    private var sources = RecentSources()
-
-    fun setSources(sources: RecentSources) {
-        this.sources = sources
-        submit(entries)
-    }
-
-    fun setMode(mode: RecentsMode) {
-        this.mode = mode
-        submit(entries)
-    }
 
     sealed class Row {
         data class Title(val mode: RecentsMode, val sources: RecentSources) : Row()
         data class Item(val entry: RecentEntry) : Row()
     }
 
-    fun submit(entries: List<RecentEntry>) {
-        this.entries = entries
-        val items = entries.map { Row.Item(it) }
-        submitList(if (showTitle) listOf(Row.Title(mode, sources)) + items else items)
+    fun submit(state: RecentsState, onCommitted: () -> Unit) {
+        val items = state.entries.map { Row.Item(it) }
+        submitList(listOf(Row.Title(state.mode, state.sources)) + items) { onCommitted() }
+    }
+
+    /** "5 minutes ago" grows old while the rows themselves stay the same. */
+    fun refreshTimes() {
+        if (itemCount > 1) {
+            notifyItemRangeChanged(1, itemCount - 1, PAYLOAD_TIME)
+        }
     }
 
     override fun getItemViewType(position: Int): Int =
@@ -178,7 +207,9 @@ internal class RecentsAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == TYPE_TITLE) {
-            TitleHolder(inflater.inflate(R.layout.recents_title_item, parent, false))
+            TitleHolder(
+                inflater.inflate(R.layout.recents_title_item, parent, false), onMode, onSource
+            )
         } else {
             ItemHolder(inflater.inflate(R.layout.recents_item, parent, false))
         }
@@ -186,32 +217,70 @@ internal class RecentsAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
-            is Row.Title -> (holder as TitleHolder).bind(row, onMode, onSource)
+            is Row.Title -> (holder as TitleHolder).bind(row)
             is Row.Item -> (holder as ItemHolder).bind(row.entry, onClick, onLongClick)
         }
     }
 
-    private class TitleHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val buttons = mapOf(
-            RecentsMode.ALL to view.findViewById<TextView>(R.id.recentsModeAll),
-            RecentsMode.FOLDERS to view.findViewById<TextView>(R.id.recentsModeFolders),
-            RecentsMode.FILES to view.findViewById<TextView>(R.id.recentsModeFiles)
-        )
+    override fun onBindViewHolder(
+        holder: RecyclerView.ViewHolder,
+        position: Int,
+        payloads: MutableList<Any>
+    ) {
+        if (holder is ItemHolder && payloads.isNotEmpty() && payloads.all { it == PAYLOAD_TIME }) {
+            // A full bind would also reload the thumbnail.
+            holder.bindSubtitle((getItem(position) as Row.Item).entry)
+        } else {
+            onBindViewHolder(holder, position)
+        }
+    }
 
+    private class TitleHolder(
+        view: View,
+        onMode: (RecentsMode) -> Unit,
+        onSource: (String?) -> Unit
+    ) : RecyclerView.ViewHolder(view) {
+        private val modes = view.findViewById<SlidingSelectionLayout>(R.id.recentsModes)
         private val sourceScroller = view.findViewById<View>(R.id.recentsSources)
-        private val sourceList = view.findViewById<ViewGroup>(R.id.recentsSourceList)
+        private val sourceList =
+            view.findViewById<SlidingSelectionLayout>(R.id.recentsSourceList)
 
-        fun bind(row: Row.Title, onMode: ((RecentsMode) -> Unit)?, onSource: ((String?) -> Unit)?) {
-            for ((buttonMode, button) in buttons) {
-                showSelected(button, buttonMode == row.mode)
-                button.setOnClickListener { onMode?.invoke(buttonMode) }
-            }
+        private var shownChoices = emptyList<RecentSource>()
+
+        init {
+            val context = view.context
+            modes.setColors(
+                ContextCompat.getColor(context, R.color.lf_segment_thumb),
+                ContextCompat.getColor(context, R.color.lf_segment_track)
+            )
+            modes.maxWidth =
+                context.resources.getDimensionPixelSize(R.dimen.lf_recents_segments_max_width)
+            modes.listenToChoices()
+            // In the order of the segments.
+            modes.onSelect = { onMode(RecentsMode.values()[it]) }
+            sourceList.setColors(ContextCompat.getColor(context, R.color.ios_fill))
+            // The first chip is every app.
+            sourceList.onSelect = { onSource(shownChoices.getOrNull(it - 1)?.key) }
+        }
+
+        fun bind(row: Row.Title) {
+            modes.select(row.mode.ordinal)
             val choices = row.sources.choices
             sourceScroller.isVisible = choices.isNotEmpty()
-            sourceList.removeAllViews()
+            // Hidden chips are kept, so that they are still in place when they come back.
             if (choices.isEmpty()) {
                 return
             }
+            if (choices != shownChoices) {
+                showChips(choices)
+            }
+            sourceList.select(choices.indexOfFirst { it.key == row.sources.selected } + 1)
+        }
+
+        private fun showChips(choices: List<RecentSource>) {
+            shownChoices = choices
+            sourceList.reset()
+            sourceList.removeAllViews()
             val inflater = LayoutInflater.from(sourceList.context)
             for (source in listOf<RecentSource?>(null) + choices) {
                 val chip = inflater.inflate(
@@ -219,24 +288,9 @@ internal class RecentsAdapter(
                 ) as TextView
                 chip.text = source?.label
                     ?: sourceList.context.getString(R.string.recents_source_all)
-                showSelected(chip, source?.packageName == row.sources.selected)
-                chip.setOnClickListener { onSource?.invoke(source?.packageName) }
                 sourceList.addView(chip)
             }
-        }
-
-        private fun showSelected(button: TextView, selected: Boolean) {
-            button.isSelected = selected
-            button.setTextColor(
-                MaterialColors.getColor(
-                    button,
-                    if (selected) {
-                        com.google.android.material.R.attr.colorOnSurface
-                    } else {
-                        android.R.attr.textColorSecondary
-                    }
-                )
-            )
+            sourceList.listenToChoices()
         }
     }
 
@@ -249,27 +303,17 @@ internal class RecentsAdapter(
         fun bind(
             entry: RecentEntry,
             onClick: (RecentEntry) -> Unit,
-            onLongClick: ((View, RecentEntry) -> Unit)?
+            onLongClick: (View, RecentEntry) -> Unit
         ) {
             val context = itemView.context
             @Suppress("DEPRECATION")
             val storageRoot = Environment.getExternalStorageDirectory().path
-            val storageLabel = context.getString(R.string.shell_internal_storage)
-            val isStorageRoot = entry.path == storageRoot
-            name.text = if (isStorageRoot) storageLabel else RecentPaths.name(entry.path)
-            val parent = if (isStorageRoot) {
-                ""
+            name.text = if (entry.path == storageRoot) {
+                context.getString(R.string.shell_internal_storage)
             } else {
-                RecentPaths.parentLabel(entry.path, storageRoot, storageLabel)
+                RecentPaths.name(entry.path)
             }
-            val time = DateUtils.getRelativeTimeSpanString(
-                entry.lastActivityMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
-            ).toString()
-            subtitle.text = if (parent.isEmpty()) {
-                time
-            } else {
-                context.getString(R.string.shell_recent_subtitle, parent, time)
-            }
+            bindSubtitle(entry)
             val mimeType = if (entry.isDirectory) {
                 MimeType.DIRECTORY
             } else {
@@ -292,14 +336,30 @@ internal class RecentsAdapter(
                 thumbnail.loadMediaThumbnail(entry.path, mimeType) { icon.isVisible = false }
             }
             itemView.setOnClickListener { onClick(entry) }
-            if (onLongClick != null) {
-                itemView.setOnLongClickListener {
-                    onLongClick(itemView, entry)
-                    true
-                }
+            itemView.setOnLongClickListener {
+                onLongClick(itemView, entry)
+                true
+            }
+        }
+
+        fun bindSubtitle(entry: RecentEntry) {
+            val context = itemView.context
+            @Suppress("DEPRECATION")
+            val storageRoot = Environment.getExternalStorageDirectory().path
+            val parent = if (entry.path == storageRoot) {
+                ""
             } else {
-                itemView.setOnLongClickListener(null)
-                itemView.isLongClickable = false
+                RecentPaths.parentLabel(
+                    entry.path, storageRoot, context.getString(R.string.shell_internal_storage)
+                )
+            }
+            val time = DateUtils.getRelativeTimeSpanString(
+                entry.lastActivityMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
+            ).toString()
+            subtitle.text = if (parent.isEmpty()) {
+                time
+            } else {
+                context.getString(R.string.shell_recent_subtitle, parent, time)
             }
         }
     }
@@ -319,5 +379,6 @@ internal class RecentsAdapter(
     private companion object {
         const val TYPE_TITLE = 0
         const val TYPE_ITEM = 1
+        const val PAYLOAD_TIME = "time"
     }
 }

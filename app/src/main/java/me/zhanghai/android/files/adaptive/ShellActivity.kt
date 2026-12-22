@@ -313,10 +313,11 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
                 } else {
                     hide(fragment)
-                    // Hidden screens must not keep their Back handlers or resume callbacks. Home
-                    // has no Back handler, so once built it keeps its view and opens at once.
-                    // Before Android 11 its hidden view could take the insets from later screens.
-                    val keepsView = fragment === homeFragment && fragment.view != null &&
+                    // Hidden screens must not resume. Home and Recents keep a view they already
+                    // have, so showing them again does not inflate it; Files must lose its view,
+                    // which its Back handlers and selection bar go with. Before Android 11 a
+                    // hidden view could take the insets from later screens.
+                    val keepsView = fragment !== filesFragment && fragment.view != null &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     setMaxLifecycle(
                         fragment,
@@ -324,14 +325,14 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     )
                 }
             }
-            if (animate && target === homeFragment) {
+            if (animate && target !== filesFragment) {
                 // A fade without TabMotion's scaling, which would misplace the glass button.
                 runOnCommit {
                     target.view?.let { ListEnterMotion.play(it, ListEnterMotion.FADE) }
                 }
             }
         }
-        if (animate && target !== homeFragment) {
+        if (animate && target === filesFragment) {
             TabMotion.animateIn(target.view)
         }
         lastAppliedTabId = tabId

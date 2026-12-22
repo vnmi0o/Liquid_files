@@ -13,8 +13,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
@@ -27,88 +28,95 @@ private fun loadMode(): RecentsMode =
         ?: RecentsMode.ALL
 
 class RecentsViewModel : ViewModel() {
-    private val _entries = MutableLiveData<List<RecentEntry>>()
-    val entries: LiveData<List<RecentEntry>> get() = _entries
+    private var mode = loadMode()
+    private var wantedSource: String? = null
+    private var data: RecentsData? = null
 
-    private var job: Job? = null
+    private val _state = MutableLiveData(RecentsState(mode))
+    val state: LiveData<RecentsState> get() = _state
 
-    private val _mode = MutableLiveData(loadMode())
-    val mode: LiveData<RecentsMode> get() = _mode
+    private var loadJob: Job? = null
+    private var isReloadRequested = false
 
-    private val _sources = MutableLiveData(RecentSources())
-    val sources: LiveData<RecentSources> get() = _sources
-
-    private var selectedSource: String? = null
+    // Only touched by the one load that runs at a time.
+    private val appLabels = HashMap<String, String?>()
 
     /** Null shows the files of every app. */
-    fun setSource(packageName: String?) {
-        if (selectedSource == packageName) {
+    fun setSource(key: String?) {
+        if (wantedSource == key) {
             return
         }
-        selectedSource = packageName
-        refresh()
+        wantedSource = key
+        publish()
     }
 
     fun setMode(mode: RecentsMode) {
-        if (_mode.value == mode) {
+        if (this.mode == mode) {
             return
         }
-        _mode.value = mode
+        this.mode = mode
         PreferenceManager.getDefaultSharedPreferences(application).edit()
             .putString(KEY_MODE, mode.name).apply()
-        refresh()
+        publish()
     }
 
-    /** Keeps the previous list on screen until the new one is ready; a newer call cancels this. */
+    /**
+     * Keeps the previous list on screen until the new one is ready. Loads never overlap, as their
+     * blocking work cannot be cancelled: a call during one makes it run once more.
+     */
     fun refresh() {
-        job?.cancel()
-        val mode = _mode.value ?: RecentsMode.ALL
-        val wantedSource = selectedSource
-        job = viewModelScope.launch(Dispatchers.IO) {
-            val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
-            // More than are shown, so that one app's files do not thin out to a few.
-            val recentFiles = RecentFilesQuery.load(application, SOURCE_POOL, withSource = true)
-            val choices = if (mode == RecentsMode.FOLDERS) emptyList() else sourcesOf(recentFiles)
-            // A single app is nothing to choose between.
-            val sources = if (choices.size > 1) choices else emptyList()
-            val selected = wantedSource?.takeIf { wanted ->
-                sources.any { it.packageName == wanted }
+        isReloadRequested = true
+        if (loadJob?.isActive == true) {
+            return
+        }
+        loadJob = viewModelScope.launch {
+            while (isReloadRequested) {
+                isReloadRequested = false
+                data = withContext(Dispatchers.IO) { load() }
+                publish()
             }
-            val files = recentFiles
-                .filter { selected == null || it.sourcePackage == selected }
-                .take(FILE_LIMIT)
-            // Folders are not made by an app.
-            val folders = if (selected != null) {
-                emptyList()
-            } else {
-                @Suppress("DEPRECATION")
-                val storageRoot = Environment.getExternalStorageDirectory().path
-                RecentFolderFilter.filter(VisitedFolders.entries(), storageRoot, showHidden) {
-                    File(it).list()
-                }
-            }
-            ensureActive()
-            _sources.postValue(RecentSources(sources, selected))
-            _entries.postValue(RecentsMerger.merge(files, folders, TOTAL_LIMIT, mode))
         }
     }
 
-    /** The apps behind [files], the most recently active first; those without a name are left out. */
-    private fun sourcesOf(files: List<RecentEntry>): List<RecentSource> {
-        val packageManager = application.packageManager
-        return files.mapNotNull { it.sourcePackage }.distinct().mapNotNull { packageName ->
-            runCatching {
-                val info = packageManager.getApplicationInfo(packageName, 0)
-                RecentSource(packageName, packageManager.getApplicationLabel(info).toString())
-            }.getOrNull()
-        }.take(MAX_SOURCES)
+    /** Filtering what is loaded is cheap enough to do on the spot, so switching is immediate. */
+    private fun publish() {
+        val data = data
+        _state.value = if (data == null) {
+            RecentsState(mode)
+        } else {
+            RecentsContent.state(data, mode, wantedSource)
+        }
     }
+
+    private fun load(): RecentsData {
+        val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
+        // More than are shown, so that one app's files do not thin out to a few.
+        val files = RecentFilesQuery.load(application, SOURCE_POOL, withSource = true)
+        @Suppress("DEPRECATION")
+        val storageRoot = Environment.getExternalStorageDirectory().path
+        val folders = RecentFolderFilter.filter(VisitedFolders.entries(), storageRoot, showHidden) {
+            File(it).list()
+        }
+        return RecentsData(files, folders, RecentsContent.choices(files, ::sourceLabel))
+    }
+
+    private fun sourceLabel(key: String): String? =
+        when (key) {
+            RecentOwners.SCREENSHOTS ->
+                application.getString(R.string.lf_recents_source_screenshots)
+            RecentOwners.SAVED -> application.getString(R.string.lf_recents_source_saved)
+            RecentOwners.DOWNLOADS -> application.getString(R.string.lf_recents_source_downloads)
+            else -> appLabels.getOrPut(key) {
+                runCatching {
+                    val packageManager = application.packageManager
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(key, 0))
+                        .toString()
+                }.getOrNull()
+            }
+        }
 
     companion object {
         private const val KEY_MODE = "lf_recents_mode"
-        private const val FILE_LIMIT = 60
         private const val SOURCE_POOL = 300
-        private const val MAX_SOURCES = 8
-        private const val TOTAL_LIMIT = 80
     }
 }
