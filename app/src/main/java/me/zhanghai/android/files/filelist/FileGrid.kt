@@ -71,8 +71,13 @@ object FileGridMath {
 
 /** The size of the grid's cells, as last pinched; the same for all folders. */
 object FileGridSize {
-    private val zoom: SettingLiveData<Float> =
+    val folderZoom: SettingLiveData<Float> =
         FloatSettingLiveData(R.string.pref_key_grid_zoom, R.dimen.pref_default_value_grid_zoom)
+
+    /** For the Images and Videos categories, where one may want far smaller tiles. */
+    val mediaZoom: SettingLiveData<Float> = FloatSettingLiveData(
+        R.string.pref_key_media_grid_zoom, R.dimen.pref_default_value_grid_zoom
+    )
 
     fun columnRange(widthDp: Int, resources: Resources): IntRange {
         val minCellDp = resources.getDimension(R.dimen.lf_grid_min_cell_width) /
@@ -80,15 +85,24 @@ object FileGridSize {
         return FileGridMath.columnRange(widthDp, resources.configuration.fontScale, minCellDp)
     }
 
-    fun columns(widthDp: Int, resources: Resources): Int {
+    fun columns(
+        widthDp: Int,
+        resources: Resources,
+        setting: SettingLiveData<Float> = folderZoom
+    ): Int {
         val fontScale = resources.configuration.fontScale
-        val zoom = zoom.valueCompat.takeIf { it > 0f } ?: 1f
+        val zoom = setting.valueCompat.takeIf { it > 0f } ?: 1f
         return FileGridMath.columns(widthDp, fontScale, zoom)
             .coerceIn(columnRange(widthDp, resources))
     }
 
-    fun setColumns(columns: Int, widthDp: Int, resources: Resources) {
-        zoom.putValue(FileGridMath.zoom(widthDp, resources.configuration.fontScale, columns))
+    fun setColumns(
+        columns: Int,
+        widthDp: Int,
+        resources: Resources,
+        setting: SettingLiveData<Float> = folderZoom
+    ) {
+        setting.putValue(FileGridMath.zoom(widthDp, resources.configuration.fontScale, columns))
     }
 }
 

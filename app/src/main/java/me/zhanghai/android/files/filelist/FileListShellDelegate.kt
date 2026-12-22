@@ -175,6 +175,12 @@ class FileListShellDelegate(
             toolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
             toolbar.setNavigationContentDescription(R.string.shell_toggle_sidebar)
         }
+        if (viewModel.category != null) {
+            activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
+            toolbar.setNavigationOnClickListener { activity.onSupportNavigateUp() }
+            root.findViewById<View>(R.id.breadcrumbLayout).visibility = View.GONE
+            speedDial.visibility = View.GONE
+        }
     }
 
     /** The toolbar creates its action menu view lazily, so style the bubbles after it exists. */
@@ -198,7 +204,7 @@ class FileListShellDelegate(
     }
 
     fun onPathChanged(path: Path) {
-        if (viewModel.pickOptions == null) {
+        if (viewModel.pickOptions == null && viewModel.category == null) {
             VisitedFolders.record(path)
         }
         val previous = lastPath
@@ -246,6 +252,8 @@ class FileListShellDelegate(
                 PickOptions.Mode.OPEN_DIRECTORY ->
                     fragment.getQuantityString(R.plurals.file_list_title_open_directory, count)
             }
+        } else if (viewModel.category != null) {
+            viewModel.category!!.title
         } else {
             val path = viewModel.currentPath
             val name = NavigationRootMapLiveData.valueCompat[path]
@@ -373,6 +381,12 @@ class FileListShellDelegate(
             for (id in FileItemMenu.BAR_IDS) {
                 more.findItem(id).isVisible = false
             }
+            if (viewModel.category != null) {
+                more.add(
+                    Menu.NONE, R.id.lf_action_open_folder, Menu.NONE,
+                    R.string.shell_open_containing_folder
+                )
+            }
             GlassMenu.show(anchor, more) { fragment.performOnSelectedFile(it.itemId, singleFile) }
             return
         }
@@ -390,7 +404,9 @@ class FileListShellDelegate(
             toolbar.animate().alpha(1f).setStartDelay(TOOLBAR_RETURN_DELAY_MS)
                 .setDuration(TOOLBAR_RETURN_MS).start()
         }
-        speedDial.show()
+        if (viewModel.category == null) {
+            speedDial.show()
+        }
         shellHost?.hideSelectionBar()
         updateBubbles()
     }
@@ -460,7 +476,7 @@ class FileListShellDelegate(
                 return false
             }
             // Still the previous folder's rows: wait for the new ones, but not forever.
-            if (list.first().path.parent != viewModel.currentPath &&
+            if (viewModel.category == null && list.first().path.parent != viewModel.currentPath &&
                 SystemClock.uptimeMillis() - headerSyncSince < HEADER_SYNC_TIMEOUT_MS) {
                 return false
             }

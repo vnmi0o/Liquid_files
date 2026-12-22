@@ -80,6 +80,9 @@ import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
 import me.zhanghai.android.files.fileproperties.FilePropertiesDialogFragment
+import me.zhanghai.android.files.home.CategoryMenu
+import me.zhanghai.android.files.home.CategoryMonths
+import me.zhanghai.android.files.home.FileCategory
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
@@ -94,6 +97,7 @@ import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.selection.DragSelect
 import me.zhanghai.android.files.selection.PasteBubble
+import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.terminal.Terminal
 import me.zhanghai.android.files.trash.TrashManager
@@ -180,8 +184,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val args by args<Args>()
     private val argsPath by lazy { args.intent.extraPath }
 
-    private val viewModel by viewModels { { FileListViewModel() } }
+    private val viewModel by viewModels { { FileListViewModel(args.category) } }
     private val previewViewModel by viewModels { { PreviewPaneViewModel() } }
+
+    /** Shown instead of a folder, so there is nowhere here to create or paste files. */
+    private val category: FileCategory?
+        get() = viewModel.category
+
+    private val gridZoom: SettingLiveData<Float>
+        get() = if (category?.isMedia == true) FileGridSize.mediaZoom else FileGridSize.folderZoom
 
     private lateinit var binding: Binding
 
@@ -262,6 +273,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         layoutManager = GridLayoutManager(activity, 1)
         binding.recyclerView.layoutManager = layoutManager
         adapter = FileListAdapter(this)
+        adapter.showsLocation = category != null
         binding.recyclerView.adapter = adapter
         binding.recyclerView.addItemDecoration(
             FileGridDecoration { viewModel.viewType == FileViewType.GRID }
@@ -279,7 +291,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             { viewModel.viewType == FileViewType.GRID && !dragSelect.isActive },
             { FileGridSize.columnRange(shell.listWidthDp(), resources) }
         ) {
-            FileGridSize.setColumns(it, shell.listWidthDp(), resources)
+            FileGridSize.setColumns(it, shell.listWidthDp(), resources, gridZoom)
             updateSpanCount()
         }
         columns = FileListColumns(
@@ -289,7 +301,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             backSlide.forgetStills()
             viewModel.setSort(by, order)
         }
-        val fastScroller = ThemedFastScroller.create(binding.recyclerView)
+        val fastScroller = if (category != null) {
+            CategoryMonths.attach(binding.recyclerView, layoutManager, adapter) {
+                category?.isMedia == true && viewModel.viewType == FileViewType.GRID &&
+                    viewModel.sortOptions.by == By.LAST_MODIFIED &&
+                    !viewModel.searchState.isSearching
+            }
+        } else {
+            ThemedFastScroller.create(binding.recyclerView)
+        }
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(
                 binding.recyclerView, fastScroller, ScrollEdgeBlur::bandHeight
@@ -414,7 +434,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     }
             }
             if (path == null) {
-                path = Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat
+                path = category?.rootPath ?: Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat
             }
             viewModel.resetTo(path)
             if (pickOptions != null) {
@@ -543,6 +563,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         // Sharing a whole folder sends nothing useful, and there is no terminal to open.
         menu.findItem(R.id.action_share)?.isVisible = false
         menu.findItem(R.id.action_open_in_terminal)?.isVisible = false
+        if (category != null) {
+            CategoryMenu.prepare(menu)
+        }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -678,7 +701,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun onCurrentPathChanged(path: Path) {
         backSlide.onPathChanged()
         shell.onPathChanged(path)
-        if (previewViewModel.file?.path?.parent != path && !viewModel.searchState.isSearching) {
+        if (category == null && previewViewModel.file?.path?.parent != path &&
+            !viewModel.searchState.isSearching) {
             setPreviewedFile(null)
         }
         updateOverlayToolbar()
@@ -704,7 +728,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         // Hidden items are not listed, so they must not be counted or hold back the empty text.
         val hasFiles = !files.isNullOrEmpty() && shownFiles(files).isNotEmpty()
-        binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles
+        // The rest of a category loads behind its first files; only a pull shows the spinner.
+        binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles &&
+            (category == null || binding.swipeRefreshLayout.isRefreshing)
         binding.progress.fadeToVisibilityUnsafe(
             stateful is Loading && !hasFiles && !backSlide.isSliding
         )
@@ -724,6 +750,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         }
         EmptyStateStyle.apply(binding.emptyView as TextView, isSearching)
+        if (category != null && !isSearching) {
+            (binding.emptyView as TextView).setText(R.string.category_files_empty)
+        }
         binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
         if (stateful is Success && !hasFiles) {
             shell.onListEmpty()
@@ -780,7 +809,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun updateSpanCount() {
         layoutManager.spanCount = when (viewModel.viewType) {
             FileViewType.LIST -> 1
-            FileViewType.GRID -> FileGridSize.columns(shell.listWidthDp(), resources)
+            FileViewType.GRID -> FileGridSize.columns(shell.listWidthDp(), resources, gridZoom)
         }
         if (!binding.recyclerView.isComputingLayout) {
             binding.recyclerView.invalidateItemDecorations()
@@ -922,6 +951,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun navigateTo(path: Path) {
+        if (category != null) {
+            // Folders and archives open in Files; Back returns here.
+            startActivitySafe(FileListActivity.createViewIntent(path))
+            return
+        }
         // Home can open a folder before this screen has ever been laid out.
         if (!this::layoutManager.isInitialized) {
             viewModel.resetTo(path)
@@ -1155,6 +1189,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     /** An action from the file's own menu, chosen while it is the selection. */
     fun performOnSelectedFile(itemId: Int, file: FileItem): Boolean {
+        if (itemId == R.id.lf_action_open_folder) {
+            file.path.parent?.let { navigateTo(it) }
+            viewModel.clearSelectedFiles()
+            return true
+        }
         val isPerformed = FileItemMenu.perform(itemId, file, this)
         // Someone picking a file only took a look at it.
         if (isPerformed && viewModel.pickOptions == null && FileItemMenu.endsSelection(itemId)) {
@@ -1185,11 +1224,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun cutFiles(files: FileItemSet) {
         viewModel.addToPasteState(false, files)
         viewModel.selectFiles(files, false)
+        openDestinationForCategory()
     }
 
     private fun copyFiles(files: FileItemSet) {
         viewModel.addToPasteState(true, files)
         viewModel.selectFiles(files, false)
+        openDestinationForCategory()
+    }
+
+    /** The waiting files get their paste button in Files, where a folder can be chosen. */
+    private fun openDestinationForCategory() {
+        if (category != null) {
+            navigateTo(Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat)
+        }
     }
 
     private fun confirmDeleteFiles(files: FileItemSet) {
@@ -1222,7 +1270,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         filter: Int,
         password: String?
     ) {
-        val archiveFile = getArchiveFolder(files).resolve(name)
+        val archiveFolder = getArchiveFolder(files)
+        val archiveFile = archiveFolder.resolve(name)
+        if (category != null) {
+            // The archive will not show up in this list.
+            val folderName = NavigationRootMapLiveData.valueCompat[archiveFolder]
+                ?.getName(requireContext()) ?: archiveFolder.name
+            showToast(getString(R.string.lf_category_archive_folder, folderName))
+        }
         FileJobService.archive(
             makePathListForJob(files), archiveFile, format, filter, password, requireContext()
         )
@@ -1332,7 +1387,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     /** Waiting files get a small bubble in the add button's place instead of a full bottom bar. */
     private fun updatePasteBubble() {
-        if (viewModel.pickOptions != null) {
+        if (viewModel.pickOptions != null || category != null) {
             return
         }
         val pasteState = viewModel.pasteState
@@ -1416,6 +1471,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun pasteFiles(targetDirectory: Path) {
+        if (category != null) {
+            return
+        }
         val pasteState = viewModel.pasteState
         if (viewModel.pasteState.copy) {
             FileJobService.copy(
@@ -1628,7 +1686,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     /** The files shown come from many folders, so the list does not tell which names are taken. */
     private val listsManyFolders: Boolean
-        get() = viewModel.searchState.isSearching
+        get() = category != null || viewModel.searchState.isSearching
 
     override fun isRenameTaken(file: FileItem, newName: String): Boolean =
         if (listsManyFolders && file.path.isLinuxPath) {
@@ -1738,6 +1796,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun showCreateFileDialog() {
+        if (category != null) {
+            return
+        }
         CreateFileDialogFragment.show(this)
     }
 
@@ -1747,6 +1808,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun showCreateDirectoryDialog() {
+        if (category != null) {
+            return
+        }
         CreateDirectoryDialogFragment.show(this)
     }
 
@@ -1965,7 +2029,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     @Parcelize
-    class Args(val intent: Intent) : ParcelableArgs
+    class Args(val intent: Intent, val category: FileCategory? = null) : ParcelableArgs
 
     private class Binding private constructor(
         val root: View,

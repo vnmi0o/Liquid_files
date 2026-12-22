@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <item name="lf_action_open_folder" type="id" />
+    <string name="pref_key_media_grid_zoom" translatable="false">key_media_grid_zoom</string>
+    <string name="lf_category_archive_folder">Compressing into %1$s</string>
+</resources>

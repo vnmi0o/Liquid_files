@@ -15,6 +15,8 @@ import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
+import me.zhanghai.android.files.home.CategoryFileListLiveData
+import me.zhanghai.android.files.home.FileCategory
 import me.zhanghai.android.files.provider.archive.archiveRefresh
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.util.CloseableLiveData
@@ -23,7 +25,10 @@ import me.zhanghai.android.files.util.valueCompat
 import java.io.Closeable
 
 // TODO: Use SavedStateHandle to save state.
-class FileListViewModel : ViewModel() {
+class FileListViewModel(
+    /** Listed instead of a folder; the current path then only stands in for one. */
+    val category: FileCategory? = null
+) : ViewModel() {
     private val trailLiveData = TrailLiveData()
     val hasTrail: Boolean
         get() = trailLiveData.value != null
@@ -75,7 +80,7 @@ class FileListViewModel : ViewModel() {
     }
 
     private val _fileListLiveData =
-        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData)
+        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData, category)
     val fileListLiveData: LiveData<Stateful<List<FileItem>>>
         get() = _fileListLiveData
     val fileListStateful: Stateful<List<FileItem>>
@@ -114,9 +119,16 @@ class FileListViewModel : ViewModel() {
 
     val breadcrumbLiveData: LiveData<BreadcrumbData> = BreadcrumbLiveData(trailLiveData)
     val canNavigateUpBreadcrumb: Boolean
-        get() = breadcrumbLiveData.valueCompat.selectedIndex > 0
+        get() = category == null && breadcrumbLiveData.valueCompat.selectedIndex > 0
 
-    private val _viewTypeLiveData = FileViewTypeLiveData(currentPathLiveData)
+    private val settingsPathLiveData: LiveData<Path> =
+        if (category != null) {
+            MutableLiveData(category.prepareSettingsPath())
+        } else {
+            currentPathLiveData
+        }
+
+    private val _viewTypeLiveData = FileViewTypeLiveData(settingsPathLiveData)
     val viewTypeLiveData: LiveData<FileViewType> = _viewTypeLiveData
     var viewType: FileViewType
         get() = _viewTypeLiveData.valueCompat
@@ -124,7 +136,7 @@ class FileListViewModel : ViewModel() {
             _viewTypeLiveData.putValue(value)
         }
 
-    private val _sortOptionsLiveData = FileSortOptionsLiveData(currentPathLiveData)
+    private val _sortOptionsLiveData = FileSortOptionsLiveData(settingsPathLiveData)
     val sortOptionsLiveData: LiveData<FileSortOptions> = _sortOptionsLiveData
     val sortOptions: FileSortOptions
         get() = _sortOptionsLiveData.valueCompat
@@ -139,7 +151,7 @@ class FileListViewModel : ViewModel() {
         _sortOptionsLiveData.putIsDirectoriesFirst(isDirectoriesFirst)
 
     private val _viewSortPathSpecificLiveData =
-        FileViewSortPathSpecificLiveData(currentPathLiveData)
+        FileViewSortPathSpecificLiveData(settingsPathLiveData)
     val viewSortPathSpecificLiveData: LiveData<Boolean>
         get() = _viewSortPathSpecificLiveData
     var isViewSortPathSpecific: Boolean
@@ -216,7 +228,7 @@ class FileListViewModel : ViewModel() {
 
     /** Files wait to be pasted, so a search is for the folder to paste them into. */
     val isChoosingDestination: Boolean
-        get() = pickOptions == null && pasteState.files.isNotEmpty()
+        get() = category == null && pickOptions == null && pasteState.files.isNotEmpty()
 
     fun addToPasteState(copy: Boolean, files: FileItemSet) {
         val pasteState = _pasteStateLiveData.valueCompat
@@ -265,7 +277,8 @@ class FileListViewModel : ViewModel() {
 
     private class FileListSwitchMapLiveData(
         private val pathLiveData: LiveData<Path>,
-        private val searchStateLiveData: LiveData<SearchState>
+        private val searchStateLiveData: LiveData<SearchState>,
+        private val category: FileCategory?
     ) : MediatorLiveData<Stateful<List<FileItem>>>(), Closeable {
         private var liveData: CloseableLiveData<Stateful<List<FileItem>>>? = null
 
@@ -275,6 +288,10 @@ class FileListViewModel : ViewModel() {
         }
 
         private fun updateSource() {
+            if (category != null) {
+                updateCategorySource(category)
+                return
+            }
             liveData?.let {
                 removeSource(it)
                 it.close()
@@ -290,10 +307,23 @@ class FileListViewModel : ViewModel() {
             addSource(liveData) { value = it }
         }
 
+        private fun updateCategorySource(category: FileCategory) {
+            val query = searchStateLiveData.valueCompat.query
+            // Kept for as long as the screen: a search only filters what is loaded.
+            (liveData as? CategoryFileListLiveData)?.let {
+                it.query = query
+                return
+            }
+            val liveData = CategoryFileListLiveData(category).also { it.query = query }
+            this.liveData = liveData
+            addSource(liveData) { value = it }
+        }
+
         fun reload() {
             when (val liveData = liveData) {
                 is FileListLiveData -> liveData.loadValue()
                 is SearchFileListLiveData -> liveData.loadValue()
+                is CategoryFileListLiveData -> liveData.loadValue()
             }
         }
 
