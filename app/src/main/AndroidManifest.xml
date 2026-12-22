@@ -24,11 +24,15 @@
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="AllFilesAccessPolicy,ScopedStorage" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Only reads the installed-app list locally: owner names in file properties and share
-         targets in the terminal feature. Nothing is collected or sent. -->
+    <!-- Only reads the installed-app list locally: the Apps screen, owner names in file
+         properties and share targets in the terminal feature. Nothing is collected or sent. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
+    <!-- Data and cache sizes on the Apps screen, once the user allows usage access. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:ignore="RequestInstallPackagesPolicy" />
@@ -253,6 +257,12 @@
 
         <activity
             android:name="me.zhanghai.android.files.home.CategoryFilesActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.home.AppsActivity"
+            android:label="@string/lf_apps_title"
             android:exported="false"
             android:theme="@style/Theme.MaterialFiles" />
 

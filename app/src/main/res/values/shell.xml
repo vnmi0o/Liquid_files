@@ -51,7 +51,6 @@
     <string name="home_manage_storage">Manage storage</string>
     <string name="home_largest_files">Largest files</string>
     <string name="home_largest_files_order">Biggest first</string>
-    <string name="home_system_storage">Apps and system storage</string>
     <string name="home_category_images">Images</string>
     <string name="home_category_videos">Videos</string>
     <string name="home_category_audio">Audio</string>

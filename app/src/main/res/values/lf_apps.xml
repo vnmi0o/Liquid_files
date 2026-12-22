@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <string name="lf_apps_title">Apps</string>
+    <plurals name="lf_apps_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="lf_apps_total">%1$s · %2$s</string>
+    <string name="lf_apps_total_apk">%1$s · %2$s of app files only</string>
+    <string name="lf_apps_detail">App %1$s · Data %2$s · Cache %3$s</string>
+    <string name="lf_apps_apk_only">App file only</string>
+    <string name="lf_apps_access_title">See the real sizes</string>
+    <string name="lf_apps_access_message">Android shows how much data and cache other apps use only after you allow usage access. Until then, the sizes below are the app files alone. Nothing leaves this device.</string>
+    <string name="lf_apps_access_allow">Allow usage access</string>
+    <string name="lf_apps_access_restricted">If Android says the setting is restricted, open App info, tap the menu (⋮), choose Allow restricted settings, then try again.</string>
+    <string name="lf_apps_access_app_info">Open App info</string>
+</resources>

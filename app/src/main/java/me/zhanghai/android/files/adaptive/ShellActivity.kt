@@ -47,6 +47,7 @@ import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.settings.SettingsActivity
 import me.zhanghai.android.files.ui.GlassMenu
+import me.zhanghai.android.files.ui.ListEnterMotion
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.startActivitySafe
@@ -303,6 +304,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         } else {
             listOf(filesFragment, homeFragment, recentsFragment)
         }
+        val animate = lastAppliedTabId != tabId && lastAppliedTabId != View.NO_ID
         supportFragmentManager.commit {
             setReorderingAllowed(true)
             for (fragment in managed) {
@@ -311,12 +313,25 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
                 } else {
                     hide(fragment)
-                    // Hidden screens must not keep their Back handlers or resume callbacks.
-                    setMaxLifecycle(fragment, Lifecycle.State.CREATED)
+                    // Hidden screens must not keep their Back handlers or resume callbacks. Home
+                    // has no Back handler, so once built it keeps its view and opens at once.
+                    // Before Android 11 its hidden view could take the insets from later screens.
+                    val keepsView = fragment === homeFragment && fragment.view != null &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    setMaxLifecycle(
+                        fragment,
+                        if (keepsView) Lifecycle.State.STARTED else Lifecycle.State.CREATED
+                    )
+                }
+            }
+            if (animate && target === homeFragment) {
+                // A fade without TabMotion's scaling, which would misplace the glass button.
+                runOnCommit {
+                    target.view?.let { ListEnterMotion.play(it, ListEnterMotion.FADE) }
                 }
             }
         }
-        if (lastAppliedTabId != tabId && lastAppliedTabId != View.NO_ID) {
+        if (animate && target !== homeFragment) {
             TabMotion.animateIn(target.view)
         }
         lastAppliedTabId = tabId

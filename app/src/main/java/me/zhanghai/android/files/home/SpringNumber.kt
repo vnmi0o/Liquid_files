@@ -16,12 +16,13 @@ import androidx.dynamicanimation.animation.SpringForce
 class SpringNumber(
     private val stiffness: Float = 120f,
     private val damping: Float = 1f,
+    private val minimumVisibleChange: Float = 1f,
     private val onValue: (Float) -> Unit
 ) {
     private val holder = FloatValueHolder(0f)
     private val spring = SpringAnimation(holder).apply {
         setSpring(SpringForce().setStiffness(stiffness).setDampingRatio(damping))
-        setMinimumVisibleChange(1f)
+        setMinimumVisibleChange(minimumVisibleChange)
         addUpdateListener { _, value, _ -> onValue(value) }
     }
     private var started = false

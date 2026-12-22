@@ -13,8 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.adaptive.LargeFile
@@ -35,16 +34,18 @@ class HomeViewModel : ViewModel() {
     private val _refreshing = MutableLiveData(false)
     val refreshing: LiveData<Boolean> get() = _refreshing
 
-    private val _recent = MutableLiveData<List<RecentEntry>>(emptyList())
+    private val _recent = MutableLiveData<List<RecentEntry>>()
     val recent: LiveData<List<RecentEntry>> get() = _recent
 
-    private val _largest = MutableLiveData<List<LargeFile>>(emptyList())
+    private val _largest = MutableLiveData<List<LargeFile>>()
     val largest: LiveData<List<LargeFile>> get() = _largest
 
     private val _trashSize = MutableLiveData<Long?>(null)
     val trashSize: LiveData<Long?> get() = _trashSize
 
     private var job: Job? = null
+
+    private var rescan = false
 
     private var trashJob: Job? = null
 
@@ -59,28 +60,33 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    /** Shows the cached numbers straight away; a newer call cancels a scan still running. */
-    fun refresh() {
-        job?.cancel()
-        _refreshing.value = true
-        job = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                // The queries are blocking, so a cancelled scan only notices at these checks.
-                val result = StorageScanner.scan(application)
-                ensureActive()
-                preferences.edit { putString(CACHE_KEY, SnapshotCodec.encode(result)) }
-                _snapshot.postValue(result)
-                val recent = RecentFilesQuery.load(application, RECENT_COUNT)
-                val largest = LargestFilesQuery.load(application, LARGEST_COUNT)
-                ensureActive()
-                _recent.postValue(recent)
-                _largest.postValue(largest)
-            } finally {
-                // A newer refresh owns the flag once this one has been cancelled.
-                if (isActive) {
-                    _refreshing.postValue(false)
+    /**
+     * Shows the cached numbers straight away. One scan runs at a time, because a blocking query
+     * cannot be cancelled: a call made during a scan asks for one more after it.
+     */
+    fun refresh(delayMillis: Long = 0) {
+        rescan = true
+        if (job?.isActive == true) {
+            return
+        }
+        job = viewModelScope.launch {
+            _refreshing.value = true
+            delay(delayMillis)
+            while (rescan) {
+                rescan = false
+                _snapshot.value = withContext(Dispatchers.IO) {
+                    StorageScanner.scan(application).also { result ->
+                        preferences.edit { putString(CACHE_KEY, SnapshotCodec.encode(result)) }
+                    }
+                }
+                _recent.value = withContext(Dispatchers.IO) {
+                    RecentFilesQuery.load(application, RECENT_COUNT)
+                }
+                _largest.value = withContext(Dispatchers.IO) {
+                    LargestFilesQuery.load(application, LARGEST_COUNT)
                 }
             }
+            _refreshing.value = false
         }
     }
 
