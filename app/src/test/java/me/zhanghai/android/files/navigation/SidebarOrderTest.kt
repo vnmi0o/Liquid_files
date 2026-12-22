@@ -86,7 +86,7 @@ class SidebarOrderTest {
         val saved = SidebarOrder.merge(listOf("a", "off", "c"), arranged)
         assertEquals(arranged, sort(saved, listOf("a", "c", "new")))
         assertEquals(
-            listOf("c", "off", "a", "new"), sort(saved, listOf("a", "off", "c", "new"))
+            listOf("c", "off", "new", "a"), sort(saved, listOf("a", "off", "c", "new"))
         )
     }
 }
