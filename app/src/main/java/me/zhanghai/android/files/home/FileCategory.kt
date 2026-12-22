@@ -24,7 +24,12 @@ import me.zhanghai.android.files.settings.PathSettings
 class FileCategory(val kind: StorageCategory?, val title: String) : Parcelable {
     /** Null when there is nothing to list. */
     val selection: String?
-        get() = if (kind == null) LargestFilesQuery.SELECTION else CategoryClassifier.selection(kind)
+        get() =
+            if (kind == null) {
+                LargestFilesQuery.SELECTION
+            } else {
+                CategoryClassifier.selection(kind)
+            }
 
     val sortColumn: String
         get() = if (kind == null) MediaFilesQuery.SIZE else MediaFilesQuery.MODIFIED

@@ -21,6 +21,7 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
 import androidx.core.view.marginTop
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
@@ -179,6 +180,10 @@ class FileListShellDelegate(
             activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
             toolbar.setNavigationOnClickListener { activity.onSupportNavigateUp() }
             root.findViewById<View>(R.id.breadcrumbLayout).visibility = View.GONE
+            val titleBlock = root.findViewById<View>(R.id.titleBlock)
+            titleBlock.updatePadding(
+                bottom = (8 * titleBlock.resources.displayMetrics.density).toInt()
+            )
             speedDial.visibility = View.GONE
         }
     }

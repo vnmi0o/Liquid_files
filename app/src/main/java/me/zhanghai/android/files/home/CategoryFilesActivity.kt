@@ -56,6 +56,8 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
             MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
         )
         content.setOnApplyWindowInsetsListener { _, insets ->
+            // A selection can be there before the first insets and layout, after a rotation.
+            root.post { placeSelectionBar() }
             // The end of the list stays reachable above the bar.
             val extra = if (isSelecting) {
                 resources.getDimensionPixelSize(R.dimen.pill_height) +
@@ -67,6 +69,11 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
                 insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
                 insets.systemWindowInsetRight, insets.systemWindowInsetBottom + extra
             )
+        }
+        root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) {
+                root.post { placeSelectionBar() }
+            }
         }
 
         val fragmentManager = supportFragmentManager
@@ -99,7 +106,7 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
             selectionBar = it
             root.addView(it.view, createSelectionBarLayoutParams())
         }
-        bar.view.layoutParams = createSelectionBarLayoutParams()
+        placeSelectionBar()
         bar.bind(actions, onClick)
         if (!isSelecting) {
             isSelecting = true
@@ -115,6 +122,10 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
         isSelecting = false
         selectionBar?.hide()
         content.requestApplyInsets()
+    }
+
+    private fun placeSelectionBar() {
+        selectionBar?.view?.layoutParams = createSelectionBarLayoutParams()
     }
 
     private fun createSelectionBarLayoutParams(): FrameLayout.LayoutParams {

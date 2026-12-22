@@ -59,7 +59,8 @@ class CategoryMonths private constructor(
     val sections: ListSections?
         get() {
             val newItems = adapter.list
-            if (!isEnabled() || newItems.isEmpty()) {
+            // Empty first: the settings are not loaded before there is a list.
+            if (newItems.isEmpty() || !isEnabled()) {
                 return null
             }
             if (newItems !== items) {
@@ -162,7 +163,7 @@ class CategoryMonths private constructor(
         private const val PADDING_BOTTOM_DP = 6
         private const val POPUP_TEXT_SP = 16f
 
-        /** Adds the headers, shown while [isEnabled], and returns a fast scroller that knows them. */
+        /** Adds the headers, for while [isEnabled], and returns a fast scroller that knows them. */
         fun attach(
             list: RecyclerView,
             layoutManager: GridLayoutManager,
