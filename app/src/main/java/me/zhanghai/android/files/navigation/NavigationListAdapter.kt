@@ -114,7 +114,12 @@ class NavigationListAdapter(
             return
         }
         binding.itemLayout.setOnClickListener { item.onClick(listener) }
-        binding.itemLayout.setOnLongClickListener { item.onLongClick(listener) }
+        if (item.hasLongClickAction) {
+            binding.itemLayout.setOnLongClickListener { item.onLongClick(listener) }
+        } else {
+            binding.itemLayout.setOnLongClickListener(null)
+            binding.itemLayout.isLongClickable = false
+        }
         val context = binding.itemLayout.context
         binding.iconImage.setImageDrawable(item.getTileIcon(context))
         binding.titleText.text = item.getTitle(context)

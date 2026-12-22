@@ -38,6 +38,9 @@ private class FavoriteFolderItem(private val favorite: FavoriteFolder) : Navigat
         listener.closeNavigationDrawer()
     }
 
+    override val hasLongClickAction: Boolean
+        get() = true
+
     override fun onLongClick(listener: Listener): Boolean {
         FavoriteFolders.remove(favorite.path)
         return true

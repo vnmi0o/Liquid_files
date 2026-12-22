@@ -53,6 +53,9 @@ abstract class NavigationItem {
 
     abstract fun onClick(listener: Listener)
 
+    open val hasLongClickAction: Boolean
+        get() = false
+
     open fun onLongClick(listener: Listener): Boolean = false
 
     interface Listener {
