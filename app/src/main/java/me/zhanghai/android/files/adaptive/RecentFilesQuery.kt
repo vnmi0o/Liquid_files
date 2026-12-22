@@ -14,7 +14,8 @@ object RecentFilesQuery {
             "${MediaStore.Files.FileColumns.DATA} IS NOT NULL"
 
     /** Blocking; call off the main thread. Returns an empty list without storage access. */
-    fun load(context: Context, limit: Int): List<RecentEntry> =
-        MediaFilesQuery.load(context, SELECTION, MediaFilesQuery.MODIFIED, limit)
-            .map { RecentEntry(it.path, false, it.modifiedMillis) }
+    fun load(context: Context, limit: Int, withSource: Boolean = false): List<RecentEntry> =
+        MediaFilesQuery.load(
+            context, SELECTION, MediaFilesQuery.MODIFIED, limit, withOwner = withSource
+        ).map { RecentEntry(it.path, false, it.modifiedMillis, it.ownerPackage) }
 }

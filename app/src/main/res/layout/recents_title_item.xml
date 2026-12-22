@@ -47,4 +47,22 @@
             style="@style/Widget.LiquidFiles.RecentsMode"
             android:text="@string/recents_mode_files" />
     </LinearLayout>
+
+    <!-- The apps that made the recent files, when there is more than one to choose from. -->
+    <HorizontalScrollView
+        android:id="@+id/recentsSources"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/recentsSourceList"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/screen_edge_margin_minus_12dp"
+            android:paddingEnd="@dimen/screen_edge_margin"
+            android:paddingBottom="8dp" />
+    </HorizontalScrollView>
 </LinearLayout>

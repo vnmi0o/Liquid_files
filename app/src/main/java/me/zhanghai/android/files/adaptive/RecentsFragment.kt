@@ -51,6 +51,7 @@ class RecentsFragment : Fragment() {
 
     private val adapter = RecentsAdapter(
         onMode = { viewModel.setMode(it) },
+        onSource = { viewModel.setSource(it) },
         onClick = { open(it) },
         onLongClick = { anchor, entry -> showMenu(anchor, entry) }
     )
@@ -77,6 +78,7 @@ class RecentsFragment : Fragment() {
         list.addItemDecoration(CategoryDividerDecoration(requireContext()))
         BounceOverscroll.attach(list, followers = listOf(emptyText))
         viewModel.mode.observe(viewLifecycleOwner) { adapter.setMode(it) }
+        viewModel.sources.observe(viewLifecycleOwner) { adapter.setSources(it) }
         // The rows' data is the same after a folder changes colour, so the diff would skip them.
         FolderStyles.liveData.observe(viewLifecycleOwner) {
             adapter.notifyItemRangeChanged(0, adapter.itemCount)
@@ -139,6 +141,7 @@ class RecentsFragment : Fragment() {
 internal class RecentsAdapter(
     private val showTitle: Boolean = true,
     private val onMode: ((RecentsMode) -> Unit)? = null,
+    private val onSource: ((String?) -> Unit)? = null,
     private val onLongClick: ((View, RecentEntry) -> Unit)? = null,
     private val onClick: (RecentEntry) -> Unit
 ) :
@@ -146,6 +149,12 @@ internal class RecentsAdapter(
 
     private var mode = RecentsMode.ALL
     private var entries = emptyList<RecentEntry>()
+    private var sources = RecentSources()
+
+    fun setSources(sources: RecentSources) {
+        this.sources = sources
+        submit(entries)
+    }
 
     fun setMode(mode: RecentsMode) {
         this.mode = mode
@@ -153,14 +162,14 @@ internal class RecentsAdapter(
     }
 
     sealed class Row {
-        data class Title(val mode: RecentsMode) : Row()
+        data class Title(val mode: RecentsMode, val sources: RecentSources) : Row()
         data class Item(val entry: RecentEntry) : Row()
     }
 
     fun submit(entries: List<RecentEntry>) {
         this.entries = entries
         val items = entries.map { Row.Item(it) }
-        submitList(if (showTitle) listOf(Row.Title(mode)) + items else items)
+        submitList(if (showTitle) listOf(Row.Title(mode, sources)) + items else items)
     }
 
     override fun getItemViewType(position: Int): Int =
@@ -177,7 +186,7 @@ internal class RecentsAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
-            is Row.Title -> (holder as TitleHolder).bind(row.mode, onMode)
+            is Row.Title -> (holder as TitleHolder).bind(row, onMode, onSource)
             is Row.Item -> (holder as ItemHolder).bind(row.entry, onClick, onLongClick)
         }
     }
@@ -189,22 +198,45 @@ internal class RecentsAdapter(
             RecentsMode.FILES to view.findViewById<TextView>(R.id.recentsModeFiles)
         )
 
-        fun bind(mode: RecentsMode, onMode: ((RecentsMode) -> Unit)?) {
+        private val sourceScroller = view.findViewById<View>(R.id.recentsSources)
+        private val sourceList = view.findViewById<ViewGroup>(R.id.recentsSourceList)
+
+        fun bind(row: Row.Title, onMode: ((RecentsMode) -> Unit)?, onSource: ((String?) -> Unit)?) {
             for ((buttonMode, button) in buttons) {
-                val selected = buttonMode == mode
-                button.isSelected = selected
-                button.setTextColor(
-                    MaterialColors.getColor(
-                        button,
-                        if (selected) {
-                            com.google.android.material.R.attr.colorOnSurface
-                        } else {
-                            android.R.attr.textColorSecondary
-                        }
-                    )
-                )
+                showSelected(button, buttonMode == row.mode)
                 button.setOnClickListener { onMode?.invoke(buttonMode) }
             }
+            val choices = row.sources.choices
+            sourceScroller.isVisible = choices.isNotEmpty()
+            sourceList.removeAllViews()
+            if (choices.isEmpty()) {
+                return
+            }
+            val inflater = LayoutInflater.from(sourceList.context)
+            for (source in listOf<RecentSource?>(null) + choices) {
+                val chip = inflater.inflate(
+                    R.layout.recents_source_chip, sourceList, false
+                ) as TextView
+                chip.text = source?.label
+                    ?: sourceList.context.getString(R.string.recents_source_all)
+                showSelected(chip, source?.packageName == row.sources.selected)
+                chip.setOnClickListener { onSource?.invoke(source?.packageName) }
+                sourceList.addView(chip)
+            }
+        }
+
+        private fun showSelected(button: TextView, selected: Boolean) {
+            button.isSelected = selected
+            button.setTextColor(
+                MaterialColors.getColor(
+                    button,
+                    if (selected) {
+                        com.google.android.material.R.attr.colorOnSurface
+                    } else {
+                        android.R.attr.textColorSecondary
+                    }
+                )
+            )
         }
     }
 
@@ -278,6 +310,10 @@ internal class RecentsAdapter(
                 old is Row.Item && new is Row.Item && old.entry.path == new.entry.path
 
         override fun areContentsTheSame(old: Row, new: Row): Boolean = old == new
+
+        // Keeps the title's views, and with them how far its apps are scrolled.
+        override fun getChangePayload(oldItem: Row, newItem: Row): Any? =
+            if (newItem is Row.Title) Unit else null
     }
 
     private companion object {

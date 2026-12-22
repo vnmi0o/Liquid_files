@@ -19,7 +19,9 @@ data class MediaFileRow(
     val path: String,
     val sizeBytes: Long,
     val modifiedMillis: Long,
-    val durationMillis: Long = 0
+    val durationMillis: Long = 0,
+    /** The app that made the file; null when unknown or not asked for. */
+    val ownerPackage: String? = null
 )
 
 object MediaFilesQuery {
@@ -37,18 +39,20 @@ object MediaFilesQuery {
         selection: String,
         sortColumn: String,
         limit: Int,
-        withDuration: Boolean = false
+        withDuration: Boolean = false,
+        withOwner: Boolean = false
     ): List<MediaFileRow> {
         if (limit <= 0) {
             return emptyList()
         }
         val fetch = (limit.toLong() * OVERFETCH).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val hasDuration = withDuration && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        val projection = if (hasDuration) {
-            arrayOf(DATA, SIZE, MODIFIED, MediaStore.MediaColumns.DURATION)
-        } else {
-            arrayOf(DATA, SIZE, MODIFIED)
-        }
+        val hasOwner = withOwner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val projection = listOfNotNull(
+            DATA, SIZE, MODIFIED,
+            if (hasDuration) MediaStore.MediaColumns.DURATION else null,
+            if (hasOwner) MediaStore.MediaColumns.OWNER_PACKAGE_NAME else null
+        ).toTypedArray()
         // Same volume as the Home storage numbers (StatFs measures the primary one).
         val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -79,13 +83,21 @@ object MediaFilesQuery {
                 )
             }
             cursor?.use {
+                val ownerIndex = if (hasOwner) {
+                    it.getColumnIndex(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+                } else {
+                    -1
+                }
                 while (it.moveToNext() && rows.size < limit) {
                     val path = it.getString(0) ?: continue
                     if (!PrivatePaths.isPrivate(path) &&
                         (showHidden || RecentFilesFilter.isUserVisible(path)) && File(path).isFile
                     ) {
                         val duration = if (hasDuration) it.getLong(3) else 0L
-                        rows += MediaFileRow(path, it.getLong(1), it.getLong(2) * 1000, duration)
+                        val owner = if (ownerIndex >= 0) it.getString(ownerIndex) else null
+                        rows += MediaFileRow(
+                            path, it.getLong(1), it.getLong(2) * 1000, duration, owner
+                        )
                     }
                 }
             }
