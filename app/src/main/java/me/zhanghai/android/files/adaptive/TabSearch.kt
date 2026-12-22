@@ -79,15 +79,9 @@ object TabSearch {
 
     /** Closing the search leads straight back, unless the user has gone somewhere from it. */
     private fun returnWhenClosed(activity: FragmentActivity, viewModel: FileListViewModel) {
-        var isFirstPath = true
-        var hasMoved = false
-        val pathObserver = Observer<Path> {
-            if (isFirstPath) {
-                isFirstPath = false
-            } else {
-                hasMoved = true
-            }
-        }
+        // One for the folder shown now; any more means it has moved.
+        var pathCount = 0
+        val pathObserver = Observer<Path> { pathCount++ }
         viewModel.currentPathLiveData.observe(activity, pathObserver)
         viewModel.searchViewExpandedLiveData.observe(activity, object : Observer<Boolean> {
             override fun onChanged(value: Boolean) {
@@ -98,7 +92,7 @@ object TabSearch {
                 // Posted: opening a folder from the results closes the search before it moves.
                 activity.window.decorView.post {
                     viewModel.currentPathLiveData.removeObserver(pathObserver)
-                    if (!hasMoved) {
+                    if (pathCount <= 1) {
                         // False when another tab was picked in the meantime.
                         (activity as ShellHost).returnToPreviousTab()
                     }
