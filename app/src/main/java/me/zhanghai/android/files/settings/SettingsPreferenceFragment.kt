@@ -19,6 +19,7 @@ import me.zhanghai.android.files.about.AboutActivity
 import me.zhanghai.android.files.adaptive.GlassStyle
 import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.navigation.SidebarEditDialogFragment
+import me.zhanghai.android.files.openwith.DefaultAppPreference
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.custom.ThemeColorPreference
@@ -97,6 +98,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             is StandardDirectoriesPreference -> R.color.tile_teal
             is BookmarkDirectoriesPreference -> R.color.tile_red
             is CharsetPreference -> R.color.tile_teal
+            is DefaultAppPreference -> R.color.tile_purple
             else -> when (preference.key) {
                 getString(R.string.pref_key_night_mode) -> R.color.tile_indigo
                 getString(R.string.pref_key_liquid_glass) -> R.color.tile_blue

@@ -119,6 +119,36 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:title="@string/lf_settings_open_with"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_audio"
+            android:icon="@drawable/audio_icon_white_24dp"
+            android:title="@string/lf_open_with_audio"
+            android:defaultValue="" />
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_video"
+            android:icon="@drawable/video_icon_white_24dp"
+            android:title="@string/lf_open_with_video"
+            android:defaultValue="" />
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_image"
+            android:icon="@drawable/image_icon_white_24dp"
+            android:title="@string/lf_open_with_image"
+            android:defaultValue="" />
+
+        <me.zhanghai.android.files.openwith.DefaultAppPreference
+            android:key="@string/pref_key_open_with_document"
+            android:icon="@drawable/document_icon_white_24dp"
+            android:title="@string/lf_open_with_document"
+            android:defaultValue="" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:title="@string/lf_trash_title"
         app:layout="@layout/preference_category_ios"
         app:pref_categoryColor="@color/ios_label_secondary">
