@@ -5,7 +5,8 @@
   ~ All Rights Reserved.
   -->
 
-<!-- The toolbar row of Home and Recents. Only as wide as its button, so the rest passes touches. -->
+<!-- The toolbar row of Home and Recents. Each toolbar is only as wide as its button, so that the
+     rest passes touches to the screen. -->
 <me.zhanghai.android.files.ui.FitsSystemWindowsAppBarLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -18,11 +19,26 @@
     android:theme="?actionBarTheme"
     app:liftOnScroll="false">
 
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/tabToolbar"
-        android:layout_width="wrap_content"
-        android:layout_height="?actionBarSize"
-        android:layout_gravity="end"
-        app:contentInsetStart="0dp"
-        app:popupTheme="?actionBarPopupTheme" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <!-- The sidebar button, where Files has it. -->
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/tabSidebarToolbar"
+            android:layout_width="wrap_content"
+            android:layout_height="?actionBarSize"
+            android:layout_gravity="start"
+            app:contentInsetStart="0dp"
+            app:contentInsetStartWithNavigation="0dp"
+            app:popupTheme="?actionBarPopupTheme" />
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/tabToolbar"
+            android:layout_width="wrap_content"
+            android:layout_height="?actionBarSize"
+            android:layout_gravity="end"
+            app:contentInsetStart="0dp"
+            app:popupTheme="?actionBarPopupTheme" />
+    </FrameLayout>
 </me.zhanghai.android.files.ui.FitsSystemWindowsAppBarLayout>
