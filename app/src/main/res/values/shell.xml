@@ -8,7 +8,6 @@
 
     <item name="selection_bar" type="id" />
     <item name="lf_action_more" type="id" />
-    <item name="lf_action_rename" type="id" />
 
     <dimen name="pill_height">64dp</dimen>
     <dimen name="pill_margin">16dp</dimen>

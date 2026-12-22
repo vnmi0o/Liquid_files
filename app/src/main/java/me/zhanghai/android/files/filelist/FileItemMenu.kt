@@ -6,32 +6,72 @@
 package me.zhanghai.android.files.filelist
 
 import android.view.Menu
+import android.view.MenuItem
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.archive.isArchivePath
 
-/** What the menu of one file offers and does, in its row and in the preview pane. */
+/** What the menu of one file offers and does, for the selection bar and the preview pane. */
 object FileItemMenu {
+    /** The actions that the selection bar shows as buttons, so "More" leaves them out. */
+    val BAR_IDS = setOf(
+        R.id.action_share, R.id.action_cut, R.id.action_copy, R.id.action_delete
+    )
+
+    fun ids(
+        isDirectory: Boolean,
+        isReadOnly: Boolean,
+        isArchivePath: Boolean,
+        isArchiveFile: Boolean,
+        isPicking: Boolean
+    ): Set<Int> = buildSet {
+        if (!isDirectory) add(R.id.action_preview)
+        add(R.id.action_open_with)
+        if (!isReadOnly) add(R.id.action_rename)
+        // While picking there is nowhere to paste.
+        if (!isPicking) {
+            if (!isReadOnly) add(R.id.action_cut)
+            add(R.id.action_copy)
+            if (isArchiveFile) add(R.id.action_extract)
+        }
+        if (!isReadOnly) add(R.id.action_delete)
+        if (!isArchivePath) add(R.id.action_archive)
+        // A folder cannot be shared.
+        if (!isDirectory) add(R.id.action_share)
+        add(R.id.action_copy_path)
+        if (isDirectory) {
+            add(R.id.action_add_bookmark)
+            add(R.id.action_add_favorite)
+            add(R.id.action_folder_color)
+        }
+        add(R.id.action_create_shortcut)
+        add(R.id.action_properties)
+    }
+
+    fun ids(file: FileItem, isPicking: Boolean): Set<Int> =
+        ids(
+            file.attributes.isDirectory, file.path.fileSystem.isReadOnly, file.path.isArchivePath,
+            file.isArchiveFile, isPicking
+        )
+
     /** For [menu] inflated from R.menu.file_item. */
     fun prepare(menu: Menu, file: FileItem, isPicking: Boolean) {
-        val isDirectory = file.attributes.isDirectory
-        val isReadOnly = file.path.fileSystem.isReadOnly
-        val isArchivePath = file.path.isArchivePath
-        menu.findItem(R.id.action_preview).isVisible = !isDirectory
-        menu.findItem(R.id.action_cut).isVisible = !isPicking && !isReadOnly
-        menu.findItem(R.id.action_copy)
-            .setTitle(if (isArchivePath) R.string.file_item_action_extract else R.string.copy)
-            .isVisible = !isPicking
-        menu.findItem(R.id.action_delete).isVisible = !isReadOnly
-        menu.findItem(R.id.action_rename).isVisible = !isReadOnly
-        menu.findItem(R.id.action_extract).isVisible = file.isArchiveFile
-        menu.findItem(R.id.action_archive).isVisible = !isArchivePath
-        menu.findItem(R.id.action_add_bookmark).isVisible = isDirectory
-        // A folder cannot be shared.
-        menu.findItem(R.id.action_share).isVisible = !isDirectory
-        menu.findItem(R.id.action_add_favorite).isVisible = isDirectory
-        menu.findItem(R.id.action_folder_color).isVisible = isDirectory
+        val ids = ids(file, isPicking)
+        for (item in menu.items) {
+            item.isVisible = item.itemId in ids
+        }
+        menu.findItem(R.id.action_copy).setTitle(
+            if (file.path.isArchivePath) R.string.file_item_action_extract else R.string.copy
+        )
     }
+
+    val Menu.items: List<MenuItem>
+        get() = (0 until size()).map { getItem(it) }
+
+    /** Whether the selection has done its job; these three end it when they are carried out. */
+    fun endsSelection(itemId: Int): Boolean =
+        itemId != R.id.action_rename && itemId != R.id.action_archive &&
+            itemId != R.id.action_delete
 
     fun perform(itemId: Int, file: FileItem, listener: FileListAdapter.Listener): Boolean {
         when (itemId) {

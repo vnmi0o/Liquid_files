@@ -10,22 +10,32 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Bundle
 import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.KeyEvent
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
+import coil.size.Dimension
+import coil.size.Precision
+import coil.size.Size
+import coil.size.SizeResolver
+import coil.size.ViewSizeResolver
 import java8.nio.file.Path
 import me.zhanghai.android.fastscroll.PopupTextProvider
 import me.zhanghai.android.files.R
@@ -44,6 +54,7 @@ import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.file.isPdf
 import me.zhanghai.android.files.file.isVideo
+import me.zhanghai.android.files.filelist.FileItemMenu.items
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.selection.SelectionChange
 import me.zhanghai.android.files.settings.Settings
@@ -51,7 +62,6 @@ import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
 import me.zhanghai.android.files.folderstyle.FolderStyles
-import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
@@ -94,6 +104,8 @@ class FileListAdapter(
         }
 
     private val selectedFiles = fileItemSetOf()
+
+    private var accessibilityMenu: Menu? = null
 
     private val filePositionMap = mutableMapOf<Path, Int>()
 
@@ -248,17 +260,58 @@ class FileListAdapter(
         }
         return holder.apply {
             if (hasColumns) {
-                columnCells = FileColumnCells(itemLayout, menuButton)
+                columnCells = FileColumnCells(itemLayout)
             }
             itemLayout.background = createItemBackground(viewType, parent.context)
-            popupMenu = PopupMenu(menuButton.context, menuButton)
-                .apply { inflate(R.menu.file_item) }
-            menuButton.setOnClickListener {
-                GlassMenu.show(menuButton, popupMenu.menu) {
-                    popupMenu.menu.performIdentifierAction(it.itemId, 0)
+            ViewCompat.setAccessibilityDelegate(itemLayout, AccessibilityDelegate(this))
+        }
+    }
+
+    /** Offers a file's menu as TalkBack actions, without going through the selection. */
+    private inner class AccessibilityDelegate(
+        private val holder: ViewHolder
+    ) : AccessibilityDelegateCompat() {
+        private val file: FileItem?
+            get() = holder.bindingAdapterPosition.takeIf { it in 0..<itemCount }
+                ?.let { getItem(it) }
+
+        override fun onInitializeAccessibilityNodeInfo(
+            host: View,
+            info: AccessibilityNodeInfoCompat
+        ) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            val file = file ?: return
+            if (selectedFiles.isNotEmpty()) {
+                info.isCheckable = true
+                info.isChecked = file in selectedFiles
+                return
+            }
+            if (!host.isEnabled) {
+                return
+            }
+            if (isFileSelectable(file)) {
+                info.addAction(
+                    AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+                        host.context.getString(R.string.select)
+                    )
+                )
+            }
+            val menu = accessibilityMenu
+                ?: PopupMenu(host.context, host).apply { inflate(R.menu.file_item) }.menu
+                    .also { accessibilityMenu = it }
+            FileItemMenu.prepare(menu, file, pickOptions != null)
+            for (item in menu.items) {
+                if (item.isVisible) {
+                    info.addAction(AccessibilityActionCompat(item.itemId, item.title))
                 }
             }
-            GlassMenu.enablePressAndSlide(menuButton)
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            val file = file
+            return (file != null && FileItemMenu.perform(action, file, listener)) ||
+                super.performAccessibilityAction(host, action, args)
         }
     }
 
@@ -290,10 +343,7 @@ class FileListAdapter(
         val isDirectory = file.attributes.isDirectory
         val isEnabled = isFileSelectable(file) || isDirectory
         holder.itemLayout.isEnabled = isEnabled
-        holder.menuButton.isEnabled = isEnabled
-        val menu = holder.popupMenu.menu
         val path = file.path
-        FileItemMenu.prepare(menu, file, pickOptions != null)
         holder.itemLayout.isActivated = path == previewedPath
         val checked = file in selectedFiles
         holder.itemLayout.isChecked = checked
@@ -345,6 +395,13 @@ class FileListAdapter(
                 }
                 true
             }
+        }
+        // A right click, where there is a mouse.
+        holder.itemLayout.setOnContextClickListener {
+            if (file !in selectedFiles) {
+                selectFile(file)
+            }
+            true
         }
         holder.iconLayout.setOnClickListener { selectFile(file) }
         // In the grid it only carries badges, so taps fall through to the card.
@@ -403,11 +460,15 @@ class FileListAdapter(
                 val isPage = file.mimeType.isPdf
                 scaleType =
                     if (isPage) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                val padding = if (isPage) context.dpToDimensionPixelSize(10) else 0
+                val padding = if (isPage) context.dpToDimensionPixelSize(6) else 0
                 setPadding(padding, padding, padding, padding)
             }
             if (shouldLoadThumbnail) {
                 load(path to attributes) {
+                    if (holder.thumbnailTile != null) {
+                        size(GridThumbnailSize(this@apply))
+                        precision(Precision.INEXACT)
+                    }
                     listener(
                         onSuccess = { _, _ ->
                             val iconImage = holder.thumbnailIconImage ?: holder.iconImage
@@ -451,25 +512,41 @@ class FileListAdapter(
         }
         holder.nameText.text = file.name
         bindSearchLocation(holder, path)
-        val descriptionText = holder.descriptionText ?: holder.gridDescriptionText!!
-        holder.gridDescriptionText?.isVisible = !isDirectory
         val columnCells = holder.columnCells
         val columnWidths = columnWidths
         if (columnCells != null && columnWidths != null) {
             columnCells.bind(file, columnWidths)
         }
-        descriptionText.text = if (isDirectory || columnCells != null) {
-            null
+        val gridCell = holder.itemLayout as? FileGridCell
+        if (isDirectory || columnCells != null) {
+            holder.descriptionText?.text = null
+            gridCell?.setDescription(null, null)
         } else {
-            val context = descriptionText.context
+            val context = holder.itemLayout.context
             val lastModificationTime = attributes.lastModifiedTime().toInstant()
                 .formatShort(context)
             val size = attributes.fileSize.formatHumanReadable(context)
             val descriptionSeparator = context.getString(R.string.file_item_description_separator)
-            listOf(lastModificationTime, size).joinToString(descriptionSeparator)
+            val description =
+                listOf(lastModificationTime, size).joinToString(descriptionSeparator)
+            holder.descriptionText?.text = description
+            gridCell?.setDescription(size, description)
         }
-        holder.popupMenu.setOnMenuItemClickListener {
-            FileItemMenu.perform(it.itemId, file, listener)
+    }
+
+    /**
+     * Pinching enlarges tiles without loading their pictures again, so small ones get enough
+     * pixels for that from the start.
+     */
+    private class GridThumbnailSize(view: ImageView) : SizeResolver {
+        private val viewSize = ViewSizeResolver(view)
+        private val minWidth = view.context.dpToDimensionPixelSize(MIN_THUMBNAIL_WIDTH_DP)
+
+        override suspend fun size(): Size {
+            val size = viewSize.size()
+            val width = (size.width as? Dimension.Pixels)?.px ?: return size
+            val height = (size.height as? Dimension.Pixels)?.px ?: return size
+            return if (width >= minWidth) size else Size(minWidth, height * minWidth / width)
         }
     }
 
@@ -513,7 +590,7 @@ class FileListAdapter(
             } else {
                 0
             }
-            holder.itemLayout.updatePadding(top = padding, bottom = padding)
+            holder.itemLayout.updatePaddingRelative(top = padding, bottom = padding)
         }
     }
 
@@ -533,6 +610,7 @@ class FileListAdapter(
 
     companion object {
         private const val MAX_EXTENSION_LABEL_LENGTH = 5
+        private const val MIN_THUMBNAIL_WIDTH_DP = 160
 
         private val VIEW_TYPE_COLUMNS = FileViewType.entries.size
 
@@ -563,9 +641,7 @@ class FileListAdapter(
         val badgeImage: ImageView,
         val nameText: TextView,
         val locationText: TextView,
-        val descriptionText: TextView?,
-        val gridDescriptionText: TextView?,
-        val menuButton: ImageButton
+        val descriptionText: TextView?
     ) : RecyclerView.ViewHolder(root) {
         constructor(binding: FileItemListBinding) : this(
             binding.root,
@@ -583,9 +659,7 @@ class FileListAdapter(
             binding.badgeImage,
             binding.nameText,
             binding.locationText,
-            binding.descriptionText,
-            null,
-            binding.menuButton
+            binding.descriptionText
         )
 
         constructor(binding: FileItemGridBinding) : this(
@@ -604,12 +678,8 @@ class FileListAdapter(
             binding.badgeImage,
             binding.nameText,
             binding.locationText,
-            null,
-            binding.gridDescriptionText,
-            binding.menuButton
+            null
         )
-
-        lateinit var popupMenu: PopupMenu
 
         var columnCells: FileColumnCells? = null
     }

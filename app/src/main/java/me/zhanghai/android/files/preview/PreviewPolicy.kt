@@ -17,6 +17,9 @@ enum class PreviewKind { IMAGE, PDF, TEXT, VIDEO, INFO }
 /** When the contents of a file may be read for its preview. */
 enum class PreviewLoad { NOW, WHEN_SETTLED, NEVER }
 
+/** What a tap on an item does while nothing is selected. */
+enum class TapAction { OPEN, PREVIEW_IN_PANE, PREVIEW_IN_SHEET }
+
 object PreviewPolicy {
     /** The most a network or archive picture may weigh before it is no longer fetched unasked. */
     const val MAX_REMOTE_BYTES = 8L * 1024 * 1024
@@ -44,6 +47,24 @@ object PreviewPolicy {
             kind == PreviewKind.TEXT -> PreviewLoad.WHEN_SETTLED
             kind == PreviewKind.IMAGE && size <= MAX_REMOTE_BYTES -> PreviewLoad.WHEN_SETTLED
             else -> PreviewLoad.NEVER
+        }
+
+    /**
+     * A tap previews a file and a second one opens it. Folders open at once, and so do archives
+     * and apps unless the pane is there: they stay in this app or ask first. A picker picks.
+     */
+    fun tapAction(
+        isDirectory: Boolean,
+        opensInApp: Boolean,
+        isPicking: Boolean,
+        isPaneShown: Boolean,
+        isPreviewed: Boolean
+    ): TapAction =
+        when {
+            isPicking || isDirectory -> TapAction.OPEN
+            isPaneShown -> if (isPreviewed) TapAction.OPEN else TapAction.PREVIEW_IN_PANE
+            opensInApp -> TapAction.OPEN
+            else -> TapAction.PREVIEW_IN_SHEET
         }
 
     /** A long screenshot is shown at full width and scrolls; whole, it would be a thin strip. */

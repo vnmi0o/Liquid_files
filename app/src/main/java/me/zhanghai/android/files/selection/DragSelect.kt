@@ -30,6 +30,7 @@ class DragSelect(
     private var x = 0f
     private var y = 0f
     private var moved = false
+    private var isTouched = false
     private var downX = 0f
     private var downY = 0f
     private var refreshWasEnabled = true
@@ -73,6 +74,10 @@ class DragSelect(
 
     /** Called from the long press on the row at [position], with the finger still down. */
     fun start(position: Int) {
+        // A long press by TalkBack or a keyboard has no finger that could drag.
+        if (!isTouched) {
+            return
+        }
         val adapter = list.adapter ?: return
         if (position !in 0 until adapter.itemCount) {
             return
@@ -102,6 +107,7 @@ class DragSelect(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 stop()
+                isTouched = true
                 downX = event.x
                 downY = event.y
             }
@@ -110,7 +116,10 @@ class DragSelect(
                 track(event)
                 return moved
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> stop()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                isTouched = false
+                stop()
+            }
         }
         return false
     }
@@ -118,7 +127,10 @@ class DragSelect(
     override fun onTouchEvent(rv: RecyclerView, event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> track(event)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> stop()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                isTouched = false
+                stop()
+            }
         }
     }
 

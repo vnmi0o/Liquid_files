@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.TextUtils
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -81,7 +82,10 @@ import me.zhanghai.android.files.fileproperties.FilePropertiesDialogFragment
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.filelist.FileItemMenu.items
 import me.zhanghai.android.files.preview.PreviewDialogFragment
+import me.zhanghai.android.files.preview.PreviewPolicy
+import me.zhanghai.android.files.preview.TapAction
 import me.zhanghai.android.files.preview.PreviewPane
 import me.zhanghai.android.files.preview.PreviewPaneViewModel
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
@@ -972,6 +976,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menu.findItem(R.id.action_open).isVisible = isOpen
             menu.findItem(R.id.action_create).isVisible = !isOpen
             menu.findItem(R.id.action_select_all).isVisible = pickOptions.allowMultiple
+            val fileIds = files.singleOrNull()?.let { FileItemMenu.ids(it, true) }.orEmpty()
+            for (item in menu.items) {
+                if (item.itemId !in PICK_IDS) {
+                    item.isVisible = item.itemId in fileIds
+                }
+            }
         } else {
             overlayActionMode.title = getString(R.string.file_list_select_title_format, files.size)
             overlayActionMode.setMenuResource(R.menu.file_list_select)
@@ -1016,9 +1026,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         shell.onSelectionChanged(
             overlayActionMode, files.size, useBar = pickOptions == null && !bottomActionMode.isActive,
             allSelected = adapter.areAllFilesSelected(files),
-            onRename = files.singleOrNull()
-                ?.takeIf { !it.path.fileSystem.isReadOnly }
-                ?.let { file -> { showRenameFileDialog(file) } }
+            singleFile = files.singleOrNull()
         )
         if (!overlayActionMode.isActive) {
             overlayActionMode.start(object : ToolbarActionMode.Callback {
@@ -1095,8 +1103,19 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
                 true
             }
-            else -> false
+            else -> viewModel.selectedFiles.singleOrNull()
+                ?.let { performOnSelectedFile(item.itemId, it) } ?: false
         }
+
+    /** An action from the file's own menu, chosen while it is the selection. */
+    fun performOnSelectedFile(itemId: Int, file: FileItem): Boolean {
+        val isPerformed = FileItemMenu.perform(itemId, file, this)
+        // Someone picking a file only took a look at it.
+        if (isPerformed && viewModel.pickOptions == null && FileItemMenu.endsSelection(itemId)) {
+            viewModel.clearSelectedFiles()
+        }
+        return isPerformed
+    }
 
     private fun onOverlayActionModeFinished() {
         viewModel.clearSelectedFiles()
@@ -1361,11 +1380,26 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun tapFile(file: FileItem) {
-        if (previewPane.isShown && !file.attributes.isDirectory &&
-            previewViewModel.file?.path != file.path) {
-            setPreviewedFile(file)
-        } else {
-            openFile(file)
+        val action = PreviewPolicy.tapAction(
+            isDirectory = file.attributes.isDirectory,
+            opensInApp = file.isListable || file.mimeType.isApk,
+            isPicking = viewModel.pickOptions != null,
+            isPaneShown = previewPane.isShown,
+            isPreviewed = previewViewModel.file?.path == file.path
+        )
+        when (action) {
+            TapAction.OPEN -> openFile(file)
+            TapAction.PREVIEW_IN_PANE -> setPreviewedFile(file)
+            TapAction.PREVIEW_IN_SHEET -> {
+                val sheet = childFragmentManager.fragments
+                    .filterIsInstance<PreviewDialogFragment>().firstOrNull()
+                if (sheet == null) {
+                    PreviewDialogFragment.show(file, true, this, SystemClock.uptimeMillis())
+                } else if (sheet.isShowing(file)) {
+                    // The second tap of a double tap came before the sheet could take it.
+                    sheet.openFile(file)
+                }
+            }
         }
     }
 
@@ -1817,6 +1851,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
+
+        // The picker's own actions; the rest of its menu is about the one selected file.
+        private val PICK_IDS =
+            setOf(R.id.action_open, R.id.action_create, R.id.action_select_all)
     }
 
     private class RequestAllFilesAccessContract : ActivityResultContract<Unit, Boolean>() {

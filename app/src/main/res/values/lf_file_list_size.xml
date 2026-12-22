@@ -6,7 +6,8 @@
   -->
 
 <resources>
-    <string name="pref_key_grid_zoom" translatable="false">key_grid_zoom</string>
+    <!-- Not key_grid_zoom, which was relative to larger cells. -->
+    <string name="pref_key_grid_zoom" translatable="false">key_grid_cell_zoom</string>
     <!-- Cell size relative to the default one; 1 keeps the default number of columns. -->
     <item name="pref_default_value_grid_zoom" type="dimen" format="float">1.0</item>
 

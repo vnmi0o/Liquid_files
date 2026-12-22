@@ -12,6 +12,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewPolicyTest {
+    private fun tap(
+        isDirectory: Boolean = false,
+        opensInApp: Boolean = false,
+        isPicking: Boolean = false,
+        isPaneShown: Boolean = false,
+        isPreviewed: Boolean = false
+    ): TapAction =
+        PreviewPolicy.tapAction(isDirectory, opensInApp, isPicking, isPaneShown, isPreviewed)
+
+    @Test
+    fun aTapPreviewsFilesAndOpensFolders() {
+        assertEquals(TapAction.PREVIEW_IN_SHEET, tap())
+        assertEquals(TapAction.OPEN, tap(isDirectory = true))
+        assertEquals(TapAction.OPEN, tap(opensInApp = true))
+        assertEquals(TapAction.OPEN, tap(isPicking = true))
+    }
+
+    @Test
+    fun thePaneOpensOnTheSecondTap() {
+        assertEquals(TapAction.PREVIEW_IN_PANE, tap(isPaneShown = true))
+        assertEquals(TapAction.OPEN, tap(isPaneShown = true, isPreviewed = true))
+        assertEquals(TapAction.OPEN, tap(isDirectory = true, isPaneShown = true))
+        assertEquals(TapAction.PREVIEW_IN_PANE, tap(opensInApp = true, isPaneShown = true))
+    }
+
     @Test
     fun kinds() {
         assertEquals(PreviewKind.IMAGE, PreviewPolicy.kind("image/jpeg".asMimeType()))

@@ -250,7 +250,7 @@ class PreviewPane(
     }
 
     companion object {
-        /** Off: a tap opens a file, on any window. */
+        /** Off: a tap previews a file in the sheet, on any window. */
         val setting: SettingLiveData<Boolean> = BooleanSettingLiveData(
             R.string.pref_key_preview_pane, R.bool.pref_default_value_preview_pane
         )

@@ -17,12 +17,14 @@ import me.zhanghai.android.files.util.valueCompat
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-object FileGridMath {
-    private const val CELL_DP = 170f
-    private const val MAX_CELL_DP = 340f
+/** What the grid says about a file: always its name, and more where there is room. */
+enum class GridDetail { NAME, SIZE, DATE_AND_SIZE }
 
-    /** A tile is this much wider than it is high; see file_item_grid.xml. */
-    private const val TILE_ASPECT_RATIO = 1.2f
+object FileGridMath {
+    private const val CELL_DP = 140f
+    private const val MAX_CELL_DP = 340f
+    private const val MIN_SIZE_TILE_DP = 76f
+    private const val MIN_DATE_TILE_DP = 160f
 
     /** Larger text gets wider cells, so names stay readable. */
     private fun fontFactor(fontScale: Float): Float =
@@ -36,8 +38,13 @@ object FileGridMath {
     fun zoom(widthDp: Int, fontScale: Float, columns: Int): Float =
         widthDp / (CELL_DP * fontFactor(fontScale) * columns)
 
-    /** The narrowest cell whose tile still has room for a folder icon [iconDp] high. */
-    fun minCellDp(iconDp: Float, gapDp: Float): Float = iconDp * TILE_ASPECT_RATIO + gapDp
+    /** What fits in one line under a tile [tileDp] wide. */
+    fun detail(tileDp: Float, fontScale: Float): GridDetail =
+        when {
+            tileDp < MIN_SIZE_TILE_DP * fontScale -> GridDetail.NAME
+            tileDp < MIN_DATE_TILE_DP * fontScale -> GridDetail.SIZE
+            else -> GridDetail.DATE_AND_SIZE
+        }
 
     /** The columns one can pinch to; the default is always among them. */
     fun columnRange(widthDp: Int, fontScale: Float, minCellDp: Float): IntRange {
@@ -68,11 +75,8 @@ object FileGridSize {
         FloatSettingLiveData(R.string.pref_key_grid_zoom, R.dimen.pref_default_value_grid_zoom)
 
     fun columnRange(widthDp: Int, resources: Resources): IntRange {
-        val density = resources.displayMetrics.density
-        val minCellDp = FileGridMath.minCellDp(
-            resources.getDimension(R.dimen.lf_grid_folder_size) / density,
-            resources.getDimension(R.dimen.lf_grid_gap) / density
-        )
+        val minCellDp = resources.getDimension(R.dimen.lf_grid_min_cell_width) /
+            resources.displayMetrics.density
         return FileGridMath.columnRange(widthDp, resources.configuration.fontScale, minCellDp)
     }
 
