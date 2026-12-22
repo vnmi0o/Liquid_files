@@ -138,7 +138,7 @@ class FileViewLiveData(
                         }
                         // Linked folders are left out, as they could lead back here.
                         if (file.attributesNoFollowLinks.isDirectory) {
-                            folders += path
+                            folders.add(path)
                         } else if (!file.attributes.isDirectory) {
                             files += file
                             if (files.size >= FileViewRules.MAX_FILES) {

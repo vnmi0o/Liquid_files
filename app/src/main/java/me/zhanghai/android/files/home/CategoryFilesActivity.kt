@@ -95,6 +95,9 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
         return super.dispatchTouchEvent(event)
     }
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        filesFragment.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
         filesFragment.onKeyShortcut(keyCode, event) || super.onKeyShortcut(keyCode, event)
 

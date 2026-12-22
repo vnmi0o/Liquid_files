@@ -116,7 +116,8 @@ internal class PreviewActionBar(
         val glass = newGlass()
         glass.setGlassTint(primary, 0.96f)
         // A pale theme colour (the monochrome one) needs a dark label.
-        val color = if (ColorUtils.calculateLuminance(primary) > 0.5) Color.BLACK else Color.WHITE
+        val isPale = ColorUtils.calculateLuminance(primary) > 0.5
+        val color = if (isPale) Color.BLACK else Color.WHITE
         mainText.gravity = Gravity.CENTER
         mainText.maxLines = 1
         mainText.typeface = Typeface.DEFAULT_BOLD
@@ -131,13 +132,25 @@ internal class PreviewActionBar(
         val fill = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
                 ColorUtils.setAlphaComponent(
-                    ColorUtils.blendARGB(primary, Color.WHITE, 0.22f), alpha
+                    if (isPale) primary else ColorUtils.blendARGB(primary, Color.WHITE, 0.22f),
+                    alpha
                 ),
-                ColorUtils.setAlphaComponent(primary, alpha)
+                ColorUtils.setAlphaComponent(
+                    if (isPale) ColorUtils.blendARGB(primary, Color.BLACK, 0.14f) else primary,
+                    alpha
+                )
             )
         )
         fill.cornerRadius = dp(HEIGHT_DP) / 2f
-        fill.setStroke(line(), if (GlassStyle.isNight(this)) 0x59FFFFFF else 0x99FFFFFF.toInt())
+        // A pale capsule lies on white pages too, so its rim is dark.
+        fill.setStroke(
+            line(),
+            when {
+                isPale -> 0x59000000
+                GlassStyle.isNight(this) -> 0x59FFFFFF
+                else -> 0x99FFFFFF.toInt()
+            }
+        )
         addPiece(
             glass, mainText, fill, ViewGroup.LayoutParams.WRAP_CONTENT,
             ColorUtils.setAlphaComponent(color, 0x33)
