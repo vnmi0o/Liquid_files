@@ -26,7 +26,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
@@ -590,7 +590,7 @@ class FileListAdapter(
             } else {
                 0
             }
-            holder.itemLayout.updatePadding(top = padding, bottom = padding)
+            holder.itemLayout.updatePaddingRelative(top = padding, bottom = padding)
         }
     }
 
