@@ -16,6 +16,7 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.LargeTitleHeader
@@ -69,5 +70,11 @@ class SettingsFragment : Fragment() {
             binding.toolbar, binding.appBarLayout, binding.settingsContent,
             ContextCompat.getColor(activity, R.color.ios_background_grouped)
         )
+        // The same progressive blur as the Files screen where rows pass under the buttons.
+        val list = (childFragmentManager.findFragmentById(R.id.preferenceFragment)
+            as? SettingsPreferenceFragment)?.listView ?: return
+        val band = ScrollEdgeBlur.attachTop(binding.settingsContent, list)
+        list.post { band.refreshFromRootInsets() }
+        list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> band.refreshFromRootInsets() }
     }
 }

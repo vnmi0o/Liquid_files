@@ -23,6 +23,7 @@ class RowDividerDecoration(
         color = ContextCompat.getColor(context, R.color.ios_separator)
         strokeWidth = maxOf(1f, 0.5f * density)
     }
+    private val baseAlpha = paint.alpha
 
     override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
         if (!enabled()) {
@@ -37,6 +38,8 @@ class RowDividerDecoration(
                 continue
             }
             val y = child.bottom + child.translationY
+            // Follows a row that the item animator fades in or out.
+            paint.alpha = (baseAlpha * child.alpha).toInt()
             val start = if (rtl) 0f else insetStart
             val end = if (rtl) parent.width - insetStart else parent.width.toFloat()
             canvas.drawLine(start, y, end, y, paint)

@@ -35,12 +35,16 @@ object GlassFab {
             return
         }
         val context = speedDial.context
+        val primary = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+        // A pale theme colour (the monochrome one) needs a dark plus to stay visible.
+        val iconColor =
+            if (ColorUtils.calculateLuminance(primary) > 0.5) Color.BLACK else Color.WHITE
         speedDial.mainFabClosedBackgroundColor = Color.TRANSPARENT
         speedDial.mainFabOpenedBackgroundColor = Color.TRANSPARENT
-        speedDial.mainFabClosedIconColor = Color.WHITE
-        speedDial.mainFabOpenedIconColor = Color.WHITE
+        speedDial.mainFabClosedIconColor = iconColor
+        speedDial.mainFabOpenedIconColor = iconColor
         fab.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-        fab.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        fab.imageTintList = ColorStateList.valueOf(iconColor)
         fab.compatElevation = 0f
         fab.compatPressedTranslationZ = 0f
         fab.compatHoveredFocusedTranslationZ = 0f
@@ -51,7 +55,6 @@ object GlassFab {
             val density = resources.displayMetrics.density
             bevelWidth = 14 * density
             refractionHeight = 18 * density
-            val primary = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
             setGlassTint(primary, 0.96f)
             // The library only tints glass faintly; this keeps the theme colour bright.
             addView(

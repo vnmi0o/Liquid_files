@@ -47,6 +47,11 @@ class LargeTitleHeader(
         largeSubtitle.isVisible = !subtitle.isNullOrEmpty()
     }
 
+    /** The title block comes in with the list; see [ListEnterMotion]. */
+    fun animateTitleIn(direction: Int) {
+        ListEnterMotion.play(titleBlock, direction)
+    }
+
     fun setSubtitle(subtitleRes: Int) {
         setSubtitle(largeSubtitle.context.getString(subtitleRes))
     }
@@ -61,7 +66,6 @@ class LargeTitleHeader(
     private fun applyFraction() {
         val f = collapsedFraction
         val blockAlpha = CollapseMath.blockAlpha(f)
-        titleBlock.alpha = 1f
         largeTitle.alpha = blockAlpha
         largeSubtitle.alpha = blockAlpha
         breadcrumbs.alpha = CollapseMath.breadcrumbAlpha(f)

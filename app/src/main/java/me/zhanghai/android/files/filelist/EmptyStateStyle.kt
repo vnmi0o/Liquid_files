@@ -27,7 +27,9 @@ object EmptyStateStyle {
         val onSurface = MaterialColors.getColor(view, MaterialR.attr.colorOnSurface)
         val variant = ColorUtils.setAlphaComponent(onSurface, (VARIANT_ALPHA * 255).toInt())
         view.setTextColor(variant)
-        val size = (ICON_SIZE_DP * view.resources.displayMetrics.density).toInt()
+        // While searching the keyboard leaves no room for the big icon.
+        val iconSize = if (isSearching) 0 else ICON_SIZE_DP
+        val size = (iconSize * view.resources.displayMetrics.density).toInt()
         val top = TextViewCompat.getCompoundDrawablesRelative(view)[1]?.mutate()
         top?.setBounds(0, 0, size, size)
         TextViewCompat.setCompoundDrawablesRelative(view, null, top, null, null)

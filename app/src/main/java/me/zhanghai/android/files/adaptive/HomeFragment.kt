@@ -43,6 +43,7 @@ import me.zhanghai.android.files.home.StorageCategory
 import me.zhanghai.android.files.home.StorageMath
 import me.zhanghai.android.files.home.StorageRingView
 import me.zhanghai.android.files.home.StorageSnapshot
+import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.navigation.NavigationItem
 import me.zhanghai.android.files.navigation.NavigationItemListLiveData
@@ -286,7 +287,7 @@ class HomeFragment : Fragment() {
             container.addView(
                 inflater.inflate(R.layout.home_file_row, container, false).also {
                     it.findViewById<TextView>(R.id.fileName).setText(R.string.home_empty)
-                    it.findViewById<View>(R.id.fileIcon).isVisible = false
+                    it.findViewById<View>(R.id.fileIconFrame).isVisible = false
                     it.findViewById<View>(R.id.fileSubtitle).isVisible = false
                     it.isClickable = false
                     it.background = null
@@ -302,8 +303,13 @@ class HomeFragment : Fragment() {
     }
 
     private fun bindFileRow(row: View, path: String, subtitle: String, trailing: String?) {
-        row.findViewById<ImageView>(R.id.fileIcon)
-            .setImageResource(MimeType.guessFromPath(path).iconRes)
+        val mimeType = MimeType.guessFromPath(path)
+        val icon = row.findViewById<ImageView>(R.id.fileIcon)
+        icon.setImageResource(mimeType.iconRes)
+        row.findViewById<ImageView>(R.id.fileThumbnail).apply {
+            clipToOutline = true
+            loadMediaThumbnail(path, mimeType) { icon.isVisible = false }
+        }
         row.findViewById<TextView>(R.id.fileName).text = RecentPaths.name(path)
         row.findViewById<TextView>(R.id.fileSubtitle).text = subtitle
         row.findViewById<TextView>(R.id.fileTrailing).apply {

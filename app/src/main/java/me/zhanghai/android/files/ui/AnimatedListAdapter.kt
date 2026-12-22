@@ -9,15 +9,11 @@ import android.os.Handler
 import android.os.Looper
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
-import me.zhanghai.android.files.R
-import me.zhanghai.android.files.util.getAnimation
 
 abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
     callback: DiffUtil.ItemCallback<T>
 ) : ListAdapter<T, VH>(callback) {
     private var isAnimating = false
-
-    private var animationStartOffset = 0
 
     private val stopAnimationHandler = Handler(Looper.getMainLooper())
     private val stopAnimationRunnable = Runnable { stopAnimation() }
@@ -29,6 +25,7 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
     }
 
     private var recyclerView: RecyclerView? = null
+    private var itemAnimator: RecyclerView.ItemAnimator? = null
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         super.onAttachedToRecyclerView(recyclerView)
@@ -41,6 +38,8 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
         super.onDetachedFromRecyclerView(recyclerView)
 
         recyclerView.removeOnScrollListener(clearAnimationListener)
+        ListEnterMotion.finish(recyclerView)
+        restoreItemAnimator()
         this.recyclerView = null
     }
 
@@ -64,23 +63,18 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
     protected fun bindViewHolderAnimation(holder: VH) {
         holder.itemView.clearAnimation()
         if (isAnimating) {
-            val animation = holder.itemView.context.getAnimation(R.anim.list_item)
-                .apply { startOffset = animationStartOffset.toLong() }
-            animationStartOffset += ANIMATION_STAGGER_MILLIS
-            holder.itemView.startAnimation(animation)
-            postStopAnimation()
+            // The whole list moves as one, so rows and the dividers between them stay together.
+            stopAnimation()
+            recyclerView?.let {
+                ListEnterMotion.startPending(it)
+                it.post { restoreItemAnimator() }
+            }
         }
     }
 
     private fun stopAnimation() {
         stopAnimationHandler.removeCallbacks(stopAnimationRunnable)
         isAnimating = false
-        animationStartOffset = 0
-    }
-
-    private fun postStopAnimation() {
-        stopAnimationHandler.removeCallbacks(stopAnimationRunnable)
-        stopAnimationHandler.post(stopAnimationRunnable)
     }
 
     private fun clearAnimation() {
@@ -95,12 +89,21 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
     private fun resetAnimation() {
         clearAnimation()
         isAnimating = isAnimationEnabled
+        // Without this the old folder's rows fade out inside the list while it fades back in,
+        // and show through the new rows.
+        val animator = recyclerView?.itemAnimator
+        if (isAnimating && animator != null) {
+            itemAnimator = animator
+            recyclerView?.itemAnimator = null
+        }
+    }
+
+    private fun restoreItemAnimator() {
+        val animator = itemAnimator ?: return
+        recyclerView?.itemAnimator = animator
+        itemAnimator = null
     }
 
     protected open val isAnimationEnabled: Boolean
         get() = true
-
-    companion object {
-        private const val ANIMATION_STAGGER_MILLIS = 20
-    }
 }

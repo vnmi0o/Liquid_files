@@ -10,6 +10,7 @@ import java8.nio.file.DirectoryIteratorException
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.loadFileItem
+import me.zhanghai.android.files.home.PrivatePaths
 import me.zhanghai.android.files.provider.common.newDirectoryStream
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Failure
@@ -42,6 +43,9 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
                 path.newDirectoryStream().use { directoryStream ->
                     val fileList = mutableListOf<FileItem>()
                     for (path in directoryStream) {
+                        if (PrivatePaths.isPrivate(path.toString())) {
+                            continue
+                        }
                         try {
                             fileList.add(path.loadFileItem())
                         } catch (e: DirectoryIteratorException) {

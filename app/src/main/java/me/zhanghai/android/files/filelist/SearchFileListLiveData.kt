@@ -9,6 +9,7 @@ import android.os.AsyncTask
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.loadFileItem
+import me.zhanghai.android.files.home.PrivatePaths
 import me.zhanghai.android.files.provider.common.search
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Failure
@@ -38,6 +39,9 @@ class SearchFileListLiveData(
             try {
                 path.search(query, INTERVAL_MILLIS) { paths: List<Path> ->
                     for (path in paths) {
+                        if (PrivatePaths.isPrivate(path.toString())) {
+                            continue
+                        }
                         val fileItem = try {
                             path.loadFileItem()
                         } catch (e: IOException) {

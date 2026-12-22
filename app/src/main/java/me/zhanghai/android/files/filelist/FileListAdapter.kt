@@ -153,6 +153,11 @@ class FileListAdapter(
         listener.selectFiles(files, true)
     }
 
+    fun areAllFilesSelected(selected: FileItemSet): Boolean =
+        (0..<itemCount).map { getItem(it) }
+            .filter { isFileSelectable(it) }
+            .all { it in selected }
+
     private fun isFileSelectable(file: FileItem): Boolean {
         val pickOptions = pickOptions ?: return true
         return when (pickOptions.mode) {
@@ -385,6 +390,8 @@ class FileListAdapter(
         menu.findItem(R.id.action_extract).isVisible = file.isArchiveFile
         menu.findItem(R.id.action_archive).isVisible = !isArchivePath
         menu.findItem(R.id.action_add_bookmark).isVisible = isDirectory
+        // A folder cannot be shared.
+        menu.findItem(R.id.action_share).isVisible = !isDirectory
         menu.findItem(R.id.action_add_favorite).isVisible = isDirectory
         holder.popupMenu.setOnMenuItemClickListener {
             when (it.itemId) {

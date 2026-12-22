@@ -7,6 +7,7 @@ package me.zhanghai.android.files.filelist
 
 import android.app.Dialog
 import android.os.Bundle
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -46,9 +47,15 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
         }
         return MaterialAlertDialogBuilder(requireContext(), theme)
             .setMessage(message)
-            .setPositiveButton(android.R.string.ok) { _, _ -> listener.deleteFiles(files) }
+            .setPositiveButton(R.string.delete) { _, _ -> listener.deleteFiles(files) }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
+            .apply {
+                setOnShowListener {
+                    getButton(AlertDialog.BUTTON_POSITIVE)
+                        ?.setTextColor(context.getColor(R.color.lf_destructive))
+                }
+            }
     }
 
     companion object {

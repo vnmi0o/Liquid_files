@@ -39,6 +39,7 @@ import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.navigation.NavigationFragment
+import java.io.File
 
 class RecentsFragment : Fragment() {
     private val viewModel: RecentsViewModel by viewModels()
@@ -84,11 +85,22 @@ class RecentsFragment : Fragment() {
     }
 
     private fun open(entry: RecentEntry) {
-        val path = Paths.get(entry.path)
         if (entry.isDirectory) {
-            (requireActivity() as NavigationFragment.Listener).navigateTo(path)
+            openFolder(entry.path)
         } else {
-            openFile(path)
+            openFile(Paths.get(entry.path))
+        }
+    }
+
+    // The folder may have gone since the list was built.
+    private fun openFolder(path: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val isReadable = withContext(Dispatchers.IO) { File(path).list() != null }
+            if (isReadable) {
+                (requireActivity() as NavigationFragment.Listener).navigateTo(Paths.get(path))
+            } else {
+                viewModel.refresh()
+            }
         }
     }
 

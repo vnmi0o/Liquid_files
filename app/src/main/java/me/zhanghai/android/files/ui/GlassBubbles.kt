@@ -39,12 +39,19 @@ class GlassBubbles(
     private val height = (BUBBLE_HEIGHT_DP * toolbar.resources.displayMetrics.density).toInt()
 
     init {
-        parent.addView(
-            layer, parent.indexOfChild(appBar),
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
+        val layerParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         )
+        val appBarZ = appBar.elevation + appBar.translationZ
+        if (appBarZ > 0f) {
+            // Above the content whatever the layout order (on the Files screen the app bar comes
+            // first, so the list covered the glass once the title collapsed), below the app bar.
+            parent.addView(layer, layerParams)
+            layer.outlineProvider = null
+            layer.translationZ = appBarZ / 2f
+        } else {
+            parent.addView(layer, parent.indexOfChild(appBar), layerParams)
+        }
         layer.addView(capsule)
         layer.addView(circle)
         appBar.addOnOffsetChangedListener { _, _ -> update() }
@@ -119,8 +126,10 @@ class GlassBubbles(
         layer.getLocationOnScreen(layerLocation)
         val anchorLeft = anchorLocation[0] - layerLocation[0]
         val anchorTop = anchorLocation[1] - layerLocation[1]
-        val width = if (circle) height else anchor.width
-        val left = if (circle) anchorLeft + (anchor.width - width) / 2 else anchorLeft
+        // A single action gets a circle like the back button, not a stubby oval.
+        val round = circle || anchor.width < height * 3 / 2
+        val width = if (round) height else anchor.width
+        val left = if (round) anchorLeft + (anchor.width - width) / 2 else anchorLeft
         val top = anchorTop + (anchor.height - height) / 2
         val lp = glass.layoutParams as? FrameLayout.LayoutParams
             ?: FrameLayout.LayoutParams(width, height)

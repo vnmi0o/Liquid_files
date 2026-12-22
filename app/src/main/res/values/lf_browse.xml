@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_go_to_searching">Searching folders\u2026</string>
+    <string name="lf_go_to_no_matches">No matching folders</string>
+</resources>

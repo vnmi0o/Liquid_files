@@ -27,6 +27,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContract
@@ -80,6 +81,7 @@ import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.selection.DragSelect
+import me.zhanghai.android.files.selection.PasteBubble
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.terminal.Terminal
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
@@ -175,6 +177,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private lateinit var overlayActionMode: ToolbarActionMode
     private lateinit var dragSelect: DragSelect
 
+    private var pasteBubble: PasteBubble? = null
+
     private lateinit var bottomActionMode: ToolbarActionMode
 
     private lateinit var layoutManager: GridLayoutManager
@@ -247,6 +251,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(binding.recyclerView, fastScroller)
         )
+        pasteBubble = null
         binding.speedDialView.inflate(R.menu.file_list_speed_dial)
         binding.speedDialView.setOnActionSelectedListener {
             when (it.id) {
@@ -455,6 +460,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateViewSortMenuItems()
         updateSelectAllMenuItem()
         updateShowHiddenFilesMenuItem()
+        // Sharing a whole folder sends nothing useful, and there is no terminal to open.
+        menu.findItem(R.id.action_share)?.isVisible = false
+        menu.findItem(R.id.action_open_in_terminal)?.isVisible = false
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -554,6 +562,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_V && event.isCtrlPressed && pasteBubble?.isShown == true
+            && !viewModel.currentPath.fileSystem.isReadOnly) {
+            pasteFiles(currentPath)
+            return true
+        }
         if (bottomActionMode.isActive) {
             val menu = bottomActionMode.menu
             menu.setQwertyMode(
@@ -593,6 +606,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             stateful is Failure -> shell.setSubtitle(R.string.error)
             stateful is Loading && (!isSearching || files.isNullOrEmpty()) ->
                 shell.setSubtitle(R.string.loading)
+            isSearching && shownFiles(files!!).isEmpty() ->
+                shell.setSubtitle(R.string.file_list_no_results)
             else -> shell.setSubtitle(getSubtitle(shownFiles(files!!)))
         }
         // Hidden items are not listed, so they must not be counted or hold back the empty text.
@@ -603,7 +618,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val throwable = (stateful as? Failure)?.throwable
         if (throwable != null) {
             throwable.printStackTrace()
-            val error = throwable.toString()
+            val error = if (throwable.message?.contains("root", ignoreCase = true) == true) {
+                getString(R.string.lf_error_protected_folder)
+            } else {
+                throwable.localizedMessage ?: getString(R.string.error)
+            }
             if (hasFiles) {
                 showToast(error)
             } else {
@@ -852,6 +871,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 overlayActionMode.finish()
             }
             shell.onSelectionEnded()
+            updatePasteBubble()
             return
         }
         val pickOptions = viewModel.pickOptions
@@ -890,16 +910,26 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     }
                 )
             menu.findItem(R.id.action_delete).isVisible = !isAnyFileReadOnly
+            menu.findItem(R.id.action_share).isVisible = files.none { it.attributes.isDirectory }
             val areAllFilesArchiveFiles = files.all { it.isArchiveFile }
             menu.findItem(R.id.action_extract).isVisible = areAllFilesArchiveFiles
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
             val areAllFilesDirectories = files.all { it.attributes.isDirectory }
-            menu.findItem(R.id.action_pin_selected).isVisible = areAllFilesDirectories
+            menu.findItem(R.id.action_pin_selected)
+                .setTitle(
+                    if (files.size == 1) {
+                        R.string.lf_pin_folder
+                    } else {
+                        R.string.file_list_select_action_pin
+                    }
+                )
+                .isVisible = areAllFilesDirectories
             menu.findItem(R.id.action_favorite_selected).isVisible = areAllFilesDirectories
         }
         shell.onSelectionChanged(
             overlayActionMode, files.size, useBar = pickOptions == null && !bottomActionMode.isActive,
+            allSelected = adapter.areAllFilesSelected(files),
             onRename = files.singleOrNull()
                 ?.takeIf { !it.path.fileSystem.isReadOnly }
                 ?.let { file -> { showRenameFileDialog(file) } }
@@ -967,7 +997,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 true
             }
             R.id.action_select_all -> {
-                selectAllFiles()
+                if (adapter.areAllFilesSelected(viewModel.selectedFiles)) {
+                    viewModel.clearSelectedFiles()
+                } else {
+                    selectAllFiles()
+                }
                 true
             }
             else -> false
@@ -1090,34 +1124,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             }
         } else {
-            val pasteState = viewModel.pasteState
-            val files = pasteState.files
-            if (files.isEmpty()) {
-                if (bottomActionMode.isActive) {
-                    bottomActionMode.finish()
-                }
-                return
-            }
-            val areAllFilesArchivePaths = files.all { it.path.isArchivePath }
-            bottomActionMode.title = getString(
-                if (pasteState.copy) {
-                    if (areAllFilesArchivePaths) {
-                        R.string.file_list_paste_extract_title_format
-                    } else {
-                        R.string.file_list_paste_copy_title_format
-                    }
-                } else {
-                    R.string.file_list_paste_move_title_format
-                }, files.size
-            )
-            binding.bottomCreateFileNameEdit.isVisible = false
-            bottomActionMode.setMenuResource(R.menu.file_list_paste)
-            val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
-            bottomActionMode.menu.findItem(R.id.action_paste)
-                .setTitle(
-                    if (areAllFilesArchivePaths) R.string.file_list_paste_action_extract_here else R.string.paste
-                )
-                .isEnabled = !isCurrentPathReadOnly
+            updatePasteBubble()
+            return
         }
         if (!bottomActionMode.isActive) {
             shell.setPillVisible(false)
@@ -1136,6 +1144,40 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             })
         }
+    }
+
+    /** Waiting files get a small bubble in the add button's place instead of a full bottom bar. */
+    private fun updatePasteBubble() {
+        if (viewModel.pickOptions != null) {
+            return
+        }
+        val pasteState = viewModel.pasteState
+        val files = pasteState.files
+        if (viewModel.selectedFiles.isNotEmpty()) {
+            pasteBubble?.hide()
+            return
+        }
+        if (files.isEmpty()) {
+            pasteBubble?.takeIf { it.isShown }?.let {
+                it.hide()
+                binding.speedDialView.show()
+            }
+            return
+        }
+        val bubble = pasteBubble ?: PasteBubble(
+            binding.speedDialView.parent as FrameLayout, binding.root,
+            onCancel = { viewModel.clearPasteState() },
+            onNewFolder = { showCreateDirectoryDialog() },
+            onPaste = { pasteFiles(currentPath) }
+        ).also { pasteBubble = it }
+        val label = when {
+            files.all { it.path.isArchivePath } ->
+                getString(R.string.file_list_paste_action_extract_here)
+            pasteState.copy -> getString(R.string.lf_paste_count, files.size)
+            else -> getString(R.string.lf_move_count, files.size)
+        }
+        bubble.show(label, !viewModel.currentPath.fileSystem.isReadOnly)
+        binding.speedDialView.hide()
     }
 
     private fun onBottomToolbarNavigationIconClicked() {
@@ -1425,7 +1467,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val context = requireContext()
         val isDirectory = mimeType == MimeType.DIRECTORY
         val shortcutInfo = ShortcutInfoCompat.Builder(context, path.toString())
-            .setShortLabel(path.name)
+            // The storage root is named "0" on disk.
+            .setShortLabel(NavigationRootMapLiveData.valueCompat[path]?.getName(context) ?: path.name)
             .setIntent(
                 if (isDirectory) {
                     FileListActivity.createViewIntent(path)

@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.os.Environment
 import androidx.lifecycle.LiveData
 import androidx.preference.PreferenceManager
 import androidx.lifecycle.MutableLiveData
@@ -51,9 +52,11 @@ class RecentsViewModel : ViewModel() {
         job = viewModelScope.launch(Dispatchers.IO) {
             val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
             val files = RecentFilesQuery.load(application, FILE_LIMIT)
-            val folders = VisitedFolders.entries().filter {
-                (showHidden || RecentFilesFilter.isUserVisible(it.path)) && File(it.path).isDirectory
-            }
+            @Suppress("DEPRECATION")
+            val storageRoot = Environment.getExternalStorageDirectory().path
+            val folders = RecentFolderFilter.filter(
+                VisitedFolders.entries(), storageRoot, showHidden
+            ) { File(it).list() }
             ensureActive()
             _entries.postValue(RecentsMerger.merge(files, folders, TOTAL_LIMIT, mode))
         }

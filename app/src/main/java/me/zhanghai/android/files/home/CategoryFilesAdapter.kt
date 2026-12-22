@@ -101,7 +101,14 @@ internal class CategoryFilesAdapter(
             R.string.shell_recent_subtitle, folder,
             file.sizeBytes.asFileSize().formatHumanReadable(context)
         )
-        bindIcon(view.findViewById(R.id.recentIcon), MimeType.guessFromPath(file.path))
+        val mimeType = MimeType.guessFromPath(file.path)
+        val icon = view.findViewById<ImageView>(R.id.recentIcon)
+        bindIcon(icon, mimeType)
+        icon.isVisible = true
+        view.findViewById<ImageView>(R.id.recentThumbnail).apply {
+            clipToOutline = true
+            loadMediaThumbnail(file.path, mimeType) { icon.isVisible = false }
+        }
     }
 
     private fun bindIcon(icon: ImageView, mimeType: MimeType) {

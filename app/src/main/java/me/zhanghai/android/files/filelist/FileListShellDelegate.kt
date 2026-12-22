@@ -5,9 +5,11 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.os.SystemClock
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ActionMenuView
@@ -29,10 +31,12 @@ import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.selection.SelectionBar
+import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.GlassBubbles
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.LargeTitleHeader
+import me.zhanghai.android.files.ui.ListEnterMotion
 import me.zhanghai.android.files.ui.RowDividerDecoration
 import me.zhanghai.android.files.ui.ToolbarActionMode
 import me.zhanghai.android.files.ui.ToolbarBubbles
@@ -65,6 +69,16 @@ class FileListShellDelegate(
     private lateinit var overlayToolbar: Toolbar
     private var selectionBubbles: GlassBubbles? = null
     private lateinit var speedDial: SpeedDialView
+    private var lastPath: Path? = null
+    private var appBarOffset = 0
+    // Set on every path change: the header follows the list once the new contents are laid out.
+    private var headerSyncPending = false
+        set(value) {
+            field = value
+            headerSyncSince = SystemClock.uptimeMillis()
+        }
+    private var headerSyncSince = 0L
+    private var skippedFrame = false
 
     /** Call once the fragment's toolbar is the support action bar. */
     fun attach(root: View, activity: AppCompatActivity) {
@@ -103,6 +117,26 @@ class FileListShellDelegate(
         recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             blurBand.refreshFromRootInsets()
         }
+        headerSyncPending = true
+        appBarLayout.addOnOffsetChangedListener { _, offset -> appBarOffset = offset }
+        val preDraw = ViewTreeObserver.OnPreDrawListener {
+            // Skips at most one frame in a row, so a header that will not move cannot stall drawing.
+            val skip = syncHeaderWithList() && !skippedFrame
+            skippedFrame = skip
+            !skip
+        }
+        recyclerView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                v.viewTreeObserver.addOnPreDrawListener(preDraw)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnPreDrawListener(preDraw)
+            }
+        })
+        if (recyclerView.isAttachedToWindow) {
+            recyclerView.viewTreeObserver.addOnPreDrawListener(preDraw)
+        }
         recyclerView.addItemDecoration(
             RowDividerDecoration(fragment.requireContext()) { viewModel.viewType == FileViewType.LIST }
         )
@@ -130,15 +164,15 @@ class FileListShellDelegate(
             val glass = !DebugFlags.on("opaquebubbles")
             ToolbarBubbles.apply(toolbar, glass)
             if (glass && glassBubbles == null) {
-                // The capsule sits above the list's own frame, so it samples the whole screen.
                 val screen = appBarLayout.parent as View
                 screen.setBackgroundColor(
                     com.google.android.material.color.MaterialColors.getColor(
                         screen, com.google.android.material.R.attr.colorSurface
                     )
                 )
-                glassBubbles = GlassBubbles(toolbar, appBarLayout, screen)
-                selectionBubbles = GlassBubbles(overlayToolbar, appBarLayout, screen)
+                // Like the dock, the glass samples the list's frame, which holds the page colour.
+                glassBubbles = GlassBubbles(toolbar, appBarLayout, contentLayout)
+                selectionBubbles = GlassBubbles(overlayToolbar, appBarLayout, contentLayout)
             }
             glassBubbles?.update()
         }
@@ -148,7 +182,20 @@ class FileListShellDelegate(
         if (viewModel.pickOptions == null) {
             VisitedFolders.record(path)
         }
+        val previous = lastPath
+        lastPath = path
+        val direction = when {
+            previous == null || previous == path -> ListEnterMotion.FADE
+            path.startsWith(previous) -> ListEnterMotion.FORWARD
+            previous.startsWith(path) -> ListEnterMotion.BACK
+            else -> ListEnterMotion.FADE
+        }
+        ListEnterMotion.setPending(recyclerView, direction)
+        headerSyncPending = true
         updateTitle()
+        if (previous != null && previous != path && Settings.FILE_LIST_ANIMATION.valueCompat) {
+            largeTitleHeader.animateTitleIn(direction)
+        }
         shellHost?.expandDock()
         shellHost?.onFilesPathChanged(path)
     }
@@ -158,7 +205,8 @@ class FileListShellDelegate(
 
     /** The search field takes over the toolbar, so fold the large title away while searching. */
     fun onSearchExpandedChanged(expanded: Boolean) {
-        appBarLayout.setExpanded(!expanded, true)
+        // The title only comes back where the list is at its top; see syncHeaderWithList.
+        appBarLayout.setExpanded(!expanded && !recyclerView.canScrollVertically(-1), true)
         shellHost?.setSearchActive(expanded)
     }
 
@@ -223,6 +271,7 @@ class FileListShellDelegate(
         mode: ToolbarActionMode,
         count: Int,
         useBar: Boolean,
+        allSelected: Boolean,
         onRename: (() -> Unit)?
     ) {
         toolbar.visibility = View.INVISIBLE
@@ -240,7 +289,10 @@ class FileListShellDelegate(
             fragment.getString(R.string.lf_selected_count, count)
         }
         val menu = mode.menu
-        menu.findItem(R.id.action_select_all)?.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        menu.findItem(R.id.action_select_all)?.apply {
+            setTitle(if (allSelected) R.string.lf_deselect_all else R.string.select_all)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
         val context = fragment.requireContext()
         fun icon(resId: Int) = AppCompatResources.getDrawable(context, resId)!!
         fun action(id: Int, label: CharSequence? = null, iconRes: Int? = null): SelectionBar.Action {
@@ -321,7 +373,50 @@ class FileListShellDelegate(
 
     /** An empty list cannot be scrolled, so a title folded in the parent would stay folded. */
     fun onListEmpty() {
+        headerSyncPending = false
         appBarLayout.setExpanded(true, true)
+    }
+
+    /**
+     * Keeps the large title in step with the list: it may only be open while the list is at its
+     * top. Otherwise rows restored to a scrolled position (going back) sit under the title, count
+     * and path, and a folder opened from a folded title would never show its name. Runs before
+     * each frame; returns true when it moved the header, so that frame can be skipped.
+     */
+    private fun syncHeaderWithList(): Boolean {
+        val range = appBarLayout.totalScrollRange
+        if (range <= 0) {
+            return false
+        }
+        val listAtTop = !recyclerView.canScrollVertically(-1)
+        val collapsed = appBarOffset <= -range
+        if (headerSyncPending) {
+            val list = (recyclerView.adapter as? FileListAdapter)?.list
+            if (list.isNullOrEmpty() || recyclerView.isLayoutRequested) {
+                return false
+            }
+            if (viewModel.searchState.isSearching || viewModel.isSearchViewExpanded) {
+                headerSyncPending = false
+                return false
+            }
+            // Still the previous folder's rows: wait for the new ones, but not forever.
+            if (list.first().path.parent != viewModel.currentPath &&
+                SystemClock.uptimeMillis() - headerSyncSince < HEADER_SYNC_TIMEOUT_MS) {
+                return false
+            }
+            headerSyncPending = false
+            if (listAtTop == collapsed) {
+                appBarLayout.setExpanded(listAtTop, false)
+                return true
+            }
+            return false
+        }
+        if (!listAtTop && !collapsed &&
+            recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE) {
+            appBarLayout.setExpanded(false, false)
+            return true
+        }
+        return false
     }
 
     fun toggleSidebar() {
@@ -334,6 +429,8 @@ class FileListShellDelegate(
     }
 
     private companion object {
+        const val HEADER_SYNC_TIMEOUT_MS = 3000L
+
         val BAR_IDS = listOf(
             R.id.action_share, R.id.action_cut, R.id.action_copy, R.id.action_delete
         )

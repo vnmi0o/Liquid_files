@@ -57,9 +57,9 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         // The list reaches up under the transparent app bar, where the glass buttons sample it.
         listView.clipToPadding = false
         listView.updatePadding(top = GlassScreen.actionBarSize(listView))
-        // Rows dissolve under the collapsed toolbar instead of being cut off.
-        listView.isVerticalFadingEdgeEnabled = true
-        listView.setFadingEdgeLength((24 * resources.displayMetrics.density).toInt())
+        // No fading edges: drawn at the padding line they cut a dark band through the rows; the
+        // blur band from SettingsFragment softens the top edge instead.
+        listView.isVerticalFadingEdgeEnabled = false
         listView.addOnChildAttachStateChangeListener(
             object : RecyclerView.OnChildAttachStateChangeListener {
                 override fun onChildViewAttachedToWindow(row: View) {

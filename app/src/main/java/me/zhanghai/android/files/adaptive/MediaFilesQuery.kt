@@ -10,6 +10,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import me.zhanghai.android.files.home.PrivatePaths
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
 import java.io.File
@@ -57,7 +58,8 @@ object MediaFilesQuery {
         val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
         // Hidden folders must be excluded by the query itself: caches there can hold many times
         // more files than the user's own, and would fill a limited result entirely.
-        val query = if (showHidden) selection else "($selection) AND $DATA NOT LIKE '%/.%'"
+        val visible = "($selection) AND ${PrivatePaths.sqlExclusion(DATA)}"
+        val query = if (showHidden) visible else "$visible AND $DATA NOT LIKE '%/.%'"
         val rows = mutableListOf<MediaFileRow>()
         try {
             val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -79,7 +81,9 @@ object MediaFilesQuery {
             cursor?.use {
                 while (it.moveToNext() && rows.size < limit) {
                     val path = it.getString(0) ?: continue
-                    if ((showHidden || RecentFilesFilter.isUserVisible(path)) && File(path).isFile) {
+                    if (!PrivatePaths.isPrivate(path) &&
+                        (showHidden || RecentFilesFilter.isUserVisible(path)) && File(path).isFile
+                    ) {
                         val duration = if (hasDuration) it.getLong(3) else 0L
                         rows += MediaFileRow(path, it.getLong(1), it.getLong(2) * 1000, duration)
                     }

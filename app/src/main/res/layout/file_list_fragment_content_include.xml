@@ -33,9 +33,11 @@
             android:paddingBottom="32dp"
             android:drawablePadding="8dp"
             android:gravity="center_horizontal"
+            android:paddingStart="32dp"
+            android:paddingEnd="32dp"
             android:textAppearance="?textAppearanceListItem"
-            android:visibility="gone"
-            app:drawableTopCompat="@drawable/error_icon_240dp" />
+            android:textColor="?android:textColorSecondary"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/emptyView"

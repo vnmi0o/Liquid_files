@@ -10,6 +10,7 @@ import androidx.lifecycle.LiveData
 import java8.nio.file.Path
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.home.PrivatePaths
 import me.zhanghai.android.files.settings.ParcelValueSettingLiveData
 import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.util.valueCompat
@@ -26,7 +27,8 @@ object FavoriteFolders {
     val liveData: LiveData<List<FavoriteFolder>>
         get() = setting
 
-    fun entries(): List<FavoriteFolder> = setting.valueCompat
+    fun entries(): List<FavoriteFolder> =
+        setting.valueCompat.filterNot { PrivatePaths.isPrivate(it.path) }
 
     fun add(paths: Collection<Path>): Int {
         val current = setting.valueCompat

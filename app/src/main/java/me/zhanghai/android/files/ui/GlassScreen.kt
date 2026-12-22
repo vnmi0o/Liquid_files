@@ -26,10 +26,12 @@ object GlassScreen {
         }
         val screen = appBar.parent as View
         screen.setBackgroundColor(background)
+        // Like the dock, the glass samples the scrolling content, which must hold the page colour.
+        content.setBackgroundColor(background)
         // The action menu view is created lazily.
         toolbar.post {
             ToolbarBubbles.apply(toolbar, true)
-            GlassBubbles(toolbar, appBar, screen)
+            GlassBubbles(toolbar, appBar, content)
         }
     }
 

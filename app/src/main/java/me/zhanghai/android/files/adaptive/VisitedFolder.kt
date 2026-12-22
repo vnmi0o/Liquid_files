@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.os.Environment
 import android.os.Parcelable
 import java8.nio.file.Path
 import kotlinx.parcelize.Parcelize
@@ -25,6 +26,11 @@ object VisitedFolders {
 
     fun record(path: Path, nowMillis: Long = System.currentTimeMillis()) {
         if (path.toUri().scheme != "file") {
+            return
+        }
+        @Suppress("DEPRECATION")
+        val storageRoot = Environment.getExternalStorageDirectory().path
+        if (!RecentFolderFilter.isListable(path.toString(), storageRoot)) {
             return
         }
         val updated = RecentList.record(
