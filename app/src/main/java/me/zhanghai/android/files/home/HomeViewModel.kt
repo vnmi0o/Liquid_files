@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -35,10 +36,10 @@ class HomeViewModel : ViewModel() {
     private val _refreshing = MutableLiveData(false)
     val refreshing: LiveData<Boolean> get() = _refreshing
 
-    private val _recent = MutableLiveData<List<RecentEntry>>(emptyList())
+    private val _recent = MutableLiveData<List<RecentEntry>>()
     val recent: LiveData<List<RecentEntry>> get() = _recent
 
-    private val _largest = MutableLiveData<List<LargeFile>>(emptyList())
+    private val _largest = MutableLiveData<List<LargeFile>>()
     val largest: LiveData<List<LargeFile>> get() = _largest
 
     private val _trashSize = MutableLiveData<Long?>(null)
@@ -60,11 +61,12 @@ class HomeViewModel : ViewModel() {
     }
 
     /** Shows the cached numbers straight away; a newer call cancels a scan still running. */
-    fun refresh() {
+    fun refresh(delayMillis: Long = 0) {
         job?.cancel()
         _refreshing.value = true
         job = viewModelScope.launch(Dispatchers.IO) {
             try {
+                delay(delayMillis)
                 // The queries are blocking, so a cancelled scan only notices at these checks.
                 val result = StorageScanner.scan(application)
                 ensureActive()

@@ -5,7 +5,6 @@
 
 package me.zhanghai.android.files.adaptive
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
@@ -33,6 +32,7 @@ import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.loadFileItem
+import me.zhanghai.android.files.home.AppsActivity
 import me.zhanghai.android.files.home.CategoryBarView
 import me.zhanghai.android.files.home.CategoryClassifier
 import me.zhanghai.android.files.home.CategoryColors
@@ -71,10 +71,18 @@ class HomeFragment : Fragment() {
     private var largestList: LinearLayout? = null
     private var recentList: LinearLayout? = null
 
+    // What is already on screen, so that coming back to Home does not inflate it all again.
+    private val categoryRows = mutableMapOf<StorageCategory, View>()
+    private var trashRow: View? = null
+    private val locationSubtitles = mutableListOf<Pair<NavigationItem, TextView>>()
+    private var boundLargest: List<LargeFile>? = null
+    private var boundRecent: List<Pair<RecentEntry, String>>? = null
+
     private var snapshot: StorageSnapshot? = null
     private var refreshing = false
 
-    private val freeSpring = SpringNumber(stiffness = 90f) { bytes ->
+    // Stops once the text can no longer change, instead of redrawing it for seconds afterwards.
+    private val freeSpring = SpringNumber(stiffness = 90f, minimumVisibleChange = 5e6f) { bytes ->
         if (view != null) {
             freeText.text = getString(
                 R.string.home_free, bytes.toLong().asFileSize().formatHumanReadable(requireContext())
@@ -128,6 +136,10 @@ class HomeFragment : Fragment() {
         locations = view.findViewById(R.id.homeLocations)
         largestList = view.findViewById(R.id.homeLargest)
         recentList = view.findViewById(R.id.homeRecent)
+        categoryRows.clear()
+        locationSubtitles.clear()
+        boundLargest = null
+        boundRecent = null
         view.findViewById<View>(R.id.homeRecentSeeAll)?.setOnClickListener {
             host.selectDestination(R.id.shellTabRecents)
         }
@@ -141,13 +153,15 @@ class HomeFragment : Fragment() {
             refreshing = it
             bindUpdated()
         }
-        bindManageStorage()
+        buildManageStorage()
         TrashManager.setting.observe(viewLifecycleOwner) {
-            bindManageStorage()
+            if (it != (trashRow != null)) {
+                buildManageStorage()
+            }
             viewModel.refreshTrashSize()
         }
         TrashManager.changes.observe(viewLifecycleOwner) { viewModel.refreshTrashSize() }
-        viewModel.trashSize.observe(viewLifecycleOwner) { bindManageStorage() }
+        viewModel.trashSize.observe(viewLifecycleOwner) { bindTrashSize() }
         // Wide windows list the locations in the sidebar instead.
         if (locations != null) {
             NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
@@ -158,25 +172,17 @@ class HomeFragment : Fragment() {
         }
     }
 
-    // Hidden tabs stay at CREATED, so this runs again whenever Home is shown.
+    // Hidden tabs stay below RESUMED, so this runs again whenever Home is shown.
     override fun onResume() {
         super.onResume()
 
-        viewModel.refresh()
+        // The new numbers should not arrive while the screen is still fading in.
+        viewModel.refresh(ENTRANCE_MILLIS)
         viewModel.refreshTrashSize()
     }
 
     private fun bindStorage() {
         val snapshot = snapshot
-        categories.removeAllViews()
-        (categories as? GridLayout)?.let {
-            // Large text needs wider tiles.
-            it.columnCount = if (resources.configuration.fontScale >= LARGE_FONT_SCALE) {
-                2
-            } else {
-                resources.getInteger(R.integer.home_category_columns)
-            }
-        }
         if (snapshot == null) {
             bindUpdated()
             return
@@ -198,23 +204,47 @@ class HomeFragment : Fragment() {
         ring.contentDescription =
             getString(R.string.home_ring_description, snapshot.freePercent, free, total)
         val largest = bytes.maxOrNull() ?: 0L
-        val inflater = LayoutInflater.from(context)
-        order.forEachIndexed { index, category ->
-            if (category == StorageCategory.OTHER && bytes[index] == 0L) {
-                return@forEachIndexed
+        val shown = order.filter { it != StorageCategory.OTHER || bytes[it.ordinal] != 0L }
+        if (categoryRows.keys != shown.toSet()) {
+            buildCategoryRows(shown)
+        }
+        for (category in shown) {
+            val row = categoryRows.getValue(category)
+            val size = bytes[category.ordinal]
+            row.findViewById<TextView>(R.id.categorySize).text =
+                size.asFileSize().formatHumanReadable(context)
+            row.findViewById<CategoryBarView>(R.id.categoryBar)
+                .setBar(StorageMath.relativeToLargest(size, largest), colorOf(category))
+        }
+        // The free space under each location moves with these numbers.
+        for ((item, view) in locationSubtitles) {
+            bindSubtitle(view, item.getSubtitle(context))
+        }
+        bindUpdated()
+    }
+
+    private fun buildCategoryRows(shown: List<StorageCategory>) {
+        categories.removeAllViews()
+        categoryRows.clear()
+        (categories as? GridLayout)?.let {
+            // Large text needs wider tiles.
+            it.columnCount = if (resources.configuration.fontScale >= LARGE_FONT_SCALE) {
+                2
+            } else {
+                resources.getInteger(R.integer.home_category_columns)
             }
+        }
+        val inflater = LayoutInflater.from(requireContext())
+        for (category in shown) {
             val row = inflater.inflate(R.layout.home_category_item, categories, false)
-            val color = colorOf(category)
             row.findViewById<ImageView>(R.id.categoryIcon).apply {
                 setImageResource(iconOf(category))
-                setColorFilter(color)
+                setColorFilter(colorOf(category))
             }
             row.findViewById<TextView>(R.id.categoryName).setText(nameOf(category))
-            row.findViewById<TextView>(R.id.categorySize).text =
-                bytes[index].asFileSize().formatHumanReadable(context)
-            row.findViewById<CategoryBarView>(R.id.categoryBar)
-                .setBar(StorageMath.relativeToLargest(bytes[index], largest), color)
-            if (CategoryClassifier.selection(category) != null) {
+            if (category == StorageCategory.APPS) {
+                row.setOnClickListener { AppsActivity.start(requireContext()) }
+            } else if (CategoryClassifier.selection(category) != null) {
                 row.setOnClickListener {
                     CategoryFilesActivity.start(
                         requireContext(), category, getString(nameOf(category))
@@ -222,46 +252,34 @@ class HomeFragment : Fragment() {
                 }
             }
             categories.addView(row)
+            categoryRows[category] = row
         }
-        bindUpdated()
     }
 
-    /** The ways to clear space: the biggest files, Android's own storage screen and the Trash. */
-    private fun bindManageStorage() {
+    /** The ways to clear space: the biggest files and the Trash. */
+    private fun buildManageStorage() {
         manage.removeAllViews()
+        trashRow = null
         val context = requireContext()
         addManageRow(R.drawable.file_icon_white_24dp, R.string.home_largest_files) {
             CategoryFilesActivity.startLargest(context, getString(R.string.home_largest_files))
         }
-        // Apps and the system are not measured here; Android's screen has them.
-        addManageRow(R.drawable.device_icon_white_24dp, R.string.home_system_storage) {
-            openSystemStorage()
-        }
         if (TrashManager.isEnabled) {
-            val size = viewModel.trashSize.value
-            addManageRow(
-                R.drawable.delete_icon_control_normal_24dp, R.string.lf_trash_title,
-                size?.asFileSize()?.formatHumanReadable(context)
+            trashRow = addManageRow(
+                R.drawable.delete_icon_control_normal_24dp, R.string.lf_trash_title
             ) { startActivitySafe(TrashActivity::class.createIntent()) }
+            bindTrashSize()
         }
     }
 
-    private fun openSystemStorage() {
-        val intent = Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-        // Samsung's My Files answers this too, so ask for Android's own screen first.
-        try {
-            startActivity(Intent(intent).setPackage("com.android.settings"))
-        } catch (e: ActivityNotFoundException) {
-            startActivitySafe(intent)
-        }
+    private fun bindTrashSize() {
+        val subtitle = trashRow?.findViewById<TextView>(R.id.locationSubtitle) ?: return
+        bindSubtitle(
+            subtitle, viewModel.trashSize.value?.asFileSize()?.formatHumanReadable(requireContext())
+        )
     }
 
-    private fun addManageRow(
-        iconRes: Int,
-        nameRes: Int,
-        subtitle: String? = null,
-        onClick: () -> Unit
-    ) {
+    private fun addManageRow(iconRes: Int, nameRes: Int, onClick: () -> Unit): View {
         val context = requireContext()
         val row = LayoutInflater.from(context).inflate(R.layout.home_location_item, manage, false)
         row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(
@@ -271,12 +289,15 @@ class HomeFragment : Fragment() {
             )
         )
         row.findViewById<TextView>(R.id.locationName).setText(nameRes)
-        row.findViewById<TextView>(R.id.locationSubtitle).apply {
-            text = subtitle
-            isVisible = subtitle != null
-        }
+        row.findViewById<TextView>(R.id.locationSubtitle).isVisible = false
         row.setOnClickListener { onClick() }
         manage.addView(row)
+        return row
+    }
+
+    private fun bindSubtitle(view: TextView, subtitle: String?) {
+        view.text = subtitle
+        view.isVisible = !subtitle.isNullOrEmpty()
     }
 
     private fun bindUpdated() {
@@ -304,6 +325,7 @@ class HomeFragment : Fragment() {
     private fun bindLocations(items: List<NavigationItem?>) {
         val locations = locations ?: return
         locations.removeAllViews()
+        locationSubtitles.clear()
         val context = requireContext()
         val inflater = LayoutInflater.from(context)
         var card: LinearLayout? = null
@@ -330,11 +352,9 @@ class HomeFragment : Fragment() {
             val row = inflater.inflate(R.layout.home_location_item, card ?: locations, false)
             row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(item.getIconOrNull(context)?.let { item.getTileIcon(context) })
             row.findViewById<TextView>(R.id.locationName).text = item.getTitle(context)
-            row.findViewById<TextView>(R.id.locationSubtitle).apply {
-                val subtitle = item.getSubtitle(context)
-                text = subtitle
-                isVisible = !subtitle.isNullOrEmpty()
-            }
+            val subtitleView = row.findViewById<TextView>(R.id.locationSubtitle)
+            bindSubtitle(subtitleView, item.getSubtitle(context))
+            locationSubtitles += item to subtitleView
             row.setOnClickListener { item.onClick(itemListener) }
             row.setOnLongClickListener { item.onLongClick(itemListener) }
             (card ?: locations).addView(row)
@@ -343,6 +363,10 @@ class HomeFragment : Fragment() {
 
     private fun bindLargest(files: List<LargeFile>) {
         val container = largestList ?: return
+        if (files == boundLargest) {
+            return
+        }
+        boundLargest = files
         val context = requireContext()
         fillRows(container, files.size) { index, row ->
             val file = files[index]
@@ -359,11 +383,17 @@ class HomeFragment : Fragment() {
     private fun bindRecent(entries: List<RecentEntry>) {
         val container = recentList ?: return
         val now = System.currentTimeMillis()
+        val rows = entries.map {
+            it to DateUtils.getRelativeTimeSpanString(
+                it.lastActivityMillis, now, DateUtils.MINUTE_IN_MILLIS
+            ).toString()
+        }
+        if (rows == boundRecent) {
+            return
+        }
+        boundRecent = rows
         fillRows(container, entries.size) { index, row ->
-            val entry = entries[index]
-            val ago = DateUtils.getRelativeTimeSpanString(
-                entry.lastActivityMillis, now, DateUtils.MINUTE_IN_MILLIS
-            )
+            val (entry, ago) = rows[index]
             bindFileRow(
                 row, entry.path,
                 subtitle = getString(R.string.shell_recent_subtitle, parentOf(entry.path), ago),
@@ -455,5 +485,6 @@ class HomeFragment : Fragment() {
 
     private companion object {
         const val LARGE_FONT_SCALE = 1.3f
+        const val ENTRANCE_MILLIS = 300L
     }
 }
