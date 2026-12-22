@@ -198,15 +198,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var adapter: FileListAdapter
 
-    private val debouncedSearchRunnable = DebouncedRunnable(Handler(Looper.getMainLooper()), 1000) {
+    private val debouncedSearchRunnable = DebouncedRunnable(Handler(Looper.getMainLooper()), 300) {
         if (!isResumed || !viewModel.isSearchViewExpanded) {
             return@DebouncedRunnable
         }
-        val query = viewModel.searchViewQuery
-        if (query.isEmpty()) {
-            return@DebouncedRunnable
-        }
-        viewModel.search(query)
+        viewModel.search(viewModel.searchViewQuery)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -401,6 +397,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.searchViewExpandedLiveData.observe(viewLifecycleOwner) {
             onSearchViewExpandedChanged(it)
         }
+        viewModel.searchStateLiveData.observe(viewLifecycleOwner) { updatePasteBubble() }
         viewModel.breadcrumbLiveData.observe(viewLifecycleOwner) {
             binding.breadcrumbLayout.setData(it)
         }
@@ -450,6 +447,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         // resets the query.
         searchView.setOnSearchClickListener {
             viewModel.isSearchViewExpanded = true
+            if (viewModel.isSearchViewQueryForDestination != viewModel.isChoosingDestination) {
+                viewModel.isSearchViewQueryForDestination = viewModel.isChoosingDestination
+                viewModel.searchViewQuery = ""
+            }
             searchView.setQuery(viewModel.searchViewQuery, false)
             debouncedSearchRunnable()
         }
@@ -475,13 +476,23 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     return false
                 }
                 viewModel.searchViewQuery = query
+                viewModel.isSearchViewQueryForDestination = viewModel.isChoosingDestination
                 debouncedSearchRunnable()
                 return false
             }
         })
+        updateSearchHint()
         if (viewModel.isSearchViewExpanded) {
             menuBinding.searchItem.expandActionView()
         }
+    }
+
+    private fun updateSearchHint() {
+        if (!this::menuBinding.isInitialized) {
+            return
+        }
+        (menuBinding.searchItem.actionView as SearchView).queryHint =
+            if (viewModel.isChoosingDestination) getString(R.string.lf_search_folders) else null
     }
 
     private fun collapseSearchView() {
@@ -604,7 +615,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_V && event.isCtrlPressed && pasteBubble?.isShown == true
-            && !viewModel.currentPath.fileSystem.isReadOnly) {
+            && !viewModel.currentPath.fileSystem.isReadOnly
+            && !viewModel.searchState.isSearching) {
             pasteFiles(currentPath)
             return true
         }
@@ -1174,6 +1186,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onPasteStateChanged(pasteState: PasteState) {
+        updateSearchHint()
+        val searchState = viewModel.searchState
+        if (searchState.movedFolders != null && !viewModel.isChoosingDestination) {
+            // Nothing waits any more, so the search is for files again.
+            viewModel.search(searchState.query)
+        }
         updateBottomToolbar()
     }
 
@@ -1272,7 +1290,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             pasteState.copy -> getString(R.string.lf_paste_count, files.size)
             else -> getString(R.string.lf_move_count, files.size)
         }
-        bubble.show(label, !viewModel.currentPath.fileSystem.isReadOnly)
+        // Results come from many folders, so one has to be opened before pasting into it.
+        bubble.show(
+            label,
+            !viewModel.currentPath.fileSystem.isReadOnly && !viewModel.searchState.isSearching
+        )
         binding.speedDialView.hide()
     }
 

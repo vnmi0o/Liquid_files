@@ -488,9 +488,15 @@ class FileListAdapter(
         val parent = path.parent
         val context = holder.itemLayout.context
         val location = if (root != null && parent != null) {
-            val rootName = NavigationRootMapLiveData.valueCompat[root]?.getName(context)
-                ?: root.name
-            SearchLocation.label(parent.toString(), root.toString(), rootName)
+            val roots = NavigationRootMapLiveData.valueCompat
+            // A result outside of the searched folder is placed within its storage.
+            val base = if (parent.startsWith(root)) {
+                root
+            } else {
+                roots.keys.filter { parent.startsWith(it) }.maxByOrNull { it.nameCount } ?: root
+            }
+            val baseName = roots[base]?.getName(context) ?: base.name
+            SearchLocation.label(parent.toString(), base.toString(), baseName)
         } else {
             null
         }

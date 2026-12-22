@@ -81,6 +81,13 @@ class PrioritizedSearchTest {
     }
 
     @Test
+    fun aTrailingSpaceFromTheKeyboardStillFindsTheFolder() {
+        val tree = mapOf(root to listOf("study material" to Kind.DIRECTORY))
+
+        assertEquals(listOf("$root/study material"), search(tree, "Study material "))
+    }
+
+    @Test
     fun linksBackUpAreReportedButNotEntered() {
         val tree = mapOf(
             root to listOf("a" to Kind.DIRECTORY, "b" to Kind.DIRECTORY),

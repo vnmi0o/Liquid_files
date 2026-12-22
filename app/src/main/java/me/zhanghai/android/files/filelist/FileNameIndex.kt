@@ -7,6 +7,7 @@ package me.zhanghai.android.files.filelist
 
 import me.zhanghai.android.files.home.HiddenPaths
 import me.zhanghai.android.files.home.PrivatePaths
+import me.zhanghai.android.files.provider.common.NameQuery
 import me.zhanghai.android.files.provider.common.PrioritizedSearch
 import me.zhanghai.android.files.provider.common.SearchBatcher
 import java.io.ByteArrayInputStream
@@ -18,30 +19,37 @@ import java.util.zip.CRC32
 
 /**
  * The names of everything on one storage volume, folder by folder, in the order the search walk
- * visits them, so that the first matches found are also the best ones. A search reads it front to
- * back, matching names exactly as the walk does.
+ * visits them. A search reads it front to back, matching names exactly as the walk does.
  */
 class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List<Folder>) {
     /** [path] is relative to the root, and empty for the root itself. */
-    class Folder(val path: String, val names: List<String>)
+    class Folder(
+        val path: String,
+        val names: List<String>,
+        val areDirectories: BooleanArray
+    )
 
     class Child(val name: String, val isDirectory: Boolean)
 
     /**
-     * Paths of the entries below [directory] whose name contains [query]. Dot files are left out
-     * unless [showHidden], so that they can't use up the [limit].
+     * Paths of the entries below [directory] whose name matches [query], folders first and closer
+     * names before others. Dot files are left out unless [showHidden], so that they can't use up
+     * the [limit].
      */
     fun search(
         directory: String,
         query: String,
         showHidden: Boolean,
         limit: Int,
+        foldersOnly: Boolean = false,
         isCanceled: () -> Boolean = { false }
     ): List<String> {
-        val results = mutableListOf<String>()
-        if (query.isEmpty()) {
-            return results
+        val nameQuery = NameQuery(query)
+        if (nameQuery.isEmpty) {
+            return emptyList()
         }
+        val matchedFolders = mutableListOf<Match>()
+        val matchedFiles = mutableListOf<Match>()
         val base = directory.trimEnd('/')
         for (folder in folders) {
             if (isCanceled()) {
@@ -51,17 +59,26 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
             if (folderPath != base && !folderPath.startsWith("$base/")) {
                 continue
             }
-            for (name in folder.names) {
-                if (name.contains(query, true) && (showHidden || !name.startsWith("."))) {
-                    results += "$folderPath/$name"
-                    if (results.size >= limit) {
-                        return results
-                    }
+            for ((index, name) in folder.names.withIndex()) {
+                val isDirectory = folder.areDirectories[index]
+                if (foldersOnly && !isDirectory || !showHidden && name.startsWith(".") ||
+                    !nameQuery.matches(name)) {
+                    continue
+                }
+                val matches = if (isDirectory) matchedFolders else matchedFiles
+                val rank = nameQuery.rank(name)
+                // An exact name is worth having however late it comes.
+                if (matches.size < limit || rank == 0) {
+                    matches += Match("$folderPath/$name", rank)
                 }
             }
         }
-        return results
+        return (matchedFolders.sortedBy { it.rank } + matchedFiles.sortedBy { it.rank })
+            .take(limit)
+            .map { it.path }
     }
+
+    private class Match(val path: String, val rank: Int)
 
     fun encode(): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -74,8 +91,9 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
         for (folder in folders) {
             output.writeUTF(folder.path)
             output.writeInt(folder.names.size)
-            for (name in folder.names) {
+            for ((index, name) in folder.names.withIndex()) {
                 output.writeUTF(name)
+                output.writeBoolean(folder.areDirectories[index])
             }
         }
         output.writeLong(checksum(bytes.toByteArray()))
@@ -84,7 +102,7 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
 
     companion object {
         private const val MAGIC = 0x4C464958 // "LFIX"
-        private const val VERSION = 1
+        private const val VERSION = 2
         private const val CHECKSUM_SIZE = 8
 
         const val MAX_ENTRIES = 400_000
@@ -112,7 +130,15 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
                 val builtAtMillis = input.readLong()
                 val folders = List(input.readInt()) {
                     val path = input.readUTF()
-                    Folder(path, List(input.readInt()) { input.readUTF() })
+                    val count = input.readInt()
+                    if (count < 0) {
+                        return null
+                    }
+                    val areDirectories = BooleanArray(count)
+                    val names = List(count) { index ->
+                        input.readUTF().also { areDirectories[index] = input.readBoolean() }
+                    }
+                    Folder(path, names, areDirectories)
                 }
                 FileNameIndex(root, builtAtMillis, folders)
             } catch (e: IOException) {
@@ -160,7 +186,8 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
                     if (children.isNotEmpty()) {
                         count += children.size
                         folders += Folder(
-                            directory.removePrefix(root).removePrefix("/"), children.map { it.name }
+                            directory.removePrefix(root).removePrefix("/"), children.map { it.name },
+                            BooleanArray(children.size) { children[it].isDirectory }
                         )
                     }
                     children.map { child ->

@@ -85,6 +85,7 @@ object PrioritizedSearch {
         identity: (T) -> Any?,
         batcher: SearchBatcher<T>
     ) {
+        val nameQuery = NameQuery(query)
         val queue = PriorityQueue(
             11, compareBy<Node<T>>({ it.rank }, { it.depth }, { it.order })
         )
@@ -97,7 +98,7 @@ object PrioritizedSearch {
             throwIfInterrupted()
             val parentPath = pathString(node.directory)
             for (entry in entries) {
-                if (entry.name.contains(query, true)) {
+                if (nameQuery.matches(entry.name)) {
                     batcher.add(entry.path)
                 }
                 if (entry.kind == Kind.FILE ||

@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import java8.nio.file.Path
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.home.PrivatePaths
+import me.zhanghai.android.files.provider.common.NameQuery
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 
 /**
@@ -20,18 +21,50 @@ object MediaStoreSearch {
     private const val MAX_ROWS = 500
     private const val DATA = MediaStore.Files.FileColumns.DATA
     private const val NAME = MediaStore.Files.FileColumns.DISPLAY_NAME
+    private const val MIME_TYPE = MediaStore.Files.FileColumns.MIME_TYPE
 
     /** Blocking. Empty for anything that isn't a shared storage folder, or when the query fails. */
-    fun search(directory: Path, query: String, signal: CancellationSignal): List<Path> {
+    fun search(
+        directory: Path,
+        query: String,
+        foldersOnly: Boolean,
+        signal: CancellationSignal
+    ): List<Path> {
         val directoryString = directory.toString()
-        if (!directory.isLinuxPath || !directoryString.startsWith("/storage/")) {
+        val nameQuery = NameQuery(query)
+        if (!directory.isLinuxPath || !directoryString.startsWith("/storage/") ||
+            nameQuery.isEmpty) {
             return emptyList()
         }
         val prefix = directoryString.trimEnd('/') + "/"
+        // Asked for on their own, so that recent files can't crowd folders out of the limit.
+        val folders = query(prefix, nameQuery, true, signal)
+        val files = if (foldersOnly) emptyList() else query(prefix, nameQuery, false, signal)
+        return listOf(folders, files)
+            .flatMap { paths ->
+                SearchCandidates.order(paths, directoryString)
+                    .sortedBy { nameQuery.rank(it.substringAfterLast('/')) }
+            }
+            .distinct()
+            .map { directory.resolve(it.substring(prefix.length)) }
+    }
+
+    private fun query(
+        prefix: String,
+        nameQuery: NameQuery,
+        foldersOnly: Boolean,
+        signal: CancellationSignal
+    ): List<String> {
         // Dot folders are mostly caches and would use up the limit; the walk still finds them.
-        val selection = "$NAME LIKE ? ESCAPE '\\' AND $DATA LIKE ? ESCAPE '\\' AND " +
-            "$DATA NOT LIKE '%/.%' AND ${PrivatePaths.sqlExclusion(DATA)}"
-        val selectionArgs = arrayOf("%${escapeLike(query)}%", "${escapeLike(prefix)}%")
+        var selection = nameQuery.words.joinToString("") { "$NAME LIKE ? ESCAPE '\\' AND " } +
+            "$DATA LIKE ? ESCAPE '\\' AND $DATA NOT LIKE '%/.%' AND " +
+            PrivatePaths.sqlExclusion(DATA)
+        if (foldersOnly) {
+            // Folders have no type, while unknown files have a generic one.
+            selection += " AND $MIME_TYPE IS NULL"
+        }
+        val selectionArgs = (nameQuery.words.map { "%${escapeLike(it)}%" } +
+            "${escapeLike(prefix)}%").toTypedArray()
         val paths = mutableListOf<String>()
         try {
             application.contentResolver.query(
@@ -40,7 +73,7 @@ object MediaStoreSearch {
             )?.use { cursor ->
                 while (paths.size < MAX_ROWS && cursor.moveToNext()) {
                     val path = cursor.getString(0) ?: continue
-                    if (path.substringAfterLast('/').contains(query, true)) {
+                    if (nameQuery.matches(path.substringAfterLast('/'))) {
                         paths += path
                     }
                 }
@@ -50,8 +83,7 @@ object MediaStoreSearch {
             e.printStackTrace()
             return emptyList()
         }
-        return SearchCandidates.order(paths, directoryString)
-            .map { directory.resolve(it.substring(prefix.length)) }
+        return paths
     }
 
     private fun escapeLike(value: String): String =
