@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
@@ -22,8 +23,6 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import java8.nio.file.Path
-import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +54,8 @@ import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.ui.IconTileDrawable
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.startActivitySafe
+import java8.nio.file.Path
+import java8.nio.file.Paths
 
 class HomeFragment : Fragment() {
     private val viewModel: HomeViewModel by viewModels()
@@ -234,7 +235,7 @@ class HomeFragment : Fragment() {
         }
         // Apps and the system are not measured here; Android's screen has them.
         addManageRow(R.drawable.device_icon_white_24dp, R.string.home_system_storage) {
-            startActivitySafe(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+            openSystemStorage()
         }
         if (TrashManager.isEnabled) {
             val size = viewModel.trashSize.value
@@ -242,6 +243,16 @@ class HomeFragment : Fragment() {
                 R.drawable.delete_icon_control_normal_24dp, R.string.lf_trash_title,
                 size?.asFileSize()?.formatHumanReadable(context)
             ) { startActivitySafe(TrashActivity::class.createIntent()) }
+        }
+    }
+
+    private fun openSystemStorage() {
+        val intent = Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+        // Samsung's My Files answers this too, so ask for Android's own screen first.
+        try {
+            startActivity(Intent(intent).setPackage("com.android.settings"))
+        } catch (e: ActivityNotFoundException) {
+            startActivitySafe(intent)
         }
     }
 

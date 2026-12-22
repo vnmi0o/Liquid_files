@@ -293,7 +293,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(
                 binding.recyclerView, fastScroller, ScrollEdgeBlur::bandHeight
-            )
+            ) { shell.topOverlap }
         )
         pasteBubble = null
         binding.speedDialView.inflate(R.menu.file_list_speed_dial)

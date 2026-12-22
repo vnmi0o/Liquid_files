@@ -14,7 +14,9 @@ class ScrollingViewOnApplyWindowInsetsListener(
     view: View,
     private val fastScroller: FastScroller? = null,
     // Keeps the thumb out of anything drawn over the top of the list.
-    private val fastScrollerTop: (View) -> Int = { 0 }
+    private val fastScrollerTop: (View) -> Int = { 0 },
+    // Height of the view that lies above its visible starting point, kept empty at rest.
+    private val topOverlap: () -> Int = { 0 }
 ) : View.OnApplyWindowInsetsListener {
     private val initialPadding =
         Rect(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
@@ -25,10 +27,12 @@ class ScrollingViewOnApplyWindowInsetsListener(
 
     override fun onApplyWindowInsets(view: View, insets: WindowInsets): WindowInsets {
         view.setPadding(
-            initialPadding.left, initialPadding.top, initialPadding.right,
+            initialPadding.left, initialPadding.top + topOverlap(), initialPadding.right,
             initialPadding.bottom + insets.systemWindowInsetBottom
         )
-        fastScroller?.setPadding(0, fastScrollerTop(view), 0, insets.systemWindowInsetBottom)
+        fastScroller?.setPadding(
+            0, fastScrollerTop(view) + topOverlap(), 0, insets.systemWindowInsetBottom
+        )
         return insets
     }
 }

@@ -9,30 +9,35 @@ import android.os.SystemClock
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.TextView
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.PopupMenu
-import androidx.annotation.StringRes
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
+import androidx.core.view.marginTop
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import com.leinardi.android.speeddial.SpeedDialView
 import me.zhanghai.android.files.R
-import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.adaptive.DebugFlags
 import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
+import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.BounceOverscroll
+import me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
 import me.zhanghai.android.files.ui.GlassBubbles
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.LargeTitleHeader
@@ -40,6 +45,7 @@ import me.zhanghai.android.files.ui.ListEnterMotion
 import me.zhanghai.android.files.ui.RowDividerDecoration
 import me.zhanghai.android.files.ui.ToolbarActionMode
 import me.zhanghai.android.files.ui.ToolbarBubbles
+import me.zhanghai.android.files.util.getDimensionPixelSizeByAttr
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.valueCompat
 import java8.nio.file.Path
@@ -71,6 +77,9 @@ class FileListShellDelegate(
     private lateinit var speedDial: SpeedDialView
     private var lastPath: Path? = null
     private var appBarOffset = 0
+    /** How far the list's frame reaches above where the app bar would otherwise put it. */
+    var topOverlap = 0
+        private set
     // Set on every path change: the header follows the list once the new contents are laid out.
     private var headerSyncPending = false
         set(value) {
@@ -126,6 +135,7 @@ class FileListShellDelegate(
         recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             blurBand.refreshFromRootInsets()
         }
+        extendListUnderStatusBar(root)
         headerSyncPending = true
         appBarLayout.addOnOffsetChangedListener { _, offset -> appBarOffset = offset }
         val preDraw = ViewTreeObserver.OnPreDrawListener {
@@ -404,6 +414,35 @@ class FileListShellDelegate(
      * and path, and a folder opened from a folded title would never show its name. Runs before
      * each frame; returns true when it moved the header, so that frame can be skipped.
      */
+    /** The list's frame reaches the top of the window, so rows blur there instead of being cut. */
+    private fun extendListUnderStatusBar(root: View) {
+        val frame = root.findViewById<CoordinatorScrollingFrameLayout>(R.id.contentLayout)
+        val refresh = root.findViewById<SwipeRefreshLayout>(R.id.swipeRefreshLayout)
+        val centered = listOf(R.id.progress, R.id.emptyView, R.id.errorText)
+            .map { root.findViewById<View>(it) }
+        val frameMargin = frame.marginTop
+        val centeredMargins = centered.map { it.marginTop }
+        val refreshEnd = refresh.progressViewEndOffset
+        // The layout's margin assumes a 56dp toolbar; tablets have a taller one.
+        val toolbarExcess = frame.context.getDimensionPixelSizeByAttr(
+            androidx.appcompat.R.attr.actionBarSize
+        ) + frameMargin
+        frame.onTopInsetChanged = { inset ->
+            val overlap = inset + toolbarExcess
+            topOverlap = overlap
+            frame.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = frameMargin - overlap
+            }
+            centered.forEachIndexed { index, view ->
+                view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    topMargin = centeredMargins[index] + overlap
+                }
+            }
+            refresh.setProgressViewEndTarget(false, refreshEnd + overlap)
+        }
+        frame.requestApplyInsets()
+    }
+
     private fun syncHeaderWithList(): Boolean {
         val range = appBarLayout.totalScrollRange
         if (range <= 0) {
