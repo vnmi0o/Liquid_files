@@ -40,6 +40,10 @@ class FileListViewModel : ViewModel() {
     val currentPath: Path
         get() = currentPathLiveData.valueCompat
 
+    /** Where [navigateUp] goes. */
+    val parentPath: Path?
+        get() = trailLiveData.valueCompat.let { it.trail.getOrNull(it.currentIndex - 1) }
+
     private val _searchStateLiveData = MutableLiveData(SearchState(false, ""))
     val searchStateLiveData: LiveData<SearchState> = _searchStateLiveData
     val searchState: SearchState

@@ -39,6 +39,9 @@ interface ShellHost {
     /** Opens [file] with the viewer the Files screen would use. */
     fun openFile(file: FileItem)
 
+    /** Whether [returnToPreviousTab] has a tab to go back to. */
+    val returnsToPreviousTab: Boolean
+
     /** Goes back to the tab a folder was opened from; false when there is none. */
     fun returnToPreviousTab(): Boolean
 

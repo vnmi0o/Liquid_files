@@ -460,6 +460,9 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         }
     }
 
+    override val returnsToPreviousTab: Boolean
+        get() = returnTarget.isArmed
+
     override fun returnToPreviousTab(): Boolean {
         val tabId = returnTarget.consume()
         if (tabId == ReturnTarget.NO_TAB) {
