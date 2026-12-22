@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_file_view_show">Show all files in subfolders</string>
+    <string name="lf_file_view_hide">Show folders</string>
+    <string name="lf_file_view_subtitle">%1$s, subfolders included</string>
+    <string name="lf_file_view_subtitle_limited">First %1$s, subfolders included</string>
+    <string name="lf_properties_path">Path</string>
+    <string name="lf_properties_counting">%1$s\u2026</string>
+</resources>
