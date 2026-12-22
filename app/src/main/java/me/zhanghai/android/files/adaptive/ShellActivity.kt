@@ -311,8 +311,14 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
                 } else {
                     hide(fragment)
-                    // Hidden screens must not keep their Back handlers or resume callbacks.
-                    setMaxLifecycle(fragment, Lifecycle.State.CREATED)
+                    // Hidden screens must not resume. Home and Recents keep a view they already
+                    // have, so showing them again does not inflate it; Files must lose its view,
+                    // which its Back handlers and selection bar go with.
+                    val keepsView = fragment !== filesFragment && fragment.view != null
+                    setMaxLifecycle(
+                        fragment,
+                        if (keepsView) Lifecycle.State.STARTED else Lifecycle.State.CREATED
+                    )
                 }
             }
         }
