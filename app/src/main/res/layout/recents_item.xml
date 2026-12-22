@@ -20,7 +20,7 @@
         android:layout_height="@dimen/touch_target_size"
         android:layout_marginStart="@dimen/screen_edge_margin_minus_4dp"
         android:layout_marginEnd="@dimen/content_start_from_screen_edge_margin_minus_44dp"
-        android:padding="@dimen/touch_target_large_icon_padding">
+        android:padding="@dimen/lf_list_thumbnail_padding">
 
         <ImageView
             android:id="@+id/recentIcon"
@@ -32,8 +32,8 @@
 
         <ImageView
             android:id="@+id/recentThumbnail"
-            android:layout_width="@dimen/large_icon_size"
-            android:layout_height="@dimen/large_icon_size"
+            android:layout_width="@dimen/lf_list_thumbnail_size"
+            android:layout_height="@dimen/lf_list_thumbnail_size"
             android:background="@drawable/media_thumbnail_clip"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop"
