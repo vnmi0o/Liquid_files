@@ -15,4 +15,6 @@
     <string name="lf_settings_liquid_glass_title">Liquid glass</string>
     <string name="lf_settings_liquid_glass_summary">See-through bars, buttons and menus. Turn off for solid ones.</string>
     <string name="lf_settings_search_clear">Clear search</string>
+    <string name="lf_settings_about_title">About this app</string>
+    <string name="lf_settings_about_summary">Version, licenses and notices</string>
 </resources>

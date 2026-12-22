@@ -172,4 +172,16 @@
             android:entryValues="@array/pref_entry_values_root_strategy"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/about_title"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <Preference
+            android:key="@string/pref_key_about"
+            android:icon="@drawable/about_icon_white_24dp"
+            android:title="@string/lf_settings_about_title"
+            android:summary="@string/lf_settings_about_summary" />
+    </PreferenceCategory>
 </PreferenceScreen>

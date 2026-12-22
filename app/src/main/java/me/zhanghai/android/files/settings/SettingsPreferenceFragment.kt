@@ -15,6 +15,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.about.AboutActivity
 import me.zhanghai.android.files.adaptive.GlassStyle
 import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.navigation.SidebarEditDialogFragment
@@ -45,6 +46,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             ?.isVisible = false
         preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_trash_open))
             ?.intent = TrashActivity::class.createIntent()
+        preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_about))
+            ?.intent = AboutActivity::class.createIntent()
         preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_sidebar_arrange))
             ?.setOnPreferenceClickListener {
                 SidebarEditDialogFragment().show(childFragmentManager, null)
