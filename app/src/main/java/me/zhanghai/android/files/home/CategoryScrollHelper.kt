@@ -9,25 +9,24 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.view.MotionEvent
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.fastscroll.FastScroller
 import me.zhanghai.android.fastscroll.Predicate
 
 /**
- * Lets the fast scroller measure a category list. The library's own helper assumes rows of one
- * height, which month headers break.
+ * Lets the fast scroller measure a category's list. The library's own helper assumes full rows of
+ * one height, which the months break.
  */
 internal class CategoryScrollHelper(
     private val list: RecyclerView,
-    private val adapter: CategoryFilesAdapter,
-    private val onScrollTo: (atTop: Boolean) -> Unit
+    private val layoutManager: GridLayoutManager,
+    private val months: CategoryMonths
 ) : FastScroller.ViewHelper {
     private val bounds = Rect()
-    private var rows: CategoryRows? = null
-    private var rowsItems: List<CategoryItem>? = null
+    private var rows: SectionRows? = null
+    private var rowsSections: ListSections? = null
+    private var rowsItemCount = 0
     private var rowsSpanCount = 0
-    private var headerHeight = 0
     private var cellHeight = 0
 
     override fun addOnPreDrawListener(listener: Runnable) {
@@ -59,7 +58,7 @@ internal class CategoryScrollHelper(
 
     override fun getScrollRange(): Int {
         val rows = measure() ?: return 0
-        return list.paddingTop + rows.top(rows.rowCount, headerHeight, cellHeight) +
+        return list.paddingTop + rows.top(rows.rowCount, months.headerHeight, cellHeight) +
             list.paddingBottom
     }
 
@@ -71,54 +70,58 @@ internal class CategoryScrollHelper(
             return 0
         }
         list.getDecoratedBoundsWithMargins(child, bounds)
-        return list.paddingTop + rows.top(rows.rowOf(position), headerHeight, cellHeight) -
+        return list.paddingTop + rows.top(rows.rowOf(position), months.headerHeight, cellHeight) -
             bounds.top
     }
 
     override fun scrollTo(offset: Int) {
         val rows = measure() ?: return
-        val layoutManager = list.layoutManager as? LinearLayoutManager ?: return
         list.stopScroll()
-        onScrollTo(offset <= 0)
-        val row = rows.rowAt(offset - list.paddingTop, headerHeight, cellHeight)
+        val row = rows.rowAt(offset - list.paddingTop, months.headerHeight, cellHeight)
         layoutManager.scrollToPositionWithOffset(
-            rows.firstPosition(row), rows.top(row, headerHeight, cellHeight) - offset
+            rows.firstPosition(row), rows.top(row, months.headerHeight, cellHeight) - offset
         )
     }
 
     override fun getPopupText(): CharSequence? {
-        for (index in 0 until list.childCount) {
+        val itemCount = list.adapter?.itemCount ?: 0
+        for (index in 0..<list.childCount) {
             val child = list.getChildAt(index)
             if (child.bottom > list.paddingTop) {
-                return adapter.popupLabel(list.context, list.getChildAdapterPosition(child))
+                return list.getChildAdapterPosition(child).takeIf { it in 0..<itemCount }
+                    ?.let { months.popupText(it) }
             }
         }
         return null
     }
 
-    private fun measure(): CategoryRows? {
-        val items = adapter.currentList
-        if (items.isEmpty()) {
+    private fun measure(): SectionRows? {
+        val itemCount = list.adapter?.itemCount ?: 0
+        if (itemCount == 0) {
             return null
         }
-        val spanCount = (list.layoutManager as? GridLayoutManager)?.spanCount ?: 1
-        if (rowsItems !== items || rowsSpanCount != spanCount) {
-            rows = CategoryRows(items.size, spanCount) { items[it] is CategoryItem.Month }
-            rowsItems = items
+        val sections = months.sections
+        val spanCount = layoutManager.spanCount
+        if (rows == null || rowsSections !== sections || rowsItemCount != itemCount ||
+            rowsSpanCount != spanCount) {
+            rows = SectionRows(sections, itemCount, spanCount)
+            rowsSections = sections
+            rowsItemCount = itemCount
             rowsSpanCount = spanCount
         }
-        for (index in 0 until list.childCount) {
+        var height = 0
+        for (index in 0..<list.childCount) {
             val child = list.getChildAt(index)
             val position = list.getChildAdapterPosition(child)
-            if (position == RecyclerView.NO_POSITION || position >= items.size) {
+            if (position !in 0..<itemCount) {
                 continue
             }
             list.getDecoratedBoundsWithMargins(child, bounds)
-            if (items[position] is CategoryItem.Month) {
-                headerHeight = bounds.height()
-            } else {
-                cellHeight = bounds.height()
-            }
+            val hasHeader = sections != null && sections.indexInSection(position) < spanCount
+            height = maxOf(height, bounds.height() - if (hasHeader) months.headerHeight else 0)
+        }
+        if (height > 0) {
+            cellHeight = height
         }
         return rows.takeIf { cellHeight > 0 }
     }

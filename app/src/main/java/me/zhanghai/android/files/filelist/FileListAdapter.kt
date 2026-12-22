@@ -75,7 +75,7 @@ class FileListAdapter(
     // The folder being searched; results say where they are relative to it.
     private var searchRoot: Path? = null
 
-    /** For files from many folders that are still sorted as usual. */
+    /** Rows say which folder their file is in, as search results do. */
     var showsLocation = false
 
     private lateinit var _viewType: FileViewType
@@ -574,7 +574,7 @@ class FileListAdapter(
     }
 
     private fun bindSearchLocation(holder: ViewHolder, path: Path) {
-        val root = searchRoot
+        val root = searchRoot.takeIf { isSearching || viewType == FileViewType.LIST }
         val parent = path.parent
         val context = holder.itemLayout.context
         val location = if (root != null && parent != null) {
