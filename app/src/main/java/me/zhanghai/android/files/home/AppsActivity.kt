@@ -8,16 +8,21 @@ package me.zhanghai.android.files.home
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.edit
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.color.MaterialColors
@@ -28,6 +33,7 @@ import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.LargeTitleHeader
+import me.zhanghai.android.files.ui.ToolbarBubbles
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.startActivitySafe
 
@@ -37,12 +43,26 @@ class AppsActivity : AppActivity() {
 
     private lateinit var adapter: AppsAdapter
     private lateinit var loading: View
+    private lateinit var toolbar: Toolbar
+    private lateinit var list: RecyclerView
+    private lateinit var titleBlock: View
+    private lateinit var layoutManager: GridLayoutManager
+    private lateinit var dividers: CategoryDividerDecoration
+
+    private val preferences: SharedPreferences
+        get() = PreferenceManager.getDefaultSharedPreferences(this)
+
+    private var isGrid: Boolean
+        get() = preferences.getBoolean(getString(R.string.pref_key_lf_apps_grid), false)
+        set(value) {
+            preferences.edit { putBoolean(getString(R.string.pref_key_lf_apps_grid), value) }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.lf_apps_activity)
-        val toolbar = findViewById<Toolbar>(R.id.toolbar)
+        toolbar = findViewById(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setDisplayShowTitleEnabled(false)
@@ -54,7 +74,7 @@ class AppsActivity : AppActivity() {
         )
         header.setTitle(getString(R.string.lf_apps_title))
         val content = findViewById<CoordinatorScrollingFrameLayout>(R.id.lfAppsContent)
-        val list = findViewById<RecyclerView>(R.id.lfAppsList)
+        list = findViewById(R.id.lfAppsList)
         GlassScreen.attach(
             toolbar, appBar, content, list,
             MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
@@ -62,16 +82,26 @@ class AppsActivity : AppActivity() {
         adapter = AppsAdapter(
             this, { openAppInfo(it) }, { openUsageAccess() }, { openAppInfo(packageName) }
         )
-        list.layoutManager = LinearLayoutManager(this)
-        list.addItemDecoration(CategoryDividerDecoration(this))
+        layoutManager = GridLayoutManager(this, 1)
+        layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int =
+                if (adapter.currentList.getOrNull(position) == AppsRow.Access) {
+                    layoutManager.spanCount
+                } else {
+                    1
+                }
+        }
+        list.layoutManager = layoutManager
+        dividers = CategoryDividerDecoration(this)
         list.adapter = adapter
-        val titleBlock = findViewById<View>(R.id.titleBlock)
+        titleBlock = findViewById(R.id.titleBlock)
         list.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft) {
                 // Padding cannot change in the middle of a layout pass.
-                list.post { fitToWidth(list, titleBlock) }
+                list.post { fitToWidth() }
             }
         }
+        applyViewType()
         BounceOverscroll.attach(list)
         appBar.addOnOffsetChangedListener { _, offset ->
             content.updatePadding(bottom = appBar.totalScrollRange + offset)
@@ -113,12 +143,61 @@ class AppsActivity : AppActivity() {
         viewModel.refresh()
     }
 
-    private fun fitToWidth(list: RecyclerView, titleBlock: View) {
-        val side = CategoryGridMath.sideInset(
-            list.width, resources.getDimensionPixelSize(R.dimen.category_list_max_width)
-        )
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.lf_apps, menu)
+        bindViewItem(menu.findItem(R.id.action_apps_view))
+        toolbar.post { ToolbarBubbles.apply(toolbar, true) }
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId != R.id.action_apps_view) {
+            return super.onOptionsItemSelected(item)
+        }
+        isGrid = !isGrid
+        applyViewType()
+        bindViewItem(item)
+        return true
+    }
+
+    /** The button shows the view it switches to. */
+    private fun bindViewItem(item: MenuItem) {
+        val grid = isGrid
+        item.setIcon(if (grid) R.drawable.lf_apps_list_24dp else R.drawable.lf_apps_grid_24dp)
+        item.setTitle(if (grid) R.string.lf_apps_view_list else R.string.lf_apps_view_grid)
+    }
+
+    private fun applyViewType() {
+        val grid = isGrid
+        // Dividers belong to the rows only.
+        list.removeItemDecoration(dividers)
+        if (!grid) {
+            list.addItemDecoration(dividers)
+        }
+        adapter.isGrid = grid
+        fitToWidth()
+    }
+
+    /** A centred column of rows, or as many grid cells as fit across the whole width. */
+    private fun fitToWidth() {
+        val grid = isGrid
+        val side = if (grid) {
+            resources.getDimensionPixelSize(R.dimen.lf_app_grid_side)
+        } else {
+            CategoryGridMath.sideInset(
+                list.width, resources.getDimensionPixelSize(R.dimen.category_list_max_width)
+            )
+        }
         list.updatePadding(left = side, right = side)
-        titleBlock.updatePadding(left = side, right = side)
+        val titleSide = if (grid) 0 else side
+        titleBlock.updatePadding(left = titleSide, right = titleSide)
+        val scale = resources.configuration.fontScale.coerceIn(1f, MAX_CELL_SCALE)
+        val cellWidth = resources.getDimensionPixelSize(R.dimen.lf_app_grid_cell_width) * scale
+        layoutManager.spanCount = if (grid && list.width > 0) {
+            ((list.width - 2 * side) / cellWidth).toInt().coerceAtLeast(2)
+        } else {
+            1
+        }
     }
 
     private fun openAppInfo(packageName: String) {
@@ -141,6 +220,8 @@ class AppsActivity : AppActivity() {
     }
 
     companion object {
+        private const val MAX_CELL_SCALE = 1.6f
+
         fun start(context: Context) {
             context.startActivity(Intent(context, AppsActivity::class.java))
         }

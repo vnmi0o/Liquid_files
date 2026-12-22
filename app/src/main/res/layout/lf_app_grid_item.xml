@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?selectableItemBackground"
+    android:stateListAnimator="@animator/press_scale"
+    android:gravity="center_horizontal"
+    android:minHeight="48dp"
+    android:orientation="vertical"
+    android:paddingStart="4dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="12dp">
+
+    <ImageView
+        android:id="@+id/lfAppIcon"
+        android:layout_width="@dimen/lf_app_grid_icon_size"
+        android:layout_height="@dimen/lf_app_grid_icon_size"
+        android:importantForAccessibility="no" />
+
+    <!-- Always two lines, so that the sizes of a row line up. -->
+    <TextView
+        android:id="@+id/lfAppName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:lines="2"
+        android:textColor="@color/ios_label_primary"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/lfAppSize"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center_horizontal"
+        android:textColor="@color/ios_label_secondary"
+        android:textSize="12sp" />
+</LinearLayout>

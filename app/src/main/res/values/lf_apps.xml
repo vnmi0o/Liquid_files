@@ -2,6 +2,12 @@
 
 <resources>
     <string name="lf_apps_title">Apps</string>
+    <string name="lf_apps_view_grid">Show as grid</string>
+    <string name="lf_apps_view_list">Show as list</string>
+    <string name="pref_key_lf_apps_grid" translatable="false">key_lf_apps_grid</string>
+    <dimen name="lf_app_grid_icon_size">52dp</dimen>
+    <dimen name="lf_app_grid_cell_width">104dp</dimen>
+    <dimen name="lf_app_grid_side">8dp</dimen>
     <plurals name="lf_apps_count">
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>

@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.annotation.DimenRes
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -37,14 +38,25 @@ class AppsAdapter(
     private val onOwnAppInfo: () -> Unit
 ) : ListAdapter<AppsRow, AppsAdapter.ViewHolder>(DIFF) {
     // The app's own icon loader is sized for small list icons, which would be blurry here.
-    private val iconFactory = LargeAppIconFactory(context.applicationContext)
+    private val listIcons = LargeAppIconFactory(context.applicationContext, R.dimen.large_icon_size)
+    private val gridIcons =
+        LargeAppIconFactory(context.applicationContext, R.dimen.lf_app_grid_icon_size)
+
+    var isGrid = false
+        set(value) {
+            if (field != value) {
+                field = value
+                // Every row changes its layout, which the diff of the rows cannot see.
+                notifyDataSetChanged()
+            }
+        }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view)
 
     override fun getItemViewType(position: Int): Int =
         when (getItem(position)) {
             AppsRow.Access -> R.layout.lf_apps_access_item
-            is AppsRow.App -> R.layout.lf_app_item
+            is AppsRow.App -> if (isGrid) R.layout.lf_app_grid_item else R.layout.lf_app_item
         }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
@@ -58,7 +70,33 @@ class AppsAdapter(
                 holder.itemView.findViewById<View>(R.id.lfAppsOwnInfo)
                     .setOnClickListener { onOwnAppInfo() }
             }
-            is AppsRow.App -> bindApp(holder.itemView, row)
+            is AppsRow.App -> if (isGrid) {
+                bindCell(holder.itemView, row)
+            } else {
+                bindApp(holder.itemView, row)
+            }
+        }
+    }
+
+    private fun bindCell(view: View, row: AppsRow.App) {
+        val context = view.context
+        val entry = row.item.entry
+        loadIcon(view, row.item.info, gridIcons, "grid")
+        view.findViewById<TextView>(R.id.lfAppName).text = entry.label
+        view.findViewById<TextView>(R.id.lfAppSize).text =
+            entry.sizeBytes.asFileSize().formatHumanReadable(context)
+        view.setOnClickListener { onOpen(entry.packageName) }
+    }
+
+    private fun loadIcon(
+        view: View,
+        info: ApplicationInfo,
+        factory: LargeAppIconFactory,
+        size: String
+    ) {
+        view.findViewById<ImageView>(R.id.lfAppIcon).load(info) {
+            fetcherFactory(factory)
+            memoryCacheKey("lf_app_icon:$size:${info.packageName}:${info.sourceDir}")
         }
     }
 
@@ -66,10 +104,7 @@ class AppsAdapter(
         val context = view.context
         val info = row.item.info
         val entry = row.item.entry
-        view.findViewById<ImageView>(R.id.lfAppIcon).load(info) {
-            fetcherFactory(iconFactory)
-            memoryCacheKey("lf_app_icon:${info.packageName}:${info.sourceDir}")
-        }
+        loadIcon(view, info, listIcons, "list")
         view.findViewById<TextView>(R.id.recentName).text = entry.label
         view.findViewById<TextView>(R.id.lfAppDetail).apply {
             isVisible = row.showDetail
@@ -90,9 +125,8 @@ class AppsAdapter(
         view.setOnClickListener { onOpen(entry.packageName) }
     }
 
-    private class LargeAppIconFactory(context: Context) : AppIconFetcher.Factory<ApplicationInfo>(
-        context.getDimensionPixelSize(R.dimen.large_icon_size), context
-    ) {
+    private class LargeAppIconFactory(context: Context, @DimenRes sizeRes: Int) :
+        AppIconFetcher.Factory<ApplicationInfo>(context.getDimensionPixelSize(sizeRes), context) {
         override fun getApplicationInfo(data: ApplicationInfo): Pair<ApplicationInfo, Closeable?> =
             data to null
     }
