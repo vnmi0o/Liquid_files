@@ -24,13 +24,14 @@ abstract class FileNameDialogFragment : NameDialogFragment() {
             binding.nameLayout.error = getString(R.string.file_name_error_invalid)
             return false
         }
-        val listener = listener
-        if (listener.hasFileWithName(name)) {
+        if (isNameTaken(name)) {
             binding.nameLayout.error = getString(R.string.file_name_error_already_exists)
             return false
         }
         return true
     }
+
+    protected open fun isNameTaken(name: String): Boolean = listener.hasFileWithName(name)
 
     interface Listener : NameDialogFragment.Listener {
         fun hasFileWithName(name: String): Boolean

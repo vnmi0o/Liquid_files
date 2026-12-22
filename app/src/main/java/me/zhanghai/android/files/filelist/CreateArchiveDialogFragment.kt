@@ -86,6 +86,8 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
         binding.passwordLayout.isGone = !isPasswordSupported
     }
 
+    override fun isNameTaken(name: String): Boolean = listener.isArchiveTaken(args.files, name)
+
     override fun onOk(name: String) {
         val (format, filter) = when (val checkedId = binding.typeGroup.checkedRadioButtonId) {
             R.id.zipRadio -> Archive.FORMAT_ZIP to Archive.FILTER_NONE
@@ -132,6 +134,7 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
     }
 
     interface Listener : FileNameDialogFragment.Listener {
+        fun isArchiveTaken(files: FileItemSet, name: String): Boolean
         fun archive(files: FileItemSet, name: String, format: Int, filter: Int, password: String?)
     }
 }

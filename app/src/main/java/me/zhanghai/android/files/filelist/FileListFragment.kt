@@ -1222,11 +1222,28 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         filter: Int,
         password: String?
     ) {
-        val archiveFile = viewModel.currentPath.resolve(name)
+        val archiveFile = getArchiveFolder(files).resolve(name)
         FileJobService.archive(
             makePathListForJob(files), archiveFile, format, filter, password, requireContext()
         )
         viewModel.selectFiles(files, false)
+    }
+
+    /** Beside the files; those from several folders go into the current one. */
+    private fun getArchiveFolder(files: FileItemSet): Path =
+        if (listsManyFolders) {
+            SiblingNames.commonFolder(files.map { it.path }) { it.parent } ?: viewModel.currentPath
+        } else {
+            viewModel.currentPath
+        }
+
+    override fun isArchiveTaken(files: FileItemSet, name: String): Boolean {
+        val folder = getArchiveFolder(files)
+        return if (listsManyFolders && folder.isLinuxPath) {
+            folder.resolve(name).toFile().exists()
+        } else {
+            hasFileWithName(name)
+        }
     }
 
     private fun shareFiles(files: FileItemSet) {
@@ -1608,6 +1625,17 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun hasFileWithName(name: String): Boolean = getFileWithName(name) != null
+
+    /** The files shown come from many folders, so the list does not tell which names are taken. */
+    private val listsManyFolders: Boolean
+        get() = viewModel.searchState.isSearching
+
+    override fun isRenameTaken(file: FileItem, newName: String): Boolean =
+        if (listsManyFolders && file.path.isLinuxPath) {
+            SiblingNames.isRenameTaken(file.path.toFile(), newName)
+        } else {
+            hasFileWithName(newName)
+        }
 
     private fun getFileWithName(name: String): FileItem? {
         val fileListData = viewModel.fileListStateful
