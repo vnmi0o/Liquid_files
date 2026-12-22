@@ -269,11 +269,13 @@ class FileListAdapter(
                 }
             }
             setOnLongClickListener {
-                if (file !in selectedFiles) {
-                    selectFile(file)
-                    if (file in selectedFiles && pickOptions?.allowMultiple != false) {
-                        listener.startDragSelect(holder.bindingAdapterPosition)
+                if (pickOptions?.allowMultiple != false && isFileSelectable(file)) {
+                    if (file !in selectedFiles) {
+                        selectFile(file)
                     }
+                    listener.startDragSelect(holder.bindingAdapterPosition)
+                } else if (selectedFiles.isEmpty()) {
+                    selectFile(file)
                 } else {
                     listener.openFile(file)
                 }

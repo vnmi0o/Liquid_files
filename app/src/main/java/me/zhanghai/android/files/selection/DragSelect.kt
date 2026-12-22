@@ -83,7 +83,6 @@ class DragSelect(
         refreshWasEnabled = refresh.isEnabled
         refresh.isEnabled = false
         list.parent?.requestDisallowInterceptTouchEvent(true)
-        list.postOnAnimation(autoScroll)
     }
 
     private fun stop() {
@@ -139,6 +138,9 @@ class DragSelect(
         if (!moved) {
             val slop = SLOP_DP * density
             moved = kotlin.math.abs(x - downX) > slop || kotlin.math.abs(y - downY) > slop
+            if (moved) {
+                list.postOnAnimation(autoScroll)
+            }
         }
         if (moved) {
             select()
