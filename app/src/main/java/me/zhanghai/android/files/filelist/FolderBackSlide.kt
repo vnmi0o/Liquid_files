@@ -75,7 +75,11 @@ class FolderBackSlide(
     private var slide: Slide? = null
     private var animator: ValueAnimator? = null
     private var isNavigating = false
-    private var isFileListHeld = false
+    private var isFileListOutdated = false
+
+    /** Whether the stills hide the list, so that a spinner would only show up as they fade. */
+    val isSliding: Boolean
+        get() = slide.let { it != null && it.phase != Phase.WAITING }
 
     fun attach(root: View, owner: LifecycleOwner) {
         page = root.findViewById<View>(R.id.appBarLayout).parent as View
@@ -211,9 +215,8 @@ class FolderBackSlide(
      * The list is shown as soon as the slide ends. Loading passes, since it clears the old rows.
      */
     fun holdFileList(stateful: Stateful<*>): Boolean {
-        val phase = slide?.phase
-        isFileListHeld = stateful !is Loading<*> && phase != null && phase != Phase.WAITING
-        return isFileListHeld
+        isFileListOutdated = isSliding
+        return isSliding && stateful !is Loading<*>
     }
 
     private fun animate(slide: Slide, target: Float) {
@@ -300,8 +303,8 @@ class FolderBackSlide(
     }
 
     private fun releaseFileList() {
-        if (isFileListHeld) {
-            isFileListHeld = false
+        if (isFileListOutdated) {
+            isFileListOutdated = false
             showFileList()
         }
     }

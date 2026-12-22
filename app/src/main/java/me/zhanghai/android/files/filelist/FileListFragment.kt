@@ -705,7 +705,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         // Hidden items are not listed, so they must not be counted or hold back the empty text.
         val hasFiles = !files.isNullOrEmpty() && shownFiles(files).isNotEmpty()
         binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles
-        binding.progress.fadeToVisibilityUnsafe(stateful is Loading && !hasFiles)
+        binding.progress.fadeToVisibilityUnsafe(
+            stateful is Loading && !hasFiles && !backSlide.isSliding
+        )
         binding.errorText.fadeToVisibilityUnsafe(stateful is Failure && !hasFiles)
         val throwable = (stateful as? Failure)?.throwable
         if (throwable != null) {
