@@ -25,8 +25,8 @@ import me.zhanghai.android.files.ui.GlassBubbles
 import me.zhanghai.android.files.ui.ToolbarBubbles
 
 /**
- * The search button of Home and Recents, placed and dressed like those of Files and Settings. They
- * have no search of their own: it opens the one on the Files screen, which covers all storage.
+ * The search button of Home and Recents, placed and dressed like the one of Files. They have no
+ * search of their own: it opens the one on the Files screen, which covers all storage.
  */
 object TabSearch {
     /**
@@ -92,7 +92,8 @@ object TabSearch {
                 // Posted: opening a folder from the results closes the search before it moves.
                 activity.window.decorView.post {
                     viewModel.currentPathLiveData.removeObserver(pathObserver)
-                    if (pathCount <= 1) {
+                    // Files waiting to be pasted keep the user on Files, to pick where.
+                    if (pathCount <= 1 && !viewModel.isChoosingDestination) {
                         // False when another tab was picked in the meantime.
                         (activity as ShellHost).returnToPreviousTab()
                     }
