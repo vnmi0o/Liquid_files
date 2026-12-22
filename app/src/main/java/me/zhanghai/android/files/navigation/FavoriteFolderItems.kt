@@ -25,6 +25,9 @@ private class FavoriteFolderItem(private val favorite: FavoriteFolder) : Navigat
     override val iconRes: Int
         get() = R.drawable.directory_icon_white_24dp
 
+    override val orderKey: String
+        get() = SidebarOrderSettings.favoriteFolderOrderKey(favorite.path)
+
     override val folderPath: Path
         get() = path
 

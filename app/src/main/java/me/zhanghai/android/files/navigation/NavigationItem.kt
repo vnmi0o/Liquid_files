@@ -42,6 +42,10 @@ abstract class NavigationItem {
     open val isHeader: Boolean
         get() = false
 
+    /** Names a row whose place in its section the user can change. */
+    open val orderKey: String?
+        get() = null
+
     @get:DrawableRes
     protected abstract val iconRes: Int?
 

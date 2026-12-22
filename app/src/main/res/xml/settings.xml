@@ -116,6 +116,12 @@
             android:icon="@drawable/ic_settings_bookmark"
             android:title="@string/settings_bookmark_directories_title"
             android:summary="@string/settings_bookmark_directories_summary_empty" />
+
+        <Preference
+            android:key="@string/pref_key_sidebar_arrange"
+            android:icon="@drawable/drag_handle_icon_white_24dp"
+            android:title="@string/lf_sidebar_arrange_title"
+            android:summary="@string/lf_sidebar_arrange_summary" />
     </PreferenceCategory>
 
     <PreferenceCategory

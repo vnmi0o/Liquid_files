@@ -16,7 +16,7 @@ class SidebarLayoutTest {
         pinned: List<String> = emptyList(),
         locations: List<String> = emptyList(),
         menu: List<String> = emptyList()
-    ) = SidebarLayout.assemble(favorites, pinned, locations, menu, ::header)
+    ) = SidebarLayout.assemble(favorites, pinned, locations, menu, header = ::header)
 
     @Test
     fun fullSidebar_hasSectionsInOrderThenDividerAndMenu() {
