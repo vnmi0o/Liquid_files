@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.adaptive
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.annotation.ColorInt
+import androidx.appcompat.widget.Toolbar
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Observer
+import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.appbar.AppBarLayout
+import java8.nio.file.Path
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.filelist.FileListFragment
+import me.zhanghai.android.files.filelist.FileListViewModel
+import me.zhanghai.android.files.navigation.NavigationFragment
+import me.zhanghai.android.files.ui.GlassBubbles
+import me.zhanghai.android.files.ui.ToolbarBubbles
+
+/**
+ * The search button of Home and Recents, placed and dressed like those of Files and Settings. They
+ * have no search of their own: it opens the one on the Files screen, which covers all storage.
+ */
+object TabSearch {
+    /**
+     * Returns [screen] with the button pinned over its top end. The glass samples [screen], which
+     * must hold [background], the colour of the page.
+     */
+    fun addButton(fragment: Fragment, screen: View, @ColorInt background: Int): View {
+        screen.setBackgroundColor(background)
+        val root = FrameLayout(screen.context)
+        val appBar = LayoutInflater.from(screen.context)
+            .inflate(R.layout.tab_search_bar, root, false) as AppBarLayout
+        // First, so that it gets the window insets before a screen that consumes them; its
+        // elevation still draws it on top.
+        root.addView(appBar)
+        root.addView(
+            screen, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        val toolbar = appBar.findViewById<Toolbar>(R.id.tabToolbar)
+        toolbar.inflateMenu(R.menu.tab_search)
+        toolbar.setOnMenuItemClickListener {
+            open(fragment)
+            true
+        }
+        toolbar.post {
+            ToolbarBubbles.apply(toolbar, true)
+            GlassBubbles(toolbar, appBar, screen)
+        }
+        return root
+    }
+
+    private fun open(fragment: Fragment) {
+        val activity = fragment.activity ?: return
+        val host = activity as NavigationFragment.Listener
+        val files = fragment.parentFragmentManager.fragments
+            .filterIsInstance<FileListFragment>().firstOrNull() ?: return
+        val viewModel = ViewModelProvider(files)[FileListViewModel::class.java]
+        // Going to the folder Files is already in brings it forward and lets Back return here.
+        if (viewModel.hasTrail) {
+            host.navigateTo(viewModel.currentPath)
+        } else {
+            host.navigateToDefaultRoot()
+        }
+        viewModel.searchViewQuery = ""
+        // After navigating, which closes any search. The Files screen opens it with its toolbar.
+        viewModel.isSearchViewExpanded = true
+        returnWhenClosed(activity, viewModel)
+    }
+
+    /** Closing the search leads straight back, unless the user has gone somewhere from it. */
+    private fun returnWhenClosed(activity: FragmentActivity, viewModel: FileListViewModel) {
+        var isFirstPath = true
+        var hasMoved = false
+        val pathObserver = Observer<Path> {
+            if (isFirstPath) {
+                isFirstPath = false
+            } else {
+                hasMoved = true
+            }
+        }
+        viewModel.currentPathLiveData.observe(activity, pathObserver)
+        viewModel.searchViewExpandedLiveData.observe(activity, object : Observer<Boolean> {
+            override fun onChanged(value: Boolean) {
+                if (value) {
+                    return
+                }
+                viewModel.searchViewExpandedLiveData.removeObserver(this)
+                // Posted: opening a folder from the results closes the search before it moves.
+                activity.window.decorView.post {
+                    viewModel.currentPathLiveData.removeObserver(pathObserver)
+                    if (!hasMoved) {
+                        // False when another tab was picked in the meantime.
+                        (activity as ShellHost).returnToPreviousTab()
+                    }
+                }
+            }
+        })
+    }
+}

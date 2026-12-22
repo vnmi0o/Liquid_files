@@ -108,7 +108,10 @@ class HomeFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         val content = inflater.inflate(R.layout.home_fragment, container, false)
-        return ScrollEdgeBlur.wrapTop(content, content)
+        return TabSearch.addButton(
+            this, ScrollEdgeBlur.wrapTop(content, content),
+            ContextCompat.getColor(content.context, R.color.ios_background_grouped)
+        )
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

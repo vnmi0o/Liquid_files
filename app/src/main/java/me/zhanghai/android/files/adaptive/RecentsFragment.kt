@@ -61,7 +61,10 @@ class RecentsFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         val content = inflater.inflate(R.layout.recents_fragment, container, false)
-        return ScrollEdgeBlur.wrapTop(content, content.findViewById(R.id.recentsList))
+        return TabSearch.addButton(
+            this, ScrollEdgeBlur.wrapTop(content, content.findViewById(R.id.recentsList)),
+            MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
+        )
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
