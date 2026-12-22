@@ -156,9 +156,9 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
         }
         sheet.onBottomInsetChanged = { onBottomInsetChanged(pager, adapter, it) }
         sheet.onDismissed = { dismissAllowingStateLoss() }
-        sheet.doubleTapDeadline = args.tappedAt + ViewConfiguration.getDoubleTapTimeout()
-        sheet.onDoubleTap = { openFile(currentFile) }
         if (savedInstanceState == null) {
+            sheet.doubleTapDeadline = args.tappedAt + ViewConfiguration.getDoubleTapTimeout()
+            sheet.onDoubleTap = { openFile(currentFile) }
             sheet.enter()
         } else {
             sheet.show()
