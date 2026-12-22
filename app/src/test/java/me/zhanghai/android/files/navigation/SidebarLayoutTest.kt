@@ -46,6 +46,22 @@ class SidebarLayoutTest {
     }
 
     @Test
+    fun givenOrder_isFollowedAndStillHidesEmptySections() {
+        val result = SidebarLayout.assemble(
+            favorites = listOf("DCIM"), pinned = emptyList(),
+            locations = listOf("Internal storage"), menu = listOf("Settings"),
+            order = listOf(
+                SidebarSection.LOCATIONS, SidebarSection.PINNED, SidebarSection.FAVORITES
+            ),
+            header = ::header
+        )
+        assertEquals(
+            listOf("#LOCATIONS", "Internal storage", "#FAVORITES", "DCIM", null, "Settings"),
+            result
+        )
+    }
+
+    @Test
     fun menuOnly_hasNoLeadingDivider() {
         assertEquals(listOf("Settings"), assemble(menu = listOf("Settings")))
     }

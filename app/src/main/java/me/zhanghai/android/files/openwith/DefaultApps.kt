@@ -51,9 +51,7 @@ object DefaultApps {
         return category.queryTypes
             .flatMap { handlers(Intent(Intent.ACTION_VIEW).setDataAndType(uri, it)) }
             .distinctBy { it.packageName }
-            .map {
-                Choice(it.packageName, it.applicationInfo.loadLabel(packageManager).toString())
-            }
+            .map { Choice(it.packageName, labelOf(it.packageName) ?: it.packageName) }
             .sortedBy { it.label.lowercase() }
     }
 
