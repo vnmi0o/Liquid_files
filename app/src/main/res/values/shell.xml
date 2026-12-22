@@ -6,6 +6,10 @@
     <item name="shellTabRecents" type="id" />
     <item name="shellTabSettings" type="id" />
 
+    <item name="selection_bar" type="id" />
+    <item name="lf_action_more" type="id" />
+    <item name="lf_action_rename" type="id" />
+
     <dimen name="pill_height">64dp</dimen>
     <dimen name="pill_margin">16dp</dimen>
     <dimen name="pill_max_width">480dp</dimen>
@@ -57,4 +61,7 @@
     <string name="navigation_section_pinned">Pinned</string>
     <string name="navigation_section_locations">Locations</string>
     <string name="shell_dock_expand">Show navigation</string>
+    <string name="lf_selected_count">%1$,d selected</string>
+    <string name="lf_selection_move">Move</string>
+    <string name="lf_selection_more">More</string>
 </resources>

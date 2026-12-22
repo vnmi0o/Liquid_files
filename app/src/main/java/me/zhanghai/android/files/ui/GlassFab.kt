@@ -7,10 +7,12 @@ package me.zhanghai.android.files.ui
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
+import androidx.core.graphics.ColorUtils
 import com.example.liquidglass.LiquidGlassView
 import com.leinardi.android.speeddial.SpeedDialView
 import me.zhanghai.android.files.adaptive.DebugFlags
@@ -22,6 +24,8 @@ import me.zhanghai.android.files.util.getColorByAttr
  * a tap call [onClick] (which opens a [GlassMenu]) instead of fanning out the speed dial.
  */
 object GlassFab {
+    private const val FILL_ALPHA = 0xB3
+
     fun install(speedDial: SpeedDialView, backdrop: View, onClick: (View) -> Unit) {
         val fab = speedDial.mainFab
         // Replaces the speed dial's own listener, so it never opens.
@@ -49,6 +53,18 @@ object GlassFab {
             refractionHeight = 18 * density
             val primary = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
             setGlassTint(primary, 0.96f)
+            // The library only tints glass faintly; this keeps the theme colour bright.
+            addView(
+                View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(ColorUtils.setAlphaComponent(primary, FILL_ALPHA))
+                    }
+                },
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
             enablePressEffect = false
             isClickable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

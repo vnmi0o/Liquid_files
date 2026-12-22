@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.adaptive
 
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.selection.SelectionBar
 
 /**
  * Implemented by the activity that owns the adaptive navigation shell (bottom pill on compact
@@ -26,6 +27,11 @@ interface ShellHost {
 
     /** The search field takes over the top bar, so the bottom pill steps aside while it is open. */
     fun setSearchActive(active: Boolean)
+
+    /** Puts the selection's actions where the dock is; the dock steps aside meanwhile. */
+    fun showSelectionBar(actions: List<SelectionBar.Action>, onClick: (android.view.View, Int) -> Unit)
+
+    fun hideSelectionBar()
 
     /** Brings the collapsed pill back, for example after navigating to another folder. */
     fun expandDock()

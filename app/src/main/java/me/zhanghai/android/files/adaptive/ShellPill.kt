@@ -5,7 +5,10 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import com.example.liquidglass.LiquidGlassTabBar
 
@@ -108,5 +111,24 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
             }
         )
         selectedTabId = selectedTabId
+        capLabelSize(bar)
+    }
+
+    /** The bar has a fixed height, so large font settings may only grow its labels so far. */
+    private fun capLabelSize(view: View) {
+        if (view is TextView) {
+            val max = MAX_LABEL_DP * view.resources.displayMetrics.density
+            if (view.textSize > max) {
+                view.setTextSize(TypedValue.COMPLEX_UNIT_PX, max)
+            }
+        } else if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                capLabelSize(view.getChildAt(index))
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_LABEL_DP = 14f
     }
 }

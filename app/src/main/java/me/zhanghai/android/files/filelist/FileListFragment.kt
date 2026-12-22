@@ -79,9 +79,9 @@ import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.selection.DragSelect
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.terminal.Terminal
-import me.zhanghai.android.files.ui.AppBarLayoutExpandHackListener
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
 import me.zhanghai.android.files.ui.FixQueryChangeSearchView
 import me.zhanghai.android.files.ui.GlassFab
@@ -173,6 +173,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private lateinit var menuBinding: MenuBinding
 
     private lateinit var overlayActionMode: ToolbarActionMode
+    private lateinit var dragSelect: DragSelect
 
     private lateinit var bottomActionMode: ToolbarActionMode
 
@@ -238,6 +239,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.recyclerView.layoutManager = layoutManager
         adapter = FileListAdapter(this)
         binding.recyclerView.adapter = adapter
+        dragSelect = DragSelect(
+            binding.recyclerView, binding.swipeRefreshLayout, adapter::isPositionSelected,
+            adapter::applyDragSelection
+        )
         val fastScroller = ThemedFastScroller.create(binding.recyclerView)
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(binding.recyclerView, fastScroller)
@@ -588,9 +593,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             stateful is Failure -> shell.setSubtitle(R.string.error)
             stateful is Loading && (!isSearching || files.isNullOrEmpty()) ->
                 shell.setSubtitle(R.string.loading)
-            else -> shell.setSubtitle(getSubtitle(files!!))
+            else -> shell.setSubtitle(getSubtitle(shownFiles(files!!)))
         }
-        val hasFiles = !files.isNullOrEmpty()
+        // Hidden items are not listed, so they must not be counted or hold back the empty text.
+        val hasFiles = !files.isNullOrEmpty() && shownFiles(files).isNotEmpty()
         binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles
         binding.progress.fadeToVisibilityUnsafe(stateful is Loading && !hasFiles)
         binding.errorText.fadeToVisibilityUnsafe(stateful is Failure && !hasFiles)
@@ -606,6 +612,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         EmptyStateStyle.apply(binding.emptyView as TextView, isSearching)
         binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
+        if (stateful is Success && !hasFiles) {
+            shell.onListEmpty()
+        }
         if (files != null) {
             updateAdapterFileList()
         } else {
@@ -719,15 +728,25 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun onShowHiddenFilesChanged(showHiddenFiles: Boolean) {
         updateAdapterFileList()
+        val stateful = viewModel.fileListStateful
+        if (stateful is Success) {
+            val shown = shownFiles(stateful.value)
+            shell.setSubtitle(getSubtitle(shown))
+            binding.emptyView.fadeToVisibilityUnsafe(shown.isEmpty())
+        }
         updateShowHiddenFilesMenuItem()
     }
 
-    private fun updateAdapterFileList() {
-        var files = viewModel.fileListStateful.value ?: return
-        if (!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
-            files = files.filterNot { it.isHidden }
+    private fun shownFiles(files: List<FileItem>): List<FileItem> =
+        if (Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
+            files
+        } else {
+            files.filterNot { it.isHidden }
         }
-        adapter.replaceListAndIsSearching(files, viewModel.searchState.isSearching)
+
+    private fun updateAdapterFileList() {
+        val files = viewModel.fileListStateful.value ?: return
+        adapter.replaceListAndIsSearching(shownFiles(files), viewModel.searchState.isSearching)
     }
 
     private fun updateShowHiddenFilesMenuItem() {
@@ -832,9 +851,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             if (overlayActionMode.isActive) {
                 overlayActionMode.finish()
             }
+            shell.onSelectionEnded()
             return
         }
         val pickOptions = viewModel.pickOptions
+        shell.restoreSelectionMenu(overlayActionMode.menu)
         if (pickOptions != null) {
             overlayActionMode.title = getString(R.string.file_list_select_title_format, files.size)
             overlayActionMode.setMenuResource(R.menu.file_list_pick)
@@ -877,11 +898,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menu.findItem(R.id.action_pin_selected).isVisible = areAllFilesDirectories
             menu.findItem(R.id.action_favorite_selected).isVisible = areAllFilesDirectories
         }
+        shell.onSelectionChanged(
+            overlayActionMode, files.size, useBar = pickOptions == null && !bottomActionMode.isActive,
+            onRename = files.singleOrNull()
+                ?.takeIf { !it.path.fileSystem.isReadOnly }
+                ?.let { file -> { showRenameFileDialog(file) } }
+        )
         if (!overlayActionMode.isActive) {
-            binding.appBarLayout.setExpanded(true)
-            binding.appBarLayout.addOnOffsetChangedListener(
-                AppBarLayoutExpandHackListener(binding.recyclerView)
-            )
             overlayActionMode.start(object : ToolbarActionMode.Callback {
                 override fun onToolbarActionModeMenuItemClicked(
                     toolbarActionMode: ToolbarActionMode,
@@ -1189,6 +1212,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     override fun selectFile(file: FileItem, selected: Boolean) {
         viewModel.selectFile(file, selected)
+    }
+
+    override fun startDragSelect(position: Int) {
+        dragSelect.start(position)
     }
 
     override fun selectFiles(files: FileItemSet, selected: Boolean) {

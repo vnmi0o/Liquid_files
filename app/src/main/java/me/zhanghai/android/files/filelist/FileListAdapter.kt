@@ -37,6 +37,7 @@ import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
+import me.zhanghai.android.files.selection.SelectionChange
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
@@ -111,6 +112,21 @@ class FileListAdapter(
         for (file in changedFiles) {
             val position = filePositionMap[file.path]
             position?.let { notifyItemChanged(it, PAYLOAD_STATE_CHANGED) }
+        }
+    }
+
+    fun isPositionSelected(position: Int): Boolean = getItem(position) in selectedFiles
+
+    fun applyDragSelection(change: SelectionChange) {
+        selectPositions(change.select, true)
+        selectPositions(change.deselect, false)
+    }
+
+    private fun selectPositions(positions: List<Int>, selected: Boolean) {
+        val files = fileItemSetOf()
+        positions.map { getItem(it) }.filter { isFileSelectable(it) }.forEach { files.add(it) }
+        if (files.isNotEmpty()) {
+            listener.selectFiles(files, selected)
         }
     }
 
@@ -253,8 +269,11 @@ class FileListAdapter(
                 }
             }
             setOnLongClickListener {
-                if (selectedFiles.isEmpty()) {
+                if (file !in selectedFiles) {
                     selectFile(file)
+                    if (file in selectedFiles && pickOptions?.allowMultiple != false) {
+                        listener.startDragSelect(holder.bindingAdapterPosition)
+                    }
                 } else {
                     listener.openFile(file)
                 }
@@ -504,6 +523,7 @@ class FileListAdapter(
         fun clearSelectedFiles()
         fun selectFile(file: FileItem, selected: Boolean)
         fun selectFiles(files: FileItemSet, selected: Boolean)
+        fun startDragSelect(position: Int)
         fun openFile(file: FileItem)
         fun openFileWith(file: FileItem)
         fun cutFile(file: FileItem)

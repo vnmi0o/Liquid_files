@@ -16,7 +16,11 @@ import android.graphics.Rect
 import android.content.Intent
 import android.os.Bundle
 import android.transition.TransitionManager
+import android.view.Gravity
 import android.view.KeyEvent
+import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -33,6 +37,7 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.navigation.NavigationFragment
+import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.settings.SettingsActivity
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.putArgs
@@ -57,6 +62,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private var selectedTabId = R.id.shellTabFiles
     private var pillVisible = true
     private var searchActive = false
+    private var selectionActive = false
+    private var selectionBar: SelectionBar? = null
     private var sidebarVisible = true
 
     /** Pick / create modes only ever show the Files screen, without any navigation chrome. */
@@ -310,6 +317,51 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         applyPillVisibility()
     }
 
+    override fun showSelectionBar(
+        actions: List<SelectionBar.Action>,
+        onClick: (View, Int) -> Unit
+    ) {
+        val bar = selectionBar ?: SelectionBar(this, content).also {
+            selectionBar = it
+            shellRoot.addView(it.view, createSelectionBarLayoutParams())
+        }
+        bar.view.layoutParams = createSelectionBarLayoutParams()
+        bar.bind(actions, onClick)
+        if (!selectionActive) {
+            selectionActive = true
+            dock?.setCollapsed(false)
+            applyPillVisibility()
+        }
+        bar.show()
+    }
+
+    override fun hideSelectionBar() {
+        if (!selectionActive) {
+            return
+        }
+        selectionActive = false
+        selectionBar?.hide()
+        applyPillVisibility()
+    }
+
+    /** Where the dock sits; beside the sidebar on wide windows. */
+    private fun createSelectionBarLayoutParams(): FrameLayout.LayoutParams {
+        val margin = resources.getDimensionPixelSize(R.dimen.pill_margin)
+        val height = resources.getDimensionPixelSize(R.dimen.pill_height)
+        val maxWidth = resources.getDimensionPixelSize(R.dimen.pill_max_width)
+        val sidebarWidth = (content.layoutParams as ViewGroup.MarginLayoutParams).marginStart
+        val available = shellRoot.width - sidebarWidth - 2 * margin
+        val width = if (available > maxWidth) maxWidth else ViewGroup.LayoutParams.MATCH_PARENT
+        val bottomInset = ViewCompat.getRootWindowInsets(shellRoot)
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        return FrameLayout.LayoutParams(width, height, Gravity.BOTTOM or Gravity.START).apply {
+            marginStart = sidebarWidth + margin +
+                if (width == maxWidth) (available - maxWidth) / 2 else 0
+            marginEnd = margin
+            bottomMargin = margin / 4 + bottomInset
+        }
+    }
+
     override fun expandDock() {
         dock?.setCollapsed(false)
     }
@@ -318,7 +370,11 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         val pill = pillTabBar?.view ?: return
         val show = pillVisible && !searchActive && !isPicking
         pill.isVisible = show
-        dock?.setHostVisible(show)
+        dock?.setHostVisible(show && !selectionActive)
+        if (show && selectionActive) {
+            // INVISIBLE, not GONE, so the list keeps its bottom inset under the bar.
+            pill.visibility = View.INVISIBLE
+        }
         content.requestApplyInsets()
     }
 

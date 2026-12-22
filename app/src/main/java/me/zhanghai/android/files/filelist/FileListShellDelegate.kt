@@ -5,24 +5,36 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.ActionMenuView
+import androidx.appcompat.widget.PopupMenu
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.view.children
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
+import com.leinardi.android.speeddial.SpeedDialView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.DebugFlags
 import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.adaptive.VisitedFolders
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.GlassBubbles
+import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.LargeTitleHeader
 import me.zhanghai.android.files.ui.RowDividerDecoration
+import me.zhanghai.android.files.ui.ToolbarActionMode
 import me.zhanghai.android.files.ui.ToolbarBubbles
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.valueCompat
@@ -50,11 +62,23 @@ class FileListShellDelegate(
     private lateinit var recyclerView: RecyclerView
     private lateinit var contentLayout: View
     private var glassBubbles: GlassBubbles? = null
+    private lateinit var overlayToolbar: Toolbar
+    private var selectionBubbles: GlassBubbles? = null
+    private lateinit var speedDial: SpeedDialView
 
     /** Call once the fragment's toolbar is the support action bar. */
     fun attach(root: View, activity: AppCompatActivity) {
         // The view is rebuilt after a tab switch; the bubbles belong to the old one.
         glassBubbles = null
+        selectionBubbles = null
+        // The selection bar lives in the shell, so it has to go when this view does.
+        fragment.viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                shellHost?.hideSelectionBar()
+            }
+        })
+        overlayToolbar = root.findViewById(R.id.overlayToolbar)
+        speedDial = root.findViewById(R.id.speedDialView)
         appBarLayout = root.findViewById(R.id.appBarLayout)
         toolbar = root.findViewById(R.id.toolbar)
         recyclerView = root.findViewById(R.id.recyclerView)
@@ -114,6 +138,7 @@ class FileListShellDelegate(
                     )
                 )
                 glassBubbles = GlassBubbles(toolbar, appBarLayout, screen)
+                selectionBubbles = GlassBubbles(overlayToolbar, appBarLayout, screen)
             }
             glassBubbles?.update()
         }
@@ -183,6 +208,122 @@ class FileListShellDelegate(
         }
     }
 
+    /** Undoes what [onSelectionChanged] hid, before the fragment decides what is available. */
+    fun restoreSelectionMenu(menu: Menu) {
+        for (index in 0 until menu.size()) {
+            menu.getItem(index).isVisible = true
+        }
+    }
+
+    /**
+     * Gives the selection toolbar its glass and, with [useBar], moves its actions into the bar at
+     * the bottom. [onRename] is null unless exactly one item that can be renamed is selected.
+     */
+    fun onSelectionChanged(
+        mode: ToolbarActionMode,
+        count: Int,
+        useBar: Boolean,
+        onRename: (() -> Unit)?
+    ) {
+        toolbar.visibility = View.INVISIBLE
+        // The list scrolls under it like under the normal toolbar.
+        overlayToolbar.background = null
+        updateBubbles()
+        if (!useBar) {
+            shellHost?.hideSelectionBar()
+            return
+        }
+        // With very large text the word does not fit beside "Select all"; the number does.
+        mode.title = if (fragment.resources.configuration.fontScale > 1.3f) {
+            count.toString()
+        } else {
+            fragment.getString(R.string.lf_selected_count, count)
+        }
+        val menu = mode.menu
+        menu.findItem(R.id.action_select_all)?.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        val context = fragment.requireContext()
+        fun icon(resId: Int) = AppCompatResources.getDrawable(context, resId)!!
+        fun action(id: Int, label: CharSequence? = null, iconRes: Int? = null): SelectionBar.Action {
+            val item = menu.findItem(id)
+            return SelectionBar.Action(
+                id, label ?: item.title!!, iconRes?.let { icon(it) } ?: item.icon!!,
+                item.isVisible && item.isEnabled
+            )
+        }
+        val actions = listOf(
+            action(R.id.action_share, iconRes = R.drawable.share_icon_control_normal_24dp),
+            action(R.id.action_cut, fragment.getString(R.string.lf_selection_move)),
+            action(R.id.action_copy),
+            action(R.id.action_delete),
+            SelectionBar.Action(
+                R.id.lf_action_more, fragment.getString(R.string.lf_selection_more),
+                icon(R.drawable.more_horizontal_icon_white_24dp), true
+            )
+        )
+        val more = MORE_IDS.mapNotNull { id -> menu.findItem(id)?.takeIf { it.isVisible } }
+            .map { it.itemId to it.title!! }
+        for (id in BAR_IDS + MORE_IDS) {
+            menu.findItem(id)?.isVisible = false
+        }
+        // "Select all" reads as words, not the toolbar's default capitals.
+        overlayToolbar.post {
+            overlayToolbar.children.filterIsInstance<ActionMenuView>()
+                .flatMap { it.children }
+                .filterIsInstance<TextView>()
+                .forEach { it.isAllCaps = false }
+        }
+        // Nothing is created while picking out files to act on.
+        speedDial.hide()
+        shellHost?.showSelectionBar(actions) { anchor, id ->
+            if (id == R.id.lf_action_more) {
+                showMore(anchor, menu, more, onRename)
+            } else {
+                menu.performIdentifierAction(id, 0)
+            }
+        }
+    }
+
+    private fun showMore(
+        anchor: View,
+        menu: Menu,
+        items: List<Pair<Int, CharSequence>>,
+        onRename: (() -> Unit)?
+    ) {
+        val more = PopupMenu(anchor.context, anchor).menu
+        if (onRename != null) {
+            more.add(Menu.NONE, R.id.lf_action_rename, Menu.NONE, R.string.rename)
+        }
+        for ((id, title) in items) {
+            more.add(Menu.NONE, id, Menu.NONE, title)
+        }
+        GlassMenu.show(anchor, more) {
+            if (it.itemId == R.id.lf_action_rename) {
+                onRename?.invoke()
+            } else {
+                menu.performIdentifierAction(it.itemId, 0)
+            }
+        }
+    }
+
+    fun onSelectionEnded() {
+        toolbar.visibility = View.VISIBLE
+        speedDial.show()
+        shellHost?.hideSelectionBar()
+        updateBubbles()
+    }
+
+    private fun updateBubbles() {
+        toolbar.post {
+            glassBubbles?.update()
+            selectionBubbles?.update()
+        }
+    }
+
+    /** An empty list cannot be scrolled, so a title folded in the parent would stay folded. */
+    fun onListEmpty() {
+        appBarLayout.setExpanded(true, true)
+    }
+
     fun toggleSidebar() {
         shellHost?.toggleSidebar()
     }
@@ -191,4 +332,15 @@ class FileListShellDelegate(
     fun setPillVisible(visible: Boolean) {
         shellHost?.setPillVisible(visible)
     }
+
+    private companion object {
+        val BAR_IDS = listOf(
+            R.id.action_share, R.id.action_cut, R.id.action_copy, R.id.action_delete
+        )
+        val MORE_IDS = listOf(
+            R.id.action_extract, R.id.action_archive, R.id.action_pin_selected,
+            R.id.action_favorite_selected
+        )
+    }
+
 }

@@ -7,6 +7,7 @@ package me.zhanghai.android.files.ui
 
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import androidx.appcompat.widget.ActionMenuView
@@ -48,7 +49,34 @@ class GlassBubbles(
         layer.addView(circle)
         appBar.addOnOffsetChangedListener { _, _ -> update() }
         // The buttons can change size without the toolbar doing so, for example after search closes.
-        toolbar.viewTreeObserver.addOnGlobalLayoutListener { update() }
+        val layout = ViewTreeObserver.OnGlobalLayoutListener { update() }
+        // Hiding or fading the toolbar lays nothing out, so follow that before each frame.
+        var wasShown = false
+        val preDraw = ViewTreeObserver.OnPreDrawListener {
+            if (toolbar.isShown != wasShown) {
+                wasShown = toolbar.isShown
+                update()
+            }
+            if (layer.alpha != toolbar.alpha) {
+                layer.alpha = toolbar.alpha
+            }
+            true
+        }
+        layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                v.viewTreeObserver.addOnGlobalLayoutListener(layout)
+                v.viewTreeObserver.addOnPreDrawListener(preDraw)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+                v.viewTreeObserver.removeOnPreDrawListener(preDraw)
+            }
+        })
+        if (layer.isAttachedToWindow) {
+            layer.viewTreeObserver.addOnGlobalLayoutListener(layout)
+            layer.viewTreeObserver.addOnPreDrawListener(preDraw)
+        }
         toolbar.post { update() }
     }
 
