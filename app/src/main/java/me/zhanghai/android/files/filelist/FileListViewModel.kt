@@ -30,11 +30,38 @@ class FileListViewModel : ViewModel() {
     val pendingState: Parcelable?
         get() = trailLiveData.valueCompat.pendingState
 
-    fun navigateTo(lastState: Parcelable, path: Path) = trailLiveData.navigateTo(lastState, path)
+    fun navigateTo(lastState: Parcelable, path: Path) {
+        trailLiveData.navigateTo(lastState, path)
+        // Back from an archive opened in the file view, that view is still wanted.
+        if (!path.isArchivePath) {
+            isFileView = false
+        }
+    }
 
-    fun resetTo(path: Path) = trailLiveData.resetTo(path)
+    fun resetTo(path: Path) {
+        trailLiveData.resetTo(path)
+        isFileView = false
+    }
 
-    fun navigateUp(): Boolean = trailLiveData.navigateUp()
+    fun navigateUp(): Boolean {
+        val isNavigated = trailLiveData.navigateUp()
+        val path = trailLiveData.valueCompat.currentPath
+        if (path != fileViewPathLiveData.value && !path.isArchivePath) {
+            isFileView = false
+        }
+        return isNavigated
+    }
+
+    /** The folder whose files are all listed without its subfolders; see [FileViewLiveData]. */
+    val fileViewPathLiveData = MutableLiveData<Path?>(null)
+    var isFileView: Boolean
+        get() = fileViewPathLiveData.value.let { it != null && it == currentPath }
+        set(value) {
+            val path = if (value) currentPath else null
+            if (fileViewPathLiveData.value != path) {
+                fileViewPathLiveData.value = path
+            }
+        }
 
     val currentPathLiveData = trailLiveData.map { it.currentPath }
     val currentPath: Path
@@ -75,7 +102,9 @@ class FileListViewModel : ViewModel() {
     }
 
     private val _fileListLiveData =
-        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData)
+        FileListSwitchMapLiveData(
+            currentPathLiveData, _searchStateLiveData, fileViewPathLiveData
+        ) { sortOptions }
     val fileListLiveData: LiveData<Stateful<List<FileItem>>>
         get() = _fileListLiveData
     val fileListStateful: Stateful<List<FileItem>>
@@ -87,6 +116,10 @@ class FileListViewModel : ViewModel() {
             path.archiveRefresh()
         }
         _fileListLiveData.reload()
+    }
+
+    fun onShowHiddenFilesChanged() {
+        _fileListLiveData.onShowHiddenFilesChanged()
     }
 
     val searchViewExpandedLiveData = MutableLiveData(false)
@@ -265,13 +298,22 @@ class FileListViewModel : ViewModel() {
 
     private class FileListSwitchMapLiveData(
         private val pathLiveData: LiveData<Path>,
-        private val searchStateLiveData: LiveData<SearchState>
+        private val searchStateLiveData: LiveData<SearchState>,
+        private val fileViewPathLiveData: LiveData<Path?>,
+        private val sortOptions: () -> FileSortOptions
     ) : MediatorLiveData<Stateful<List<FileItem>>>(), Closeable {
         private var liveData: CloseableLiveData<Stateful<List<FileItem>>>? = null
 
         init {
             addSource(pathLiveData) { updateSource() }
             addSource(searchStateLiveData) { updateSource() }
+            addSource(fileViewPathLiveData) {
+                val isFileView = it != null && it == pathLiveData.valueCompat
+                val isSearching = searchStateLiveData.valueCompat.isSearching
+                if (!isSearching && isFileView != liveData is FileViewLiveData) {
+                    updateSource()
+                }
+            }
         }
 
         private fun updateSource() {
@@ -283,6 +325,8 @@ class FileListViewModel : ViewModel() {
             val searchState = searchStateLiveData.valueCompat
             val liveData = if (searchState.isSearching) {
                 SearchFileListLiveData(path, searchState.query, searchState.movedFolders)
+            } else if (path == fileViewPathLiveData.value) {
+                FileViewLiveData(path, sortOptions)
             } else {
                 FileListLiveData(path)
             }
@@ -294,7 +338,12 @@ class FileListViewModel : ViewModel() {
             when (val liveData = liveData) {
                 is FileListLiveData -> liveData.loadValue()
                 is SearchFileListLiveData -> liveData.loadValue()
+                is FileViewLiveData -> liveData.loadValue()
             }
+        }
+
+        fun onShowHiddenFilesChanged() {
+            (liveData as? FileViewLiveData)?.onShowHiddenFilesChanged()
         }
 
         override fun close() {

@@ -455,7 +455,8 @@ class FileListShellDelegate(
             if (list.isNullOrEmpty() || recyclerView.isLayoutRequested) {
                 return false
             }
-            if (viewModel.searchState.isSearching || viewModel.isSearchViewExpanded) {
+            if (viewModel.searchState.isSearching || viewModel.isSearchViewExpanded ||
+                viewModel.isFileView) {
                 headerSyncPending = false
                 return false
             }

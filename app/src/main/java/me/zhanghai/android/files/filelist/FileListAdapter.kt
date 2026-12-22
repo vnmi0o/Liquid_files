@@ -75,6 +75,9 @@ class FileListAdapter(
     // The folder being searched; results say where they are relative to it.
     private var searchRoot: Path? = null
 
+    /** For files from many folders that are still sorted as usual. */
+    var showsLocation = false
+
     private lateinit var _viewType: FileViewType
     var viewType: FileViewType
         get() = _viewType
@@ -227,9 +230,14 @@ class FileListAdapter(
     }
 
     fun replaceListAndIsSearching(list: List<FileItem>, isSearching: Boolean) {
-        val clear = this.isSearching != isSearching
+        val searchRoot = if (isSearching || showsLocation) {
+            (listener as? FileListFragment)?.currentPath
+        } else {
+            null
+        }
+        val clear = this.isSearching != isSearching || this.searchRoot != searchRoot
         this.isSearching = isSearching
-        searchRoot = if (isSearching) (listener as? FileListFragment)?.currentPath else null
+        this.searchRoot = searchRoot
         val sortedList = if (!isSearching) list.sortedWith(sortOptions.createComparator()) else list
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
@@ -373,6 +381,9 @@ class FileListAdapter(
             }
             // As in Finder: a look at the focused file without opening it.
             setOnKeyListener { _, keyCode, event ->
+                if (listener.onFileKey(file, keyCode, event)) {
+                    return@setOnKeyListener true
+                }
                 if (keyCode != KeyEvent.KEYCODE_SPACE || isDirectory ||
                     selectedFiles.isNotEmpty()) {
                     return@setOnKeyListener false
@@ -718,5 +729,7 @@ class FileListAdapter(
         fun addFavorite(file: FileItem)
         fun createShortcut(file: FileItem)
         fun showPropertiesDialog(file: FileItem)
+        /** A key pressed while the row of [file] has the focus. */
+        fun onFileKey(file: FileItem, keyCode: Int, event: KeyEvent): Boolean = false
     }
 }

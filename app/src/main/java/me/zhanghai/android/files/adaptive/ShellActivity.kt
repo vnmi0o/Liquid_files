@@ -20,6 +20,8 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -42,6 +44,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.compat.recreateCompat
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.filelist.FileKeys
 import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.selection.SelectionBar
@@ -574,11 +577,28 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         pillTabBar?.selectedTabId = selectedTabId
     }
 
+    // Only while Files is the open tab; it stays alive behind the others.
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        if (filesFragment.onKeyShortcut(keyCode, event)) {
+        if (filesFragment.isResumed && filesFragment.onKeyShortcut(keyCode, event)) {
             return true
         }
         return super.onKeyShortcut(keyCode, event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (filesFragment.isResumed && filesFragment.onKeyDown(keyCode, event)) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        deviceId: Int
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data.add(FileKeys.helpGroup(this))
     }
 
     private companion object {

@@ -96,7 +96,9 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
                     }
                 }
             } else {
-                addItemView(R.string.file_properties_basic_size, getSizeText(file.attributes.fileSize))
+                addItemView(
+                    R.string.file_properties_basic_size, getSizeText(file.attributes.fileSize)
+                )
             }
             val lastModificationTime = file.attributes.lastModifiedTime().toInstant().formatLong()
             addItemView(R.string.file_properties_basic_last_modification_time, lastModificationTime)
@@ -167,7 +169,7 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
                         return FileVisitResult.CONTINUE
                     }
                     path?.let {
-                        contents.add(attributes?.isDirectory == true, attributes?.size() ?: 0)
+                        contents.add(attributes?.isDirectory == true, attributes?.size() ?: 0L)
                     }
                     exception?.printStackTrace()
                     val currentTimeMillis = System.currentTimeMillis()

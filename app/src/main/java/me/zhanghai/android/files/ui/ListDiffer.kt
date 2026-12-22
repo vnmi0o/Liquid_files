@@ -31,6 +31,9 @@ class ListDiffer<T>(
                 return
             }
             val oldList = _list
+            if (dispatchGrowth(oldList, newList)) {
+                return
+            }
             val result = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
                 override fun getOldListSize(): Int {
                     return oldList.size
@@ -84,4 +87,29 @@ class ListDiffer<T>(
             _list = newList
             result.dispatchUpdatesTo(updateCallback)
         }
+
+    /** DiffUtil takes seconds for thousands of rows added between others. */
+    private fun dispatchGrowth(oldList: List<T>, newList: List<T>): Boolean {
+        fun isSame(oldItem: T, newItem: T): Boolean =
+            oldItem === newItem || (oldItem != null && newItem != null &&
+                diffCallback.areItemsTheSame(oldItem, newItem) &&
+                diffCallback.areContentsTheSame(oldItem, newItem))
+        val added = GrowthDiff.missingRuns(oldList.size, newList.size) { old, new ->
+            isSame(oldList[old], newList[new])
+        }
+        if (added != null) {
+            _list = newList
+            added.forEach { updateCallback.onInserted(it.position, it.count) }
+            return true
+        }
+        val removed = GrowthDiff.missingRuns(newList.size, oldList.size) { new, old ->
+            isSame(oldList[old], newList[new])
+        }
+        if (removed != null) {
+            _list = newList
+            removed.asReversed().forEach { updateCallback.onRemoved(it.position, it.count) }
+            return true
+        }
+        return false
+    }
 }

@@ -84,7 +84,7 @@ object FileKeys {
         val ctrl = KeyEvent.META_CTRL_ON
         val ctrlShift = ctrl or KeyEvent.META_SHIFT_ON
         val shortcuts = listOf(
-            Triple(R.string.open, KeyEvent.KEYCODE_ENTER, 0),
+            Triple(R.string.lf_preview_open, KeyEvent.KEYCODE_ENTER, 0),
             Triple(R.string.rename, KeyEvent.KEYCODE_F2, 0),
             Triple(R.string.rename, KeyEvent.KEYCODE_ENTER, ctrl),
             Triple(R.string.cut, KeyEvent.KEYCODE_X, ctrl),
