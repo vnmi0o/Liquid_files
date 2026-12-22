@@ -696,12 +696,17 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         return performKey(keyCode, event)
     }
 
-    private fun performKey(keyCode: Int, event: KeyEvent): Boolean {
-        val action = FileKeys.actionFor(
+    private fun getKeyAction(keyCode: Int, event: KeyEvent): FileKeyAction? =
+        FileKeys.actionFor(
             keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed,
             event.isMetaPressed
-        ) ?: return false
-        val isInText = requireActivity().currentFocus?.onCheckIsTextEditor() == true
+        )
+
+    private val isInText: Boolean
+        get() = requireActivity().currentFocus?.onCheckIsTextEditor() == true
+
+    private fun performKey(keyCode: Int, event: KeyEvent): Boolean {
+        val action = getKeyAction(keyCode, event) ?: return false
         if (isInText &&
             !FileKeys.isAllowedInText(action, viewModel.selectedFiles.isNotEmpty())) {
             return false
@@ -801,7 +806,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             FileKeyAction.REFRESH -> refresh()
             FileKeyAction.UP ->
+                // The same order as Back.
                 when {
+                    viewModel.selectedFiles.isNotEmpty() -> viewModel.clearSelectedFiles()
+                    viewModel.isSearchViewExpanded -> collapseSearchView()
                     viewModel.isFileView -> setFileView(false)
                     viewModel.canNavigateUpBreadcrumb -> navigateUp()
                     else -> return false
@@ -812,6 +820,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         if (event.repeatCount == 0 && performKey(keyCode, event)) {
+            return true
+        }
+        // The menus below would carry out what was refused, as they ignore hidden items.
+        if (!isInText && getKeyAction(keyCode, event) != null) {
             return true
         }
         if (bottomActionMode.isActive) {
@@ -975,8 +987,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun setFileView(isFileView: Boolean) {
+        if (viewModel.isFileView == isFileView) {
+            return
+        }
         backSlide.forgetStills()
         viewModel.isFileView = isFileView
+        // The list starts over at its top, where the title belongs.
+        shell.onListEmpty()
     }
 
     private fun updateFileViewMenuItem() {

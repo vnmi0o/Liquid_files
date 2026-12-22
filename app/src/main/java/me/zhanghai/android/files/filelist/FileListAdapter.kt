@@ -373,6 +373,8 @@ class FileListAdapter(
         bindViewHolderAnimation(holder)
         holder.itemLayout.apply {
             setOnClickListener {
+                // Keys act on the focused row, which a mouse click would otherwise not change.
+                requestFocus()
                 if (selectedFiles.isEmpty()) {
                     listener.tapFile(file)
                 } else {

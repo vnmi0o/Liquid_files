@@ -18,7 +18,10 @@ import me.zhanghai.android.files.provider.document.isDocumentPath
 import me.zhanghai.android.files.provider.document.resolver.DocumentResolver
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 
-/** The path as other apps take it. Only network storage, which has no such path, gives a URI. */
+/**
+ * The path as other apps take it. Network storage has no such path and gives a URI; for a file in
+ * an archive only the part up to the archive exists for others.
+ */
 fun Path.toCopyablePath(): String =
     when {
         isLinuxPath -> toFile().path
