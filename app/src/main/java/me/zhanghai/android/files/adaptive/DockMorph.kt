@@ -64,28 +64,6 @@ object DockMorph {
         }
     }
 
-    /**
-     * The search drop: waits inside the open pill where it will end up, and is left behind there
-     * when the pill flows into the circle at [targetX]. [endX] lies to the right of [targetX].
-     */
-    fun searchBlob(
-        progress: Float,
-        endX: Float,
-        centerY: Float,
-        radius: Float
-    ): Blob {
-        val over = (progress - 1f).coerceIn(0f, MAX_OVERSHOOT)
-        val grown = SEARCH_START + (1f - SEARCH_START) * smoothstep(0.35f, 0.95f, progress)
-        val r = radius * grown * (1f + BULGE * over)
-        // Drifts off a little when the thread snaps, then comes back.
-        return Blob(endX + radius * over, centerY, r, r)
-    }
-
-    /** How strong the thread between the circle and the search drop is; gone when at rest. */
-    fun searchTether(progress: Float): Float = 1f - smoothstep(TETHER_START, 1f, progress)
-
-    fun searchIconAlpha(progress: Float): Float = smoothstep(0.55f, 0.9f, progress)
-
     /** How far blob [index] is on its own way, 0 to 1. The blob nearest the circle leaves first. */
     fun stage(progress: Float, index: Int, count: Int): Float {
         if (count <= 1) {
@@ -126,17 +104,16 @@ object DockMorph {
     /**
      * The bridge between the facing ends of two neighbouring blobs, as eight points (p1, h1, h3,
      * p3, p4, h4, h2, p2) in [out]: move to p1, cubic to p3, line to p4, cubic to p2, close.
-     * [strength] thins the bridge further. Returns false when the blobs are too far apart or too
-     * deep in each other to need one.
+     * Returns false when the blobs are too far apart or too deep in each other to need one.
      */
-    fun neck(a: Blob, b: Blob, out: FloatArray, strength: Float = 1f): Boolean {
+    fun neck(a: Blob, b: Blob, out: FloatArray): Boolean {
         val r1 = a.radius
         val r2 = b.radius
         val x1 = a.cx + a.halfWidth - r1
         val x2 = b.cx - b.halfWidth + r2
         val y1 = a.cy
         val y2 = b.cy
-        if (r1 <= 0f || r2 <= 0f || x2 <= x1 || strength <= 0f) {
+        if (r1 <= 0f || r2 <= 0f || x2 <= x1) {
             return false
         }
         val d = hypot(x2 - x1, y2 - y1)
@@ -145,7 +122,7 @@ object DockMorph {
             return false
         }
         // Thins out as the blobs part, so the neck snaps without a jump.
-        val v = NECK_SPREAD * strength * (1f - smoothstep(r1 + r2, reach, d))
+        val v = NECK_SPREAD * (1f - smoothstep(r1 + r2, reach, d))
         val u1: Float
         val u2: Float
         if (d < r1 + r2) {
@@ -226,8 +203,6 @@ object DockMorph {
     const val MAX_OVERSHOOT = 0.15f
     private const val ICON_FADE_START = 0.05f
     private const val ICON_FADE_END = 0.5f
-    private const val SEARCH_START = 0.55f
-    private const val TETHER_START = 0.75f
     private const val NECK_REACH = 1.9f
     private const val NECK_SPREAD = 0.5f
     private const val HANDLE_SIZE = 2.4f

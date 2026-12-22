@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
+import com.example.liquidglass.LiquidGlassTabBar
 import com.google.android.material.appbar.AppBarLayout
 import androidx.recyclerview.widget.RecyclerView
 import androidx.core.widget.NestedScrollView
@@ -26,7 +27,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.widget.Toolbar
 import androidx.annotation.RequiresApi
 import androidx.core.os.bundleOf
 import androidx.core.view.WindowCompat
@@ -75,7 +75,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private var selectionBar: SelectionBar? = null
     private var sidebarVisible = true
 
-    private val glassEnabled by lazy { GlassStyle.isEnabled }
+    private var glassEnabled = false
     private val glassObserver = Observer<Boolean> {
         if (GlassStyle.isEnabled != glassEnabled) {
             recreateCompat()
@@ -125,10 +125,9 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                 content, com.google.android.material.R.attr.colorSurface
             )
         )
-        val pill = findViewById<View>(R.id.pillTabBar)
-        pillTabBar = ShellPill.from(
-            if (glassEnabled) pill else pill?.let { replaceWithSolidPill(it) }, content
-        )
+        glassEnabled = GlassStyle.isEnabled
+        pillTabBar = findViewById<LiquidGlassTabBar>(R.id.pillTabBar)
+            ?.let { ShellPill(it, content) }
         sidebar = findViewById(R.id.shellNav)
         sidebarMotion = sidebar?.let { SidebarMotion(it, content) }
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -179,17 +178,6 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         super.onDestroy()
     }
 
-    private fun replaceWithSolidPill(glass: View): View {
-        val index = shellRoot.indexOfChild(glass)
-        val params = glass.layoutParams
-        shellRoot.removeViewAt(index)
-        val solid = PillTabBar(this)
-        solid.id = R.id.pillTabBar
-        solid.background = GlassStyle.solidCapsule(solid)
-        shellRoot.addView(solid, index, params)
-        return solid
-    }
-
     /** The system's exit animation keeps the drawn screen covered for a few hundred ms more. */
     @RequiresApi(Build.VERSION_CODES.S)
     private fun skipSplashExitAnimation() {
@@ -234,18 +222,18 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             return
         }
         val tabs = listOf(
-            PillTabBar.Tab(R.id.shellTabHome, R.drawable.home_icon_white_24dp,
+            ShellPill.Tab(R.id.shellTabHome, R.drawable.home_icon_white_24dp,
                 R.string.shell_tab_home),
-            PillTabBar.Tab(R.id.shellTabFiles, R.drawable.directory_icon_white_24dp,
+            ShellPill.Tab(R.id.shellTabFiles, R.drawable.directory_icon_white_24dp,
                 R.string.shell_tab_files),
-            PillTabBar.Tab(R.id.shellTabRecents, R.drawable.recents_icon_white_24dp,
+            ShellPill.Tab(R.id.shellTabRecents, R.drawable.recents_icon_white_24dp,
                 R.string.shell_tab_recents),
-            PillTabBar.Tab(R.id.shellTabSettings, R.drawable.settings_icon_white_24dp,
+            ShellPill.Tab(R.id.shellTabSettings, R.drawable.settings_icon_white_24dp,
                 R.string.shell_tab_settings)
         )
         pill.setTabs(tabs)
         pill.selectedTabId = selectedTabId
-        dock = DockCollapse(shellRoot, pill, content, ::openSearch).also {
+        dock = DockCollapse(shellRoot, pill, content).also {
             it.setTabs(tabs)
             it.selectedTabId = selectedTabId
         }
@@ -338,48 +326,6 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
             ?.notifyDestinationChanged()
         updateBackEnabled()
-    }
-
-    /**
-     * Opens the search of the screen in front. Home and Recents have none of their own, so there
-     * it searches from the Files screen, and Back returns to them afterwards.
-     */
-    private fun openSearch() {
-        shellRoot.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        val current = when (selectedTabId) {
-            R.id.shellTabHome -> homeFragment
-            R.id.shellTabRecents -> recentsFragment
-            else -> filesFragment
-        }
-        if (expandSearch(current)) {
-            return
-        }
-        if (current !== filesFragment) {
-            val path = filesFragment.currentPath
-            showFilesRememberingTab(path)
-            // Already there, so leaving this folder counts as moving on.
-            returnTarget.onPathChanged(path)
-        }
-        expandFilesSearch(SEARCH_MENU_FRAMES)
-    }
-
-    /** The toolbar gets its menu a few frames after the Files screen comes to the front. */
-    private fun expandFilesSearch(framesLeft: Int) {
-        shellRoot.postOnAnimation {
-            if (selectedTabId == R.id.shellTabFiles && !isFinishing &&
-                !expandSearch(filesFragment) && framesLeft > 0) {
-                expandFilesSearch(framesLeft - 1)
-            }
-        }
-    }
-
-    private fun expandSearch(fragment: Fragment): Boolean {
-        if (fragment.isHidden || !fragment.isResumed) {
-            return false
-        }
-        val item = fragment.view?.findViewById<Toolbar>(R.id.toolbar)?.menu
-            ?.findItem(R.id.action_search) ?: return false
-        return item.isActionViewExpanded || item.expandActionView()
     }
 
     private fun updateBackEnabled() {
@@ -634,7 +580,6 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private companion object {
         const val HIGH_REFRESH_RATE = 120f
-        const val SEARCH_MENU_FRAMES = 30
         val TAB_IDS = listOf(
             R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSettings
         )

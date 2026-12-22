@@ -31,7 +31,12 @@ import kotlin.math.roundToInt
 class DockMorphView(context: Context, private val backdrop: View) : View(context) {
     private val density = resources.displayMetrics.density
     private val night = GlassStyle.isNight(this)
-    private val fillColor = if (night) 0xF02A2A2E.toInt() else 0xE6FFFFFF.toInt()
+    private val solid = GlassStyle.isSolid(context)
+    private val fillColor = when {
+        solid -> GlassStyle.solidColor(this)
+        night -> 0xF02A2A2E.toInt()
+        else -> 0xE6FFFFFF.toInt()
+    }
     private val rimColor = if (night) 0x66FFFFFF else 0x14000000
     private val shadowColor = 0x2E000000
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -54,13 +59,11 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
 
     private var blobs = emptyList<DockMorph.Blob>()
     private var icons = emptyList<Pair<Drawable, DockMorph.Icon>>()
-    private var search: DockMorph.Blob? = null
-    private var tether = 0f
     private var strength = 0f
 
     // Frosted glass under the drops (Android 12+): the content is re-referenced, not re-rendered,
     // blurred on the GPU and clipped to the liquid shape. Only runs during the transition.
-    private val frost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && GlassStyle.isEnabled) {
+    private val frost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !solid) {
         RenderNode("dockMorph").apply {
             val radius = FROST_BLUR_DP * density
             setRenderEffect(
@@ -80,18 +83,13 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
         elevation = 10 * density
     }
 
-    /** [search] is the search drop, tied to the last of [blobs] by a thread of [tether] strength. */
     fun update(
         blobs: List<DockMorph.Blob>,
         icons: List<Pair<Drawable, DockMorph.Icon>>,
-        search: DockMorph.Blob,
-        tether: Float,
         strength: Float
     ) {
         this.blobs = blobs
         this.icons = icons
-        this.search = search
-        this.tether = tether
         this.strength = strength
         invalidate()
     }
@@ -110,8 +108,8 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
         }
     }
 
-    private fun addNeck(a: DockMorph.Blob, b: DockMorph.Blob, strength: Float) {
-        if (!DockMorph.neck(a, b, neck, strength)) {
+    private fun addNeck(a: DockMorph.Blob, b: DockMorph.Blob) {
+        if (!DockMorph.neck(a, b, neck)) {
             return
         }
         piece.reset()
@@ -134,11 +132,7 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
             addBlob(blob)
         }
         for (i in 0 until blobs.size - 1) {
-            addNeck(blobs[i], blobs[i + 1], 1f)
-        }
-        search?.let {
-            addBlob(it)
-            addNeck(blobs.last(), it, tether)
+            addNeck(blobs[i], blobs[i + 1])
         }
         if (mirrored) {
             mirror.setScale(-1f, 1f, width / 2f, 0f)

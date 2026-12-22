@@ -9,50 +9,25 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.annotation.DrawableRes
+import androidx.annotation.IdRes
+import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import com.example.liquidglass.LiquidGlassTabBar
 
-/** The bottom pill of the compact shell: either the glass tab bar or the opaque fallback. */
-interface ShellPill {
-    val view: View
+/** The bottom pill of the compact shell. The library draws the droplet that follows the finger. */
+class ShellPill(private val bar: LiquidGlassTabBar, backdrop: View) {
+    class Tab(@IdRes val id: Int, @DrawableRes val icon: Int, @StringRes val label: Int)
 
-    var selectedTabId: Int
-
-    /** Return true to make the clicked tab the selected one. */
-    var onTabClickListener: ((PillTabBar.Tab) -> Boolean)?
-
-    fun setTabs(tabs: List<PillTabBar.Tab>)
-
-    /** Called while a finger is on the pill, so the glass can show its lens effects. */
-    fun setLensActive(active: Boolean) {}
-
-    /** Hides the lens while the pill is not fully open. */
-    fun setLensHidden(hidden: Boolean) {}
-
-    /** Makes the lens sample the pill again, after the pill was scaled and restored. */
-    fun refreshLens() {}
-
-    companion object {
-        fun from(view: View?, backdrop: View): ShellPill? =
-            when (view) {
-                is PillTabBar -> view
-                is LiquidGlassTabBar -> GlassPill(view, backdrop)
-                else -> null
-            }
-    }
-}
-
-/** The glass tab bar; the library draws the droplet that follows the finger. */
-class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill {
-    private var tabs = emptyList<PillTabBar.Tab>()
+    private var tabs = emptyList<Tab>()
     private var syncing = false
     private var lens: GlassStyle.Lens? = null
     private val motion = LensMotion.attach(bar)
 
-    override val view: View
+    val view: View
         get() = bar
 
-    override var selectedTabId: Int = View.NO_ID
+    var selectedTabId: Int = View.NO_ID
         set(value) {
             field = value
             val index = tabs.indexOfFirst { it.id == value }
@@ -63,7 +38,8 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
             }
         }
 
-    override var onTabClickListener: ((PillTabBar.Tab) -> Boolean)? = null
+    /** Return true to make the clicked tab the selected one. */
+    var onTabClickListener: ((Tab) -> Boolean)? = null
 
     init {
         bar.enableDynamicBackground = true
@@ -86,19 +62,22 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
         }
     }
 
-    override fun setLensActive(active: Boolean) {
+    /** Called while a finger is on the pill, so the glass can show its lens effects. */
+    fun setLensActive(active: Boolean) {
         lens?.setActive(active)
     }
 
-    override fun setLensHidden(hidden: Boolean) {
+    /** Hides the lens while the pill is not fully open. */
+    fun setLensHidden(hidden: Boolean) {
         lens?.setHidden(hidden)
     }
 
-    override fun refreshLens() {
+    /** Makes the lens sample the pill again, after the pill was scaled and restored. */
+    fun refreshLens() {
         lens?.refresh()
     }
 
-    override fun setTabs(tabs: List<PillTabBar.Tab>) {
+    fun setTabs(tabs: List<Tab>) {
         this.tabs = tabs
         val context = bar.context
         bar.setTabs(

@@ -6,17 +6,24 @@
 package me.zhanghai.android.files.adaptive
 
 import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import androidx.core.graphics.ColorUtils
+import com.example.liquidglass.GlassAccessibility
 import com.example.liquidglass.GlassAccessibilityMode
 import com.example.liquidglass.LiquidGlassTabBar
 import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.settings.BooleanSettingLiveData
 import me.zhanghai.android.files.settings.SettingLiveData
+import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.valueCompat
 import java.util.Collections
 import java.util.WeakHashMap
@@ -27,9 +34,28 @@ object GlassStyle {
     val setting: SettingLiveData<Boolean> =
         BooleanSettingLiveData(R.string.pref_key_liquid_glass, R.bool.pref_default_value_liquid_glass)
 
-    /** Off: every glass surface is a plain solid one that never samples or blurs the screen. */
+    /**
+     * Off: every glass surface is a plain solid one that never samples or blurs the screen. Only
+     * the material changes; the views, gestures and motion are the same either way.
+     */
     val isEnabled: Boolean
         get() = setting.valueCompat && !DebugFlags.on("noglass")
+
+    /** Also solid when the system asks for less transparency, as the library then draws opaque. */
+    fun isSolid(context: Context): Boolean =
+        !isEnabled || GlassAccessibility.prefersReducedTransparency(context)
+
+    /** The fill of a solid surface: the usual neutral, tinted with the theme colour. */
+    fun solidColor(view: View): Int {
+        val night = isNight(view)
+        return ColorUtils.blendARGB(
+            if (night) 0xFF2A2A2E.toInt() else 0xFFF8F8FA.toInt(), themeColor(view),
+            if (night) 0.14f else 0.08f
+        )
+    }
+
+    private fun themeColor(view: View): Int =
+        view.context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
 
     fun isNight(view: View): Boolean =
         (view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -94,7 +120,7 @@ object GlassStyle {
      * With [live] it only does so during activity and shortly after.
      */
     fun applyNav(view: LiquidGlassView, backdrop: View, live: Boolean = true) {
-        if (!isEnabled) {
+        if (isSolid(view.context)) {
             applySolid(view)
             return
         }
@@ -186,27 +212,29 @@ object GlassStyle {
         view.collectFrameStats = false
         val night = isNight(view)
         view.overLight = !night
-        if (night) view.glassTint = 0 else view.setGlassTint(0xFFFFFFFF.toInt(), 0.9f)
+        paintOpaque(view, solidColor(view))
     }
 
-    /** A capsule that matches [applySolid], for views that are not glass views. */
-    fun solidCapsule(view: View): GradientDrawable {
-        val night = isNight(view)
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = view.resources.getDimension(R.dimen.pill_height) / 2
-            setColor(if (night) 0xFF2A2A2E.toInt() else 0xFFF8F8FA.toInt())
-            setStroke(
-                view.resources.displayMetrics.density.toInt().coerceAtLeast(1),
-                if (night) 0x40FFFFFF else 0x33000000
-            )
+    /**
+     * The library derives its opaque fill from fixed greys, so recolour the paint itself. Best
+     * effort: if the library changes, the surface stays its neutral grey.
+     */
+    private fun paintOpaque(view: LiquidGlassView, color: Int) {
+        try {
+            val field = LiquidGlassView::class.java.getDeclaredField("opaquePaint")
+            field.isAccessible = true
+            (field.get(view) as? Paint)?.colorFilter =
+                PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+            view.invalidate()
+        } catch (_: ReflectiveOperationException) {
         }
     }
 
     /**
      * The tab bar draws its moving lens with a private child view. Make that lens refract harder
-     * and overflow the bar a little, like a bead of glass sitting on top of it. Best effort: if
-     * the library changes, the bar simply keeps its default lens and this returns null.
+     * and overflow the bar a little, like a bead of glass sitting on top of it. A solid lens is a
+     * theme-coloured highlight instead, moving the same way. Best effort: if the library changes,
+     * the bar simply keeps its default lens and this returns null.
      */
     fun tuneDroplet(bar: LiquidGlassTabBar): Lens? {
         try {
@@ -220,6 +248,16 @@ object GlassStyle {
             droplet.refractionHeight = REST_REFRACTION_DP * density
             droplet.dispersionStrength = 0f
             droplet.glassTint = if (isNight(bar)) 0x1AFFFFFF else 0x1A000000
+            if (isSolid(bar.context)) {
+                applySolid(droplet)
+                paintOpaque(
+                    droplet, ColorUtils.blendARGB(solidColor(bar), themeColor(bar), 0.24f)
+                )
+                // Behind the icons and labels, which an opaque lens would otherwise cover.
+                val params = droplet.layoutParams
+                bar.removeView(droplet)
+                bar.addView(droplet, 0, params)
+            }
             bar.clipChildren = false
             (bar.parent as? ViewGroup)?.clipChildren = false
             if (DebugFlags.on("nodroplet")) {
