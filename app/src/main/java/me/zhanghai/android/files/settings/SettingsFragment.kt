@@ -7,14 +7,15 @@ package me.zhanghai.android.files.settings
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
+import androidx.core.view.isInvisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
@@ -34,27 +35,6 @@ class SettingsFragment : Fragment() {
             .also { binding = it }
             .root
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        setHasOptionsMenu(true)
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.settings, menu)
-        val searchView = menu.findItem(R.id.action_search).actionView as SearchView
-        searchView.queryHint = getString(R.string.settings_search_hint)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean = true
-
-            override fun onQueryTextChange(newText: String): Boolean {
-                (childFragmentManager.findFragmentById(R.id.preferenceFragment)
-                    as? SettingsPreferenceFragment)?.applySearch(newText)
-                return true
-            }
-        })
-    }
-
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
 
@@ -65,10 +45,11 @@ class SettingsFragment : Fragment() {
         activity.supportActionBar!!.setDisplayShowTitleEnabled(false)
         LargeTitleHeader(
             binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
-            binding.largeSubtitle, binding.breadcrumbPlaceholder
+            binding.largeSubtitle, binding.searchField
         ).setTitle(getString(R.string.settings_title))
         val preferenceFragment = childFragmentManager.findFragmentById(R.id.preferenceFragment)
             as SettingsPreferenceFragment
+        setUpSearch(preferenceFragment)
         GlassScreen.attach(
             binding.toolbar, binding.appBarLayout, binding.settingsContent,
             preferenceFragment.listView,
@@ -84,11 +65,31 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    private fun setUpSearch(preferenceFragment: SettingsPreferenceFragment) {
+        // Also runs when the text is restored after a rotation or a theme change.
+        binding.searchEdit.doAfterTextChanged {
+            val query = it?.toString().orEmpty()
+            binding.searchClearButton.isInvisible = query.isEmpty()
+            preferenceFragment.applySearch(query)
+        }
+        binding.searchEdit.setOnEditorActionListener { view, _, _ ->
+            view.context.getSystemService(InputMethodManager::class.java)
+                .hideSoftInputFromWindow(view.windowToken, 0)
+            view.clearFocus()
+            true
+        }
+        binding.searchClearButton.setOnClickListener { binding.searchEdit.text.clear() }
+    }
+
     private fun alignTitle(width: Int) {
         val title = binding.largeTitle
         val inset = GroupedCardDecoration.columnInset(width, title.resources.displayMetrics.density)
         if (title.paddingStart != inset) {
             title.updatePaddingRelative(start = inset, end = inset)
+            binding.searchField.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = inset
+                marginEnd = inset
+            }
         }
     }
 }

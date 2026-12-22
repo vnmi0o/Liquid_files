@@ -8,6 +8,7 @@ package me.zhanghai.android.files.adaptive
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -40,7 +41,9 @@ object ScrollEdgeBlur {
 
     /** Wraps [content], which holds [scroller], in a frame that also holds the blur band. */
     fun wrapTop(content: View, scroller: View): FrameLayout {
-        val wrapper = FrameLayout(content.context)
+        val pageColor = (content.background as? ColorDrawable)?.color
+            ?: MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
+        val wrapper = SpillFrameLayout(content.context, pageColor)
         wrapper.addView(
             content, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -80,6 +83,22 @@ object ScrollEdgeBlur {
         parent.addView(blur, band.params())
         blur.bindScrollView(scroller)
         return band
+    }
+
+    /**
+     * The blur also samples a strip above its parent. With nothing drawn there the blurred layer
+     * turns translucent at the top edge and the sharp rows show through, so the page colour spills
+     * over, as in CoordinatorScrollingFrameLayout.
+     */
+    private class SpillFrameLayout(context: Context, pageColor: Int) : FrameLayout(context) {
+        private val spillPaint = Paint().apply { color = pageColor }
+
+        override fun draw(canvas: Canvas) {
+            canvas.drawRect(
+                -width.toFloat(), -height.toFloat(), 2f * width, 2f * height, spillPaint
+            )
+            super.draw(canvas)
+        }
     }
 
     /** Without glass: the page's own colour fades over the rows once they have scrolled. */
