@@ -63,6 +63,8 @@ object TabSearch {
         val files = fragment.parentFragmentManager.fragments
             .filterIsInstance<FileListFragment>().firstOrNull() ?: return
         val viewModel = ViewModelProvider(files)[FileListViewModel::class.java]
+        // An older search outlives a tab switch, and would show its results under an empty field.
+        viewModel.stopSearching()
         // Going to the folder Files is already in brings it forward and lets Back return here.
         if (viewModel.hasTrail) {
             host.navigateTo(viewModel.currentPath)
