@@ -7,4 +7,4 @@
 
 <TextView
     xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Widget.LiquidFiles.RecentsMode" />
+    style="@style/Widget.LiquidFiles.RecentsChip" />

@@ -12,8 +12,8 @@ data class RecentEntry(
     val sourcePackage: String? = null
 )
 
-/** An app that made some of the recent files. */
-data class RecentSource(val packageName: String, val label: String)
+/** An app, or a group of system apps, that made some of the recent files. */
+data class RecentSource(val key: String, val label: String)
 
 /** The apps that Recents can be narrowed to, and the one it is narrowed to, if any. */
 data class RecentSources(
