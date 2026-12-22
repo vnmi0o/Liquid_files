@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.provider.Settings
 import android.view.View
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -22,6 +23,15 @@ object TabMotion {
         view ?: return
         running?.cancel()
         target?.let { apply(it, 1f) }
+        val scale = Settings.Global.getFloat(
+            view.context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+        )
+        if (scale == 0f) {
+            running = null
+            target = null
+            apply(view, 1f)
+            return
+        }
         target = view
         apply(view, 0f)
         running = SpringAnimation(FloatValueHolder(0f)).apply {
