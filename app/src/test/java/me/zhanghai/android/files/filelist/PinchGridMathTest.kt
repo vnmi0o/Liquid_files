@@ -41,7 +41,7 @@ class PinchGridMathTest {
     fun theDefaultIsAlwaysInRange() {
         for (width in 200..1400 step 20) {
             for (fontScale in listOf(1f, 1.3f, 2f)) {
-                val range = FileGridMath.columnRange(width, fontScale, 130f)
+                val range = FileGridMath.columnRange(width, fontScale, 72f)
                 assertTrue(FileGridMath.columns(width, fontScale) in range)
             }
         }

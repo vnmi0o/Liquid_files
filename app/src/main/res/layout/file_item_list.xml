@@ -8,13 +8,16 @@
 <me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
     android:layout_height="@dimen/two_line_list_item_height"
     android:minHeight="@dimen/two_line_list_item_height"
     android:foreground="?selectableItemBackground"
     android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:orientation="horizontal"
+    android:paddingEnd="@dimen/screen_edge_margin"
+    tools:ignore="RtlSymmetry">
 
     <FrameLayout
         android:id="@+id/iconLayout"
@@ -110,21 +113,4 @@
             android:textAppearance="?textAppearanceListItemSecondary"
             android:textColor="?android:textColorSecondary" />
     </LinearLayout>
-
-    <!--
-      ~ Cannot use android:duplicateParentState="true" because a button needs to have its own
-      ~ pressed state, etc. Necessary states will be duplicated manually in the adapter
-      ~ implementation.
-      -->
-    <me.zhanghai.android.foregroundcompat.ForegroundImageButton
-        android:id="@+id/menuButton"
-        android:layout_width="@dimen/touch_target_size"
-        android:layout_height="@dimen/touch_target_size"
-        android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_36dp_considering_at_least_8dp"
-        android:layout_marginEnd="@dimen/screen_edge_margin_minus_12dp_at_least_8dp"
-        android:padding="@dimen/touch_target_icon_padding"
-        android:background="@null"
-        android:foreground="@drawable/selectable_item_background_oval"
-        android:src="@drawable/more_horizontal_icon_white_24dp"
-        app:tint="?colorControlNormal" />
 </me.zhanghai.android.files.ui.CheckableForegroundLinearLayout>

@@ -13,10 +13,26 @@ class FileGridMathTest {
     @Test
     fun columnsFollowTheWidth() {
         assertEquals(2, FileGridMath.columns(200, 1f))
-        assertEquals(2, FileGridMath.columns(366, 1f))
-        assertEquals(5, FileGridMath.columns(876, 1f))
-        assertEquals(6, FileGridMath.columns(1080, 1f))
-        assertTrue(FileGridMath.columns(1080, 2f) < 6)
+        assertEquals(3, FileGridMath.columns(360, 1f))
+        assertEquals(3, FileGridMath.columns(412, 1f))
+        assertEquals(6, FileGridMath.columns(876, 1f))
+        assertEquals(8, FileGridMath.columns(1080, 1f))
+        assertTrue(FileGridMath.columns(1080, 2f) < 8)
+    }
+
+    @Test
+    fun phonesPinchToFiveColumns() {
+        for (width in 360..430) {
+            assertEquals(2..5, FileGridMath.columnRange(width, 1f, 72f))
+        }
+    }
+
+    @Test
+    fun smallTilesSayLess() {
+        assertEquals(GridDetail.NAME, FileGridMath.detail(56f, 1f))
+        assertEquals(GridDetail.SIZE, FileGridMath.detail(101f, 1f))
+        assertEquals(GridDetail.NAME, FileGridMath.detail(101f, 2f))
+        assertEquals(GridDetail.DATE_AND_SIZE, FileGridMath.detail(200f, 1f))
     }
 
     @Test

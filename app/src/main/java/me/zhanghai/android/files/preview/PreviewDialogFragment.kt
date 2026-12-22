@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -155,6 +156,8 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
         }
         sheet.onBottomInsetChanged = { onBottomInsetChanged(pager, adapter, it) }
         sheet.onDismissed = { dismissAllowingStateLoss() }
+        sheet.doubleTapDeadline = args.tappedAt + ViewConfiguration.getDoubleTapTimeout()
+        sheet.onDoubleTap = { openFile(currentFile) }
         if (savedInstanceState == null) {
             sheet.enter()
         } else {
@@ -165,6 +168,7 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
     override fun onDestroyView() {
         binding?.let {
             it.previewSheet.onDismissed = null
+            it.previewSheet.onDoubleTap = null
             it.previewPager.adapter = null
         }
         binding = null
@@ -235,12 +239,7 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
         open.setTextSize(TypedValue.COMPLEX_UNIT_PX, min(textSize, 22 * density))
         open.setTextColor(color)
         open.setPadding(dp(24), 0, dp(24), 0)
-        open.setOnClickListener {
-            val file = currentFile
-            val target = listener
-            dismissAllowingStateLoss()
-            target.openFile(file)
-        }
+        open.setOnClickListener { openFile(currentFile) }
         val share = ImageView(context)
         share.setImageResource(R.drawable.share_icon_control_normal_24dp)
         share.scaleType = ImageView.ScaleType.CENTER
@@ -294,6 +293,15 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
         }
     }
 
+    fun isShowing(file: FileItem): Boolean = currentFile.path == file.path
+
+    /** Closes the preview and opens [file] instead. */
+    fun openFile(file: FileItem) {
+        val target = listener
+        dismissAllowingStateLoss()
+        target.openFile(file)
+    }
+
     private fun toggleActionBar() {
         actionBar?.let { setActionBarShown(it.visibility != View.VISIBLE) }
     }
@@ -315,14 +323,22 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
         private const val BAR_HEIGHT_DP = 56
         private const val BAR_MARGIN_DP = 16
 
-        /** Without [hasActions] there is only the preview, for when files are being picked. */
-        fun show(file: FileItem, hasActions: Boolean, fragment: Fragment) {
-            PreviewDialogFragment().putArgs(Args(file, hasActions)).show(fragment)
+        /**
+         * Without [hasActions] there is only the preview, for when files are being picked.
+         * [tappedAt] is the uptime of the tap that asked for it, which may turn out to be the
+         * first of a double tap; the sheet does not wait to find out.
+         */
+        fun show(file: FileItem, hasActions: Boolean, fragment: Fragment, tappedAt: Long = 0) {
+            PreviewDialogFragment().putArgs(Args(file, hasActions, tappedAt)).show(fragment)
         }
     }
 
     @Parcelize
-    class Args(val file: FileItem, val hasActions: Boolean) : ParcelableArgs
+    class Args(
+        val file: FileItem,
+        val hasActions: Boolean,
+        val tappedAt: Long
+    ) : ParcelableArgs
 
     interface Listener {
         /** The files of the folder in the order they are shown. */

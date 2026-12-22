@@ -18,13 +18,13 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
-import androidx.fragment.app.Fragment
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.leinardi.android.speeddial.SpeedDialView
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.adaptive.DebugFlags
 import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.ShellHost
@@ -50,7 +50,7 @@ import java8.nio.file.Path
  * calls into this at a few points so that merges from upstream stay small.
  */
 class FileListShellDelegate(
-    private val fragment: Fragment,
+    private val fragment: FileListFragment,
     private val viewModelProvider: () -> FileListViewModel,
     private val updateSpanCount: () -> Unit
 ) {
@@ -265,14 +265,14 @@ class FileListShellDelegate(
 
     /**
      * Gives the selection toolbar its glass and, with [useBar], moves its actions into the bar at
-     * the bottom. [onRename] is null unless exactly one item that can be renamed is selected.
+     * the bottom. [singleFile] is the selection when it is just one file.
      */
     fun onSelectionChanged(
         mode: ToolbarActionMode,
         count: Int,
         useBar: Boolean,
         allSelected: Boolean,
-        onRename: (() -> Unit)?
+        singleFile: FileItem?
     ) {
         toolbar.animate().cancel()
         toolbar.alpha = 1f
@@ -316,7 +316,7 @@ class FileListShellDelegate(
         )
         val more = MORE_IDS.mapNotNull { id -> menu.findItem(id)?.takeIf { it.isVisible } }
             .map { it.itemId to it.title!! }
-        for (id in BAR_IDS + MORE_IDS) {
+        for (id in FileItemMenu.BAR_IDS + MORE_IDS) {
             menu.findItem(id)?.isVisible = false
         }
         // "Select all" reads as words, not the toolbar's default capitals.
@@ -330,33 +330,35 @@ class FileListShellDelegate(
         speedDial.hide()
         shellHost?.showSelectionBar(actions) { anchor, id ->
             if (id == R.id.lf_action_more) {
-                showMore(anchor, menu, more, onRename)
+                showMore(anchor, menu, more, singleFile)
             } else {
                 menu.performIdentifierAction(id, 0)
             }
         }
     }
 
+    /** One file has all of its own menu here; several have what works on all of them. */
     private fun showMore(
         anchor: View,
         menu: Menu,
         items: List<Pair<Int, CharSequence>>,
-        onRename: (() -> Unit)?
+        singleFile: FileItem?
     ) {
-        val more = PopupMenu(anchor.context, anchor).menu
-        if (onRename != null) {
-            more.add(Menu.NONE, R.id.lf_action_rename, Menu.NONE, R.string.rename)
+        val popup = PopupMenu(anchor.context, anchor)
+        val more = popup.menu
+        if (singleFile != null) {
+            popup.inflate(R.menu.file_item)
+            FileItemMenu.prepare(more, singleFile, false)
+            for (id in FileItemMenu.BAR_IDS) {
+                more.findItem(id).isVisible = false
+            }
+            GlassMenu.show(anchor, more) { fragment.performOnSelectedFile(it.itemId, singleFile) }
+            return
         }
         for ((id, title) in items) {
             more.add(Menu.NONE, id, Menu.NONE, title)
         }
-        GlassMenu.show(anchor, more) {
-            if (it.itemId == R.id.lf_action_rename) {
-                onRename?.invoke()
-            } else {
-                menu.performIdentifierAction(it.itemId, 0)
-            }
-        }
+        GlassMenu.show(anchor, more) { menu.performIdentifierAction(it.itemId, 0) }
     }
 
     fun onSelectionEnded() {
@@ -441,9 +443,6 @@ class FileListShellDelegate(
         const val TOOLBAR_RETURN_DELAY_MS = 200L
         const val TOOLBAR_RETURN_MS = 150L
 
-        val BAR_IDS = listOf(
-            R.id.action_share, R.id.action_cut, R.id.action_copy, R.id.action_delete
-        )
         val MORE_IDS = listOf(
             R.id.action_extract, R.id.action_archive, R.id.action_pin_selected,
             R.id.action_favorite_selected, R.id.action_folder_color_selected

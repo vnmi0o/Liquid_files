@@ -7,9 +7,8 @@
 
 <resources>
     <dimen name="lf_grid_cell_padding">8dp</dimen>
-    <dimen name="lf_grid_gap">24dp</dimen>
-    <dimen name="lf_grid_icon_size">60dp</dimen>
-    <dimen name="lf_grid_folder_size">88dp</dimen>
+    <dimen name="lf_grid_gap">20dp</dimen>
+    <dimen name="lf_grid_min_cell_width">96dp</dimen>
     <!-- Fills the touch target, so names start where they did. -->
     <dimen name="lf_list_thumbnail_size">48dp</dimen>
     <dimen name="lf_list_thumbnail_padding">0dp</dimen>

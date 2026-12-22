@@ -46,8 +46,8 @@ object FileColumnsMath {
     private const val SIZE_DP = 80f
     private const val KIND_DP = 116f
 
-    // The icon and the menu button at the two ends of a row, with their margins.
-    private const val ENDS_DP = 160f
+    // The icon at the start of a row and the margins at both ends.
+    private const val ENDS_DP = 104f
     private const val MIN_NAME_DP = 148f
 
     /** In dp, or null where the list is too narrow and keeps its two-line rows. */
@@ -81,12 +81,12 @@ object FileColumnsMath {
 }
 
 /** The date, size and kind of one row; the adapter creates it for rows with columns only. */
-class FileColumnCells(row: ViewGroup, menuButton: View) {
-    private val date = createCell(row, menuButton, Gravity.START)
-    private val size = createCell(row, menuButton, Gravity.END)
-    private val kind = createCell(row, menuButton, Gravity.START)
+class FileColumnCells(row: ViewGroup) {
+    private val date = createCell(row, Gravity.START)
+    private val size = createCell(row, Gravity.END)
+    private val kind = createCell(row, Gravity.START)
 
-    private fun createCell(row: ViewGroup, menuButton: View, side: Int): TextView {
+    private fun createCell(row: ViewGroup, side: Int): TextView {
         val context = row.context
         val cell = TextView(context).apply {
             TextViewCompat.setTextAppearance(
@@ -102,8 +102,7 @@ class FileColumnCells(row: ViewGroup, menuButton: View) {
             setPaddingRelative(FileListColumns.cellPadding(context), 0, 0, 0)
         }
         row.addView(
-            cell, row.indexOfChild(menuButton),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT)
+            cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
         return cell
     }
@@ -256,10 +255,7 @@ class FileListColumns(
                     R.dimen.content_start_from_screen_edge_margin_minus_44dp
                 ),
             0,
-            context.getDimensionPixelSize(
-                R.dimen.content_start_from_screen_edge_margin_minus_36dp_considering_at_least_8dp
-            ) + touchTarget +
-                context.getDimensionPixelSize(R.dimen.screen_edge_margin_minus_12dp_at_least_8dp),
+            context.getDimensionPixelSize(R.dimen.screen_edge_margin),
             0
         )
         addHeader(bar, By.NAME, R.string.file_list_action_sort_by_name, false)

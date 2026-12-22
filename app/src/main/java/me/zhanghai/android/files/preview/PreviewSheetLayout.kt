@@ -42,6 +42,11 @@ class PreviewSheetLayout @JvmOverloads constructor(
     /** Told how much of the card's end is under the navigation bar. */
     var onBottomInsetChanged: ((Int) -> Unit)? = null
 
+    /** Until this uptime a touch is the second tap on the file in the list below. */
+    var doubleTapDeadline = 0L
+    var onDoubleTap: (() -> Unit)? = null
+    private var isDoubleTapped = false
+
     private lateinit var cardView: View
     private lateinit var headerView: View
 
@@ -177,7 +182,12 @@ class PreviewSheetLayout @JvmOverloads constructor(
      * as soon as it is touched.
      */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (isDismissing) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && !isDoubleTapped &&
+            event.eventTime <= doubleTapDeadline) {
+            isDoubleTapped = true
+            onDoubleTap?.invoke()
+        }
+        if (isDismissing || isDoubleTapped) {
             return true
         }
         val tracker = velocityTracker ?: VelocityTracker.obtain().also { velocityTracker = it }
