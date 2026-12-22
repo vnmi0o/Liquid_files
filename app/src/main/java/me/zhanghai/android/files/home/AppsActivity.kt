@@ -35,6 +35,9 @@ import me.zhanghai.android.files.util.startActivitySafe
 class AppsActivity : AppActivity() {
     private val viewModel: AppsViewModel by viewModels()
 
+    private lateinit var adapter: AppsAdapter
+    private lateinit var loading: View
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -56,7 +59,7 @@ class AppsActivity : AppActivity() {
             toolbar, appBar, content, list,
             MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
         )
-        val adapter = AppsAdapter(
+        adapter = AppsAdapter(
             this, { openAppInfo(it) }, { openUsageAccess() }, { openAppInfo(packageName) }
         )
         list.layoutManager = LinearLayoutManager(this)
@@ -73,7 +76,7 @@ class AppsActivity : AppActivity() {
         appBar.addOnOffsetChangedListener { _, offset ->
             content.updatePadding(bottom = appBar.totalScrollRange + offset)
         }
-        val loading = findViewById<View>(R.id.lfAppsLoading)
+        loading = findViewById(R.id.lfAppsLoading)
         viewModel.state.observe(this) { state ->
             loading.isVisible = false
             // Before Android 8 there is nothing more to ask for.
@@ -102,6 +105,11 @@ class AppsActivity : AppActivity() {
     override fun onResume() {
         super.onResume()
 
+        // Measuring every app takes a moment; the card asking for access must not wait for it.
+        if (viewModel.state.value?.hasUsageAccess == false && InstalledApps.hasUsageAccess(this)) {
+            adapter.submitList(emptyList())
+            loading.isVisible = true
+        }
         viewModel.refresh()
     }
 
