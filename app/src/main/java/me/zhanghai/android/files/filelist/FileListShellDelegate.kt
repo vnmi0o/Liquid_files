@@ -274,6 +274,8 @@ class FileListShellDelegate(
         allSelected: Boolean,
         onRename: (() -> Unit)?
     ) {
+        toolbar.animate().cancel()
+        toolbar.alpha = 1f
         toolbar.visibility = View.INVISIBLE
         // The list scrolls under it like under the normal toolbar.
         overlayToolbar.background = null
@@ -358,7 +360,13 @@ class FileListShellDelegate(
     }
 
     fun onSelectionEnded() {
-        toolbar.visibility = View.VISIBLE
+        if (toolbar.visibility != View.VISIBLE) {
+            // The selection buttons fade out first, so the menu button does not land on the X.
+            toolbar.alpha = 0f
+            toolbar.visibility = View.VISIBLE
+            toolbar.animate().alpha(1f).setStartDelay(TOOLBAR_RETURN_DELAY_MS)
+                .setDuration(TOOLBAR_RETURN_MS).start()
+        }
         speedDial.show()
         shellHost?.hideSelectionBar()
         updateBubbles()
@@ -430,6 +438,8 @@ class FileListShellDelegate(
 
     private companion object {
         const val HEADER_SYNC_TIMEOUT_MS = 3000L
+        const val TOOLBAR_RETURN_DELAY_MS = 200L
+        const val TOOLBAR_RETURN_MS = 150L
 
         val BAR_IDS = listOf(
             R.id.action_share, R.id.action_cut, R.id.action_copy, R.id.action_delete

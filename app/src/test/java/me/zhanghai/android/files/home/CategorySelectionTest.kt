@@ -27,6 +27,16 @@ class CategorySelectionTest {
     }
 
     @Test
+    fun installersMatchByNameAndAreLeftOutOfArchives() {
+        val installers = CategoryClassifier.selection(StorageCategory.INSTALLERS)!!
+        assertTrue("_data LIKE '%.apk'" in installers)
+        assertTrue("_data LIKE '%.xapk'" in installers)
+        assertTrue(installers.startsWith("(") && installers.endsWith(")"))
+        val archives = CategoryClassifier.selection(StorageCategory.ARCHIVES)!!
+        assertTrue(archives.endsWith(" AND NOT $installers"))
+    }
+
+    @Test
     fun documentsCoverTextOfficeAndPdf() {
         val selection = CategoryClassifier.selection(StorageCategory.DOCUMENTS)!!
         assertTrue("mime_type LIKE 'text/%'" in selection)

@@ -14,11 +14,13 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
+import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
 import me.zhanghai.android.files.ui.GlassScreen
+import me.zhanghai.android.files.ui.GroupedCardDecoration
 import me.zhanghai.android.files.ui.LargeTitleHeader
 
 class SettingsFragment : Fragment() {
@@ -70,11 +72,27 @@ class SettingsFragment : Fragment() {
             binding.toolbar, binding.appBarLayout, binding.settingsContent,
             ContextCompat.getColor(activity, R.color.ios_background_grouped)
         )
+        // The title starts where the cards do, also when they are a centred column.
+        val density = resources.displayMetrics.density
+        alignTitle((resources.configuration.screenWidthDp * density).toInt())
+        binding.root.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) {
+                view.post { alignTitle(right - left) }
+            }
+        }
         // The same progressive blur as the Files screen where rows pass under the buttons.
         val list = (childFragmentManager.findFragmentById(R.id.preferenceFragment)
             as? SettingsPreferenceFragment)?.listView ?: return
         val band = ScrollEdgeBlur.attachTop(binding.settingsContent, list)
         list.post { band.refreshFromRootInsets() }
         list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> band.refreshFromRootInsets() }
+    }
+
+    private fun alignTitle(width: Int) {
+        val title = binding.largeTitle
+        val inset = GroupedCardDecoration.columnInset(width, title.resources.displayMetrics.density)
+        if (title.paddingStart != inset) {
+            title.updatePaddingRelative(start = inset, end = inset)
+        }
     }
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <color name="tile_blue">#4C9BFF</color>
+    <color name="tile_indigo">#9A98FF</color>
+    <color name="tile_purple">#C77DF0</color>
+    <color name="tile_pink">#FF6B8F</color>
+    <color name="tile_red">#FF7067</color>
+    <color name="tile_orange">#FFA742</color>
+    <color name="tile_amber">#FFD25A</color>
+    <color name="tile_green">#4CD47A</color>
+    <color name="tile_teal">#5CD0DE</color>
+    <color name="tile_grey">#A5A5AC</color>
+
+    <color name="sidebar_background">#0E0E10</color>
+</resources>

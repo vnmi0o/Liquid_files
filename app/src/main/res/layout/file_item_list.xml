@@ -11,6 +11,7 @@
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
     android:layout_height="@dimen/two_line_list_item_height"
+    android:minHeight="@dimen/two_line_list_item_height"
     android:foreground="?selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal">
@@ -83,6 +84,20 @@
             android:marqueeRepeatLimit="marquee_forever"
             android:singleLine="true"
             android:textAppearance="?textAppearanceListItem" />
+
+        <!-- Search results only: the folder the result is in. -->
+        <TextView
+            android:id="@+id/locationText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:drawablePadding="4dp"
+            android:duplicateParentState="true"
+            android:ellipsize="middle"
+            android:singleLine="true"
+            android:textAppearance="?textAppearanceListItemSecondary"
+            android:textColor="?android:textColorSecondary"
+            android:visibility="gone"
+            app:drawableStartCompat="@drawable/lf_location_folder_icon" />
 
         <me.zhanghai.android.files.ui.AutoGoneTextView
             android:id="@+id/descriptionText"

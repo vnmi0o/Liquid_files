@@ -89,6 +89,7 @@
     <style name="Platform.Theme.MaterialFiles.Immersive" parent="Platform.V23.Theme.MaterialFiles.Immersive" />
     <style name="Base.Theme.MaterialFiles.Immersive" parent="Platform.Theme.MaterialFiles.Immersive">
 
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog</item>
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
         <item name="android:colorBackground">?colorSurface</item>

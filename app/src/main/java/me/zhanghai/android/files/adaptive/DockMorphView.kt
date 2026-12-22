@@ -53,7 +53,7 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
 
     // Frosted glass under the drops (Android 12+): the content is re-referenced, not re-rendered,
     // blurred on the GPU and clipped to the liquid shape. Only runs during the transition.
-    private val frost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    private val frost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && GlassStyle.isEnabled) {
         RenderNode("dockMorph").apply {
             val radius = FROST_BLUR_DP * density
             setRenderEffect(
@@ -122,7 +122,8 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
             fill.setShadowLayer(10 * density, 0f, 3 * density, shadowAlpha shl 24)
         }
         rim.alpha = (Color.alpha(rimColor) * strength).roundToInt()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && frost != null &&
+            canvas.isHardwareAccelerated) {
             drawFrost(canvas)
         } else {
             canvas.drawPath(path, fill)

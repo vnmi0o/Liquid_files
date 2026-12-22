@@ -20,6 +20,16 @@ object CategoryClassifier {
         "application/vnd.oasis.opendocument."
     )
 
+    // By name, because MediaStore gives the app bundles no MIME type of their own.
+    private val installerExtensions = listOf("apk", "apks", "xapk", "apkm")
+
+    fun isInstaller(path: String): Boolean =
+        installerExtensions.any { path.endsWith(".$it", ignoreCase = true) }
+
+    /** The category the file at [path] is counted under: installers first, then by MIME type. */
+    fun classify(mimeType: String?, path: String?): StorageCategory? =
+        if (path != null && isInstaller(path)) StorageCategory.INSTALLERS else classify(mimeType)
+
     /** The category a file of this MIME type is counted under, or null when it has none. */
     fun classify(mimeType: String?): StorageCategory? {
         val type = mimeType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
@@ -35,7 +45,7 @@ object CategoryClassifier {
     }
 
     /**
-     * The MediaStore WHERE clause matching exactly the files [classify] puts under [category];
+     * The MediaStore WHERE clause matching the files [classify] puts under [category];
      * null for categories that cannot be listed (apps, other).
      */
     fun selection(category: StorageCategory): String? {
@@ -43,11 +53,15 @@ object CategoryClassifier {
         fun prefix(value: String) = "$column LIKE '$value%'"
         fun anyOf(values: Collection<String>) =
             "$column IN (" + values.sorted().joinToString(",") { "'$it'" } + ")"
+        // LIKE ignores ASCII case.
+        val installers = installerExtensions.joinToString(" OR ", "(", ")") { "_data LIKE '%.$it'" }
         return when (category) {
             StorageCategory.IMAGES -> prefix("image/")
             StorageCategory.VIDEOS -> prefix("video/")
             StorageCategory.AUDIO -> prefix("audio/")
-            StorageCategory.ARCHIVES -> anyOf(archiveTypes)
+            StorageCategory.INSTALLERS -> installers
+            // A bundle that was saved with a zip type is still listed as an installer only.
+            StorageCategory.ARCHIVES -> anyOf(archiveTypes) + " AND NOT " + installers
             StorageCategory.DOCUMENTS ->
                 (documentPrefixes.map { prefix(it) } + anyOf(documentTypes)).joinToString(" OR ")
                     .let { "($it)" }

@@ -25,7 +25,7 @@ class SnapshotCodecTest {
         val decoded = SnapshotCodec.decode(SnapshotCodec.encode(snapshot))!!
         assertEquals(StorageCategory.values().toList(), decoded.categoryBytes.keys.toList())
         assertEquals(10L, decoded.categoryBytes[StorageCategory.IMAGES])
-        assertEquals(70L, decoded.categoryBytes[StorageCategory.OTHER])
+        assertEquals(80L, decoded.categoryBytes[StorageCategory.OTHER])
     }
 
     @Test

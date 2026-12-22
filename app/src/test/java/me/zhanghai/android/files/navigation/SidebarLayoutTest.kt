@@ -60,4 +60,21 @@ class SidebarLayoutTest {
         val result = assemble(locations = listOf("Internal storage"))
         assertEquals(listOf("#LOCATIONS", "Internal storage"), result)
     }
+
+    private fun fold(items: List<String?>, vararg folded: String) =
+        SidebarLayout.foldSections(items, { it.startsWith("#") }, { it in folded })
+
+    @Test
+    fun foldedSection_keepsItsHeaderAndEverythingOutsideIt() {
+        val items = listOf("Home", "#FAVORITES", "DCIM", "#LOCATIONS", "SD", null, "Settings")
+        assertEquals(
+            listOf("Home", "#FAVORITES", "#LOCATIONS", "SD", null, "Settings"),
+            fold(items, "#FAVORITES")
+        )
+        assertEquals(
+            listOf("Home", "#FAVORITES", "DCIM", "#LOCATIONS", null, "Settings"),
+            fold(items, "#LOCATIONS")
+        )
+        assertEquals(items, fold(items))
+    }
 }

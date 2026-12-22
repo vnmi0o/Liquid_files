@@ -4,4 +4,9 @@
 <resources>
     <string name="pref_key_visited_folders">key_visited_folders</string>
     <string name="pref_key_favorite_folders">key_favorite_folders</string>
+    <string name="pref_key_liquid_glass">key_liquid_glass</string>
+    <bool name="pref_default_value_liquid_glass">true</bool>
+    <string name="pref_key_trash">key_trash</string>
+    <bool name="pref_default_value_trash">false</bool>
+    <string name="pref_key_trash_open">key_trash_open</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.util.getQuantityString
@@ -26,6 +27,14 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
         get() = requireParentFragment() as Listener
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        // Decided once, here: what the message says is exactly what the button does.
+        val trashable = TrashManager.findTrashable(args.files.map { it.path })
+        if (trashable.isNotEmpty()) {
+            return createTrashDialog(
+                args.files.filterTo(FileItemSet()) { it.path in trashable },
+                args.files.filterTo(FileItemSet()) { it.path !in trashable }
+            )
+        }
         val files = args.files
         val message = if (files.size == 1) {
             val file = files.single()
@@ -46,7 +55,13 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
             getQuantityString(messageRes, files.size, files.size)
         }
         return MaterialAlertDialogBuilder(requireContext(), theme)
-            .setMessage(message)
+            .setMessage(
+                if (TrashManager.isEnabled) {
+                    "$message\n\n${getString(R.string.lf_trash_delete_unavailable)}"
+                } else {
+                    message
+                }
+            )
             .setPositiveButton(R.string.delete) { _, _ -> listener.deleteFiles(files) }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
@@ -54,6 +69,42 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
                 setOnShowListener {
                     getButton(AlertDialog.BUTTON_POSITIVE)
                         ?.setTextColor(context.getColor(R.color.lf_destructive))
+                }
+            }
+    }
+
+    private fun createTrashDialog(trashFiles: FileItemSet, deleteFiles: FileItemSet): Dialog {
+        val deletesAny = deleteFiles.isNotEmpty()
+        val question = trashFiles.singleOrNull()
+            ?.let { getString(R.string.lf_trash_move_message_format, it.name) }
+            ?: getQuantityString(
+                R.plurals.lf_trash_move_message_multiple_format, trashFiles.size, trashFiles.size
+            )
+        val detail = if (deletesAny) {
+            getQuantityString(
+                R.plurals.lf_trash_delete_rest_format, deleteFiles.size, deleteFiles.size
+            )
+        } else {
+            getString(R.string.lf_trash_move_detail)
+        }
+        return MaterialAlertDialogBuilder(requireContext(), theme)
+            .setMessage("$question\n\n$detail")
+            .setPositiveButton(
+                if (deletesAny) R.string.lf_trash_move_and_delete else R.string.lf_trash_move
+            ) { _, _ ->
+                listener.trashFiles(trashFiles)
+                if (deletesAny) {
+                    listener.deleteFiles(deleteFiles)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .apply {
+                setOnShowListener {
+                    if (deletesAny) {
+                        getButton(AlertDialog.BUTTON_POSITIVE)
+                            ?.setTextColor(context.getColor(R.color.lf_destructive))
+                    }
                 }
             }
     }
@@ -69,5 +120,6 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
 
     interface Listener {
         fun deleteFiles(files: FileItemSet)
+        fun trashFiles(files: FileItemSet)
     }
 }

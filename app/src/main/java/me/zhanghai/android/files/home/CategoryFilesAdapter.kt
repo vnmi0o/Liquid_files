@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.home
 
+import android.content.Context
 import android.os.Environment
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -21,6 +22,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.MediaFileRow
 import me.zhanghai.android.files.adaptive.RecentPaths
 import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
@@ -31,6 +33,12 @@ internal sealed class CategoryItem {
     data class Entry(val file: MediaFileRow) : CategoryItem()
 }
 
+internal fun formatMonth(context: Context, millis: Long): String =
+    DateUtils.formatDateTime(
+        context, millis,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_SHOW_YEAR
+    )
+
 /** Thumbnail cells with month headers when [isGrid], otherwise rows like the Files list. */
 internal class CategoryFilesAdapter(
     private val category: StorageCategory,
@@ -38,6 +46,14 @@ internal class CategoryFilesAdapter(
     private val onClick: (MediaFileRow) -> Unit,
     private val onLongClick: (View, MediaFileRow) -> Unit
 ) : ListAdapter<CategoryItem, RecyclerView.ViewHolder>(ItemDiff) {
+
+    /** The month of the item at [position], which the fast scroller shows while dragged. */
+    fun monthLabel(context: Context, position: Int): String? =
+        when (val item = currentList.getOrNull(position)) {
+            is CategoryItem.Month -> item.label
+            is CategoryItem.Entry -> formatMonth(context, item.file.modifiedMillis)
+            null -> null
+        }
 
     override fun getItemViewType(position: Int): Int =
         when {
@@ -81,9 +97,16 @@ internal class CategoryFilesAdapter(
         } else {
             ""
         }
+        // Images and videos follow one rule: the date is in the month header, and a cell only says
+        // what its still picture cannot.
         val badge = view.findViewById<TextView>(R.id.mediaBadge)
-        badge.isVisible = mimeType.isVideo
-        badge.text = "\u25B6 $duration".trim()
+        val isGif = mimeType == MimeType.IMAGE_GIF
+        badge.isVisible = mimeType.isVideo || isGif
+        badge.text = if (isGif) {
+            view.context.getString(R.string.category_badge_gif)
+        } else {
+            "\u25B6 $duration".trim()
+        }
         val name = RecentPaths.name(file.path)
         view.contentDescription =
             if (mimeType.isVideo && duration.isNotEmpty()) "$name, $duration" else name
@@ -97,9 +120,14 @@ internal class CategoryFilesAdapter(
             file.path, storageRoot, context.getString(R.string.shell_internal_storage)
         )
         view.findViewById<TextView>(R.id.recentName).text = RecentPaths.name(file.path)
+        val date = DateUtils.formatDateTime(
+            context, file.modifiedMillis,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+        )
+        // The folder goes last: it is the part that can be cut short.
         view.findViewById<TextView>(R.id.recentSubtitle).text = context.getString(
-            R.string.shell_recent_subtitle, folder,
-            file.sizeBytes.asFileSize().formatHumanReadable(context)
+            R.string.category_row_subtitle, date,
+            file.sizeBytes.asFileSize().formatHumanReadable(context), folder
         )
         val mimeType = MimeType.guessFromPath(file.path)
         val icon = view.findViewById<ImageView>(R.id.recentIcon)
@@ -112,7 +140,14 @@ internal class CategoryFilesAdapter(
     }
 
     private fun bindIcon(icon: ImageView, mimeType: MimeType) {
-        icon.setImageResource(mimeType.iconRes)
+        // App bundles have no type of their own, so they would get the blank page icon.
+        icon.setImageResource(
+            if (category == StorageCategory.INSTALLERS) {
+                MimeTypeIcon.APK.resourceId
+            } else {
+                mimeType.iconRes
+            }
+        )
         icon.setColorFilter(ContextCompat.getColor(icon.context, CategoryColors.colorRes(category)))
     }
 

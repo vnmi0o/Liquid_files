@@ -9,9 +9,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -148,6 +150,14 @@ class HomeFragment : Fragment() {
     private fun bindStorage() {
         val snapshot = snapshot
         categories.removeAllViews()
+        (categories as? GridLayout)?.let {
+            // Large text needs wider tiles.
+            it.columnCount = if (resources.configuration.fontScale >= LARGE_FONT_SCALE) {
+                2
+            } else {
+                resources.getInteger(R.integer.home_category_columns)
+            }
+        }
         if (snapshot == null) {
             bindUpdated()
             return
@@ -171,6 +181,10 @@ class HomeFragment : Fragment() {
         val largest = bytes.maxOrNull() ?: 0L
         val inflater = LayoutInflater.from(context)
         order.forEachIndexed { index, category ->
+            if (category == StorageCategory.INSTALLERS) {
+                // Beside Documents, as in other file managers.
+                addDownloads(inflater)
+            }
             if (category == StorageCategory.OTHER && bytes[index] == 0L) {
                 return@forEachIndexed
             }
@@ -197,16 +211,53 @@ class HomeFragment : Fragment() {
         bindUpdated()
     }
 
+    /**
+     * The Downloads folder. It has no size or bar: its files are already counted under their own
+     * kinds.
+     */
+    private fun addDownloads(inflater: LayoutInflater) {
+        val row = inflater.inflate(R.layout.home_category_item, categories, false) as LinearLayout
+        row.findViewById<ImageView>(R.id.categoryIcon).apply {
+            setImageResource(R.drawable.download_icon_white_24dp)
+            setColorFilter(ContextCompat.getColor(context, R.color.lf_category_downloads))
+        }
+        row.findViewById<TextView>(R.id.categoryName)
+            .setText(R.string.navigation_standard_directory_downloads)
+        row.findViewById<View>(R.id.categorySize).isVisible = false
+        row.findViewById<View>(R.id.categoryBar).isVisible = false
+        if (categories !is GridLayout) {
+            // Without its bar the phone row would be shorter than a finger.
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.minimumHeight =
+                resources.getDimensionPixelSize(R.dimen.lf_home_category_row_height)
+        }
+        row.setOnClickListener {
+            @Suppress("DEPRECATION")
+            val downloads = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS
+            )
+            host.navigateTo(Paths.get(downloads.path))
+        }
+        categories.addView(row)
+    }
+
     private fun bindUpdated() {
         val snapshot = snapshot
         updatedText.isVisible = snapshot != null || refreshing
         updatedText.text = if (refreshing) {
             getString(R.string.home_updating)
         } else if (snapshot != null) {
-            val ago = DateUtils.getRelativeTimeSpanString(
-                snapshot.scannedAtMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
-            )
-            getString(R.string.home_updated, ago)
+            val now = System.currentTimeMillis()
+            if (now - snapshot.scannedAtMillis < DateUtils.MINUTE_IN_MILLIS) {
+                getString(R.string.home_updated_just_now)
+            } else {
+                getString(
+                    R.string.home_updated,
+                    DateUtils.getRelativeTimeSpanString(
+                        snapshot.scannedAtMillis, now, DateUtils.MINUTE_IN_MILLIS
+                    )
+                )
+            }
         } else {
             ""
         }
@@ -235,7 +286,7 @@ class HomeFragment : Fragment() {
                 continue
             }
             val row = inflater.inflate(R.layout.home_location_item, card ?: locations, false)
-            row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(item.getIconOrNull(context))
+            row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(item.getIconOrNull(context)?.let { item.getTileIcon(context) })
             row.findViewById<TextView>(R.id.locationName).text = item.getTitle(context)
             row.findViewById<TextView>(R.id.locationSubtitle).apply {
                 val subtitle = item.getSubtitle(context)
@@ -342,6 +393,7 @@ class HomeFragment : Fragment() {
             StorageCategory.VIDEOS -> MimeTypeIcon.VIDEO
             StorageCategory.AUDIO -> MimeTypeIcon.AUDIO
             StorageCategory.DOCUMENTS -> MimeTypeIcon.DOCUMENT
+            StorageCategory.INSTALLERS -> MimeTypeIcon.APK
             StorageCategory.ARCHIVES -> MimeTypeIcon.ARCHIVE
             StorageCategory.APPS -> MimeTypeIcon.APK
             StorageCategory.OTHER -> MimeTypeIcon.GENERIC
@@ -353,8 +405,13 @@ class HomeFragment : Fragment() {
             StorageCategory.VIDEOS -> R.string.home_category_videos
             StorageCategory.AUDIO -> R.string.home_category_audio
             StorageCategory.DOCUMENTS -> R.string.home_category_documents
+            StorageCategory.INSTALLERS -> R.string.home_category_installers
             StorageCategory.ARCHIVES -> R.string.home_category_archives
             StorageCategory.APPS -> R.string.home_category_apps
             StorageCategory.OTHER -> R.string.home_category_other
         }
+
+    private companion object {
+        const val LARGE_FONT_SCALE = 1.5f
+    }
 }

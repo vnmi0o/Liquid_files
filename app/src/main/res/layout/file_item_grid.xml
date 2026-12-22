@@ -136,4 +136,24 @@
         android:paddingTop="6dp"
         android:paddingEnd="@dimen/screen_edge_margin"
         android:textAppearance="?textAppearanceListItemSecondary" />
+
+    <!-- Search results only: the folder the result is in. -->
+    <TextView
+        android:id="@+id/locationText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="-4dp"
+        android:layout_marginBottom="@dimen/screen_edge_margin_minus_8dp"
+        android:drawablePadding="4dp"
+        android:duplicateParentState="true"
+        android:ellipsize="middle"
+        android:paddingStart="@dimen/screen_edge_margin_minus_8dp"
+        android:paddingEnd="@dimen/screen_edge_margin_minus_8dp"
+        android:singleLine="true"
+        android:textAppearance="?textAppearanceListItemSecondary"
+        android:textColor="?android:textColorSecondary"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:drawableStartCompat="@drawable/lf_location_folder_icon" />
 </me.zhanghai.android.files.ui.CheckableForegroundLinearLayout>

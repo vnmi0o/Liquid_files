@@ -29,6 +29,8 @@ import me.zhanghai.android.files.storage.AddStorageDialogActivity
 import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.storage.StorageVolumeListLiveData
+import me.zhanghai.android.files.trash.TrashActivity
+import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.isMounted
 import me.zhanghai.android.files.util.putArgs
@@ -46,31 +48,33 @@ val navigationItems: List<NavigationItem?>
                     // Non-primary volumes are only writable with MANAGE_EXTERNAL_STORAGE (R+).
                     addAll(storageVolumeItems)
                 }
+                if (TrashManager.isReachable) {
+                    add(TrashItem())
+                }
                 add(AddStorageItem())
             },
             menu = menuItems
         ) { section ->
             when (section) {
                 SidebarSection.FAVORITES ->
-                    SectionHeaderItem(
-                        R.string.navigation_section_favorites, R.drawable.star_icon_white_24dp
-                    )
+                    SectionHeaderItem(section, R.string.navigation_section_favorites)
                 SidebarSection.PINNED ->
-                    SectionHeaderItem(
-                        R.string.navigation_section_pinned, R.drawable.pin_icon_white_24dp
-                    )
+                    SectionHeaderItem(section, R.string.navigation_section_pinned)
                 SidebarSection.LOCATIONS ->
-                    SectionHeaderItem(
-                        R.string.navigation_section_locations, R.drawable.device_icon_white_24dp
-                    )
+                    SectionHeaderItem(section, R.string.navigation_section_locations)
             }
         }
 
 private class SectionHeaderItem(
-    @StringRes private val titleRes: Int,
-    @DrawableRes override val iconRes: Int?
+    section: SidebarSection,
+    @StringRes private val titleRes: Int
 ) : NavigationItem() {
     override val id: Long = -titleRes.toLong()
+
+    @DrawableRes
+    override val iconRes: Int? = null
+
+    override val sectionKey: String = section.name
 
     override val isHeader: Boolean
         get() = true
@@ -202,6 +206,19 @@ private fun getStorageSubtitle(linuxPath: String, context: Context): String? {
     return context.getString(
         R.string.navigation_storage_subtitle_format, freeSpaceString, totalSpaceString
     )
+}
+
+private class TrashItem : NavigationItem() {
+    override val id: Long = R.string.lf_trash_title.toLong()
+
+    @DrawableRes
+    override val iconRes: Int = R.drawable.delete_icon_control_normal_24dp
+
+    override fun getTitle(context: Context): String = context.getString(R.string.lf_trash_title)
+
+    override fun onClick(listener: Listener) {
+        listener.launchIntent(TrashActivity::class.createIntent())
+    }
 }
 
 private class AddStorageItem : NavigationItem() {

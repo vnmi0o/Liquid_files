@@ -43,6 +43,20 @@ class CategoryClassifierTest {
     }
 
     @Test
+    fun installers_areRecognisedByNameWhateverTheType() {
+        for (path in listOf("/a/x.apk", "/a/x.APKS", "/a/x.xapk", "/a/x.apkm")) {
+            assertEquals(
+                StorageCategory.INSTALLERS, CategoryClassifier.classify("application/zip", path)
+            )
+            assertEquals(StorageCategory.INSTALLERS, CategoryClassifier.classify(null, path))
+        }
+        assertEquals(
+            StorageCategory.ARCHIVES, CategoryClassifier.classify("application/zip", "/a/apk.zip")
+        )
+        assertNull(CategoryClassifier.classify(null, "/a/apk"))
+    }
+
+    @Test
     fun unknownOrMissing_hasNoCategory() {
         assertNull(classify(null))
         assertNull(classify(""))

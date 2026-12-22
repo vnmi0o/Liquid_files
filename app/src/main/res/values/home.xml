@@ -2,4 +2,5 @@
 
 <resources>
     <integer name="home_category_columns">2</integer>
+    <dimen name="home_side_label_top">20dp</dimen>
 </resources>

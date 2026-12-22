@@ -12,6 +12,7 @@ enum class StorageCategory {
     VIDEOS,
     AUDIO,
     DOCUMENTS,
+    INSTALLERS,
     ARCHIVES,
     APPS,
     OTHER
@@ -22,7 +23,7 @@ data class Arc(val startDegrees: Float, val sweepDegrees: Float)
 object StorageMath {
     private val mediaCategories = listOf(
         StorageCategory.IMAGES, StorageCategory.VIDEOS, StorageCategory.AUDIO,
-        StorageCategory.DOCUMENTS, StorageCategory.ARCHIVES
+        StorageCategory.DOCUMENTS, StorageCategory.INSTALLERS, StorageCategory.ARCHIVES
     )
 
     fun usedBytes(total: Long, free: Long): Long = (total - free).coerceIn(0, total.coerceAtLeast(0))

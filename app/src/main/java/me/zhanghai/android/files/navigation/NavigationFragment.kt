@@ -6,12 +6,14 @@
 package me.zhanghai.android.files.navigation
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import java8.nio.file.Path
 import me.zhanghai.android.files.R
@@ -22,6 +24,8 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
     private lateinit var binding: NavigationFragmentBinding
 
     private lateinit var adapter: NavigationListAdapter
+
+    private var items: List<NavigationItem?> = emptyList()
 
     lateinit var listener: Listener
 
@@ -42,7 +46,7 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         //binding.recyclerView.setItemAnimator(new NoChangeAnimationItemAnimator())
         val context = requireContext()
         binding.recyclerView.layoutManager = LinearLayoutManager(context)
-        adapter = NavigationListAdapter(this, context)
+        adapter = NavigationListAdapter(this, ::toggleSection)
         binding.recyclerView.adapter = adapter
 
         val viewLifecycleOwner = viewLifecycleOwner
@@ -51,8 +55,35 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
     }
 
     private fun onNavigationItemsChanged(navigationItems: List<NavigationItem?>) {
-        adapter.replace(destinationItems + navigationItems)
+        items = destinationItems + navigationItems
+        showItems()
     }
+
+    private fun showItems() {
+        val folded = foldedSections
+        adapter.show(
+            SidebarLayout.foldSections(items, { it.isHeader }, { it.sectionKey in folded }), folded
+        )
+    }
+
+    private fun toggleSection(header: NavigationItem) {
+        val key = header.sectionKey ?: return
+        val folded = foldedSections
+        foldedSections = if (key in folded) folded - key else folded + key
+        showItems()
+    }
+
+    private var foldedSections: Set<String>
+        get() = preferences.getStringSet(foldedSectionsKey, null)?.toSet() ?: emptySet()
+        set(value) {
+            preferences.edit().putStringSet(foldedSectionsKey, value).apply()
+        }
+
+    private val preferences: SharedPreferences
+        get() = PreferenceManager.getDefaultSharedPreferences(requireContext())
+
+    private val foldedSectionsKey: String
+        get() = getString(R.string.pref_key_sidebar_collapsed_sections)
 
     private val destinationItems: List<NavigationItem>
         get() =

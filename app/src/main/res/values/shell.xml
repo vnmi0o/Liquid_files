@@ -45,6 +45,7 @@
     <string name="home_empty">Nothing here yet</string>
     <string name="home_of_total">of %1$s</string>
     <string name="home_updated">Updated %1$s</string>
+    <string name="home_updated_just_now">Updated just now</string>
     <string name="home_updating">Updating…</string>
     <string name="home_refresh">Refresh storage numbers</string>
     <string name="home_categories">Categories</string>

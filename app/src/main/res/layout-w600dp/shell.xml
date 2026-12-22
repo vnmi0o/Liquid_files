@@ -27,5 +27,12 @@
         android:id="@+id/shellNav"
         android:layout_width="@dimen/shell_sidebar_width"
         android:layout_height="match_parent"
-        android:background="?colorSurface" />
+        android:background="@color/sidebar_background">
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="@color/ios_separator" />
+    </me.zhanghai.android.files.ui.NavigationFrameLayout>
 </FrameLayout>

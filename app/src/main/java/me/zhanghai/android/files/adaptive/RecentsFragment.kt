@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.DateUtils
@@ -36,6 +37,8 @@ import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
+import me.zhanghai.android.files.home.CategoryDividerDecoration
+import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.navigation.NavigationFragment
@@ -69,6 +72,7 @@ class RecentsFragment : Fragment() {
         emptyText = view.findViewById(R.id.recentsEmpty)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        list.addItemDecoration(CategoryDividerDecoration(requireContext()))
         BounceOverscroll.attach(list, followers = listOf(emptyText))
         viewModel.mode.observe(viewLifecycleOwner) { adapter.setMode(it) }
         viewModel.entries.observe(viewLifecycleOwner) {
@@ -228,11 +232,22 @@ internal class RecentsAdapter(
             } else {
                 context.getString(R.string.shell_recent_subtitle, parent, time)
             }
-            val mimeType = MimeType.guessFromPath(entry.path)
-            icon.setImageResource(
-                if (entry.isDirectory) R.drawable.directory_icon_white_24dp else mimeType.iconRes
-            )
-            val color = if (entry.isDirectory) null else CategoryColors.colorForMime(context, mimeType.value)
+            val mimeType = if (entry.isDirectory) {
+                MimeType.DIRECTORY
+            } else {
+                MimeType.guessFromPath(entry.path)
+            }
+            icon.setImageResource(mimeType.iconRes)
+            // The same icons and colours as the Files list.
+            val color = if (entry.isDirectory) {
+                FolderTint.soften(
+                    MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorPrimary),
+                    (context.resources.configuration.uiMode and
+                        Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                )
+            } else {
+                CategoryColors.colorForMime(context, mimeType.value)
+            }
             if (color != null) icon.setColorFilter(color) else icon.clearColorFilter()
             icon.isVisible = true
             thumbnail.clipToOutline = true

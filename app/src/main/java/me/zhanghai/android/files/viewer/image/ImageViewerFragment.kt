@@ -23,6 +23,7 @@ import dev.chrisbanes.insetter.applySystemWindowInsetsToPadding
 import java8.nio.file.Path
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.WriteWith
+import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.ImageViewerFragmentBinding
 import me.zhanghai.android.files.file.fileProviderUri
@@ -161,12 +162,16 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
     }
 
     override fun delete(path: Path) {
-        try {
-            path.delete()
-        } catch (e: IOException) {
-            e.printStackTrace()
-            showToast(e.toString())
-            return
+        if (TrashManager.canTrash(path)) {
+            TrashManager.moveToTrash(listOf(path))
+        } else {
+            try {
+                path.delete()
+            } catch (e: IOException) {
+                e.printStackTrace()
+                showToast(e.toString())
+                return
+            }
         }
         paths.removeAll(listOf(path))
         if (paths.isEmpty()) {

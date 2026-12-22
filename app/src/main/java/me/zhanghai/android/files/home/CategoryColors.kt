@@ -19,6 +19,7 @@ object CategoryColors {
             StorageCategory.VIDEOS -> R.color.ios_accent_purple
             StorageCategory.AUDIO -> R.color.ios_accent_pink
             StorageCategory.DOCUMENTS -> R.color.ios_accent_green
+            StorageCategory.INSTALLERS -> R.color.lf_category_installers
             StorageCategory.ARCHIVES -> R.color.ios_accent_teal
             StorageCategory.APPS -> R.color.ios_category_apps
             StorageCategory.OTHER -> R.color.ios_category_other

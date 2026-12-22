@@ -23,7 +23,6 @@ import me.zhanghai.android.files.R
 /** Draws the rows between two category headers as one rounded, inset card. */
 class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
     private val density = context.resources.displayMetrics.density
-    private val inset = (16 * density).toInt()
     private val radius = 18 * density
     private val dividerInset = 16 * density
     private val gradient = LinearGradient(
@@ -47,6 +46,7 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
     override fun getItemOffsets(
         outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State
     ) {
+        val inset = columnInset(parent.width, density)
         outRect.left = inset
         outRect.right = inset
     }
@@ -54,6 +54,7 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
     override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
         val adapter = parent.adapter as? PreferenceGroupAdapter ?: return
         val count = adapter.itemCount
+        val inset = columnInset(parent.width, density)
         var runTop = 0f
         var runBottom = 0f
         var inRun = false
@@ -115,5 +116,14 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
         titleBounds.set(0, 0, title.width, title.height)
         row.offsetDescendantRectToMyCoords(title, titleBounds)
         return titleBounds.left.toFloat()
+    }
+
+    companion object {
+        private const val MIN_INSET_DP = 16
+        private const val MAX_COLUMN_DP = 640
+
+        /** The side margin that keeps the cards a readable, centred column on wide windows. */
+        fun columnInset(width: Int, density: Float): Int =
+            ((width - MAX_COLUMN_DP * density) / 2).coerceAtLeast(MIN_INSET_DP * density).toInt()
     }
 }

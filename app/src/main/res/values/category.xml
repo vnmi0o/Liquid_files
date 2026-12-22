@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <dimen name="category_cell_target">112dp</dimen>
+    <dimen name="category_list_max_width">720dp</dimen>
+
+    <string name="category_row_subtitle">%1$s · %2$s · %3$s</string>
+    <string name="category_badge_gif" translatable="false">GIF</string>
+</resources>

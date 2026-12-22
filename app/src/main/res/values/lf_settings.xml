@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <item name="preference_choice_icon" type="id" />
+
+    <string name="lf_settings_appearance">Appearance</string>
+    <string name="lf_settings_file_list">File list</string>
+    <string name="lf_settings_folders">Folders</string>
+    <string name="lf_settings_advanced">Advanced</string>
+    <string name="lf_settings_liquid_glass_title">Liquid glass</string>
+    <string name="lf_settings_liquid_glass_summary">See-through bars, buttons and menus. Turn off for solid ones.</string>
+</resources>

@@ -61,7 +61,13 @@ object GlassFab {
                 View(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(ColorUtils.setAlphaComponent(primary, FILL_ALPHA))
+                        setColor(
+                            if (GlassStyle.isEnabled) {
+                                ColorUtils.setAlphaComponent(primary, FILL_ALPHA)
+                            } else {
+                                primary
+                            }
+                        )
                     }
                 },
                 FrameLayout.LayoutParams(

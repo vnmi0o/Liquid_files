@@ -5,34 +5,35 @@
   ~ All Rights Reserved.
   -->
 
+<!-- The same measurements as file_item_list, so Recents and the category lists match Files. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="64dp"
+    android:minHeight="@dimen/two_line_list_item_height"
     android:foreground="?selectableItemBackground"
     android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="@dimen/screen_edge_margin"
-    android:paddingEnd="@dimen/screen_edge_margin">
+    android:orientation="horizontal">
 
     <FrameLayout
-        android:layout_width="40dp"
-        android:layout_height="40dp">
+        android:layout_width="@dimen/touch_target_size"
+        android:layout_height="@dimen/touch_target_size"
+        android:layout_marginStart="@dimen/screen_edge_margin_minus_4dp"
+        android:layout_marginEnd="@dimen/content_start_from_screen_edge_margin_minus_44dp"
+        android:padding="@dimen/touch_target_large_icon_padding">
 
         <ImageView
             android:id="@+id/recentIcon"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="@dimen/icon_size"
+            android:layout_height="@dimen/icon_size"
             android:layout_gravity="center"
             android:importantForAccessibility="no"
-            app:tint="?colorControlNormal"
-            xmlns:app="http://schemas.android.com/apk/res-auto" />
+            android:scaleType="centerCrop" />
 
         <ImageView
             android:id="@+id/recentThumbnail"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="@dimen/large_icon_size"
+            android:layout_height="@dimen/large_icon_size"
             android:background="@drawable/media_thumbnail_clip"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop"
@@ -42,11 +43,11 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
+        android:layout_marginEnd="@dimen/screen_edge_margin"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:id="@+id/recentName"
@@ -54,8 +55,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:singleLine="true"
-            android:textAppearance="@style/TextAppearance.LiquidFiles.Body"
-            android:textColor="?android:textColorPrimary" />
+            android:textAppearance="?textAppearanceListItem" />
 
         <TextView
             android:id="@+id/recentSubtitle"
@@ -63,7 +63,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="@style/TextAppearance.LiquidFiles.Subhead"
+            android:textAppearance="?textAppearanceListItemSecondary"
             android:textColor="?android:textColorSecondary" />
     </LinearLayout>
 </LinearLayout>

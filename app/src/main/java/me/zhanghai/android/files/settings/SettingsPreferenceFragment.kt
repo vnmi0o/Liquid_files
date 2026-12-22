@@ -9,28 +9,40 @@ import android.animation.AnimatorInflater
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import androidx.annotation.ColorRes
 import androidx.core.view.updatePadding
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.GlassStyle
+import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
+import me.zhanghai.android.files.theme.custom.ThemeColorPreference
 import me.zhanghai.android.files.theme.night.NightMode
 import me.zhanghai.android.files.theme.night.NightModeHelper
+import me.zhanghai.android.files.trash.TrashActivity
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.BounceOverscroll
+import me.zhanghai.android.files.ui.IconTileDrawable
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
+import me.zhanghai.android.files.util.createIntent
 
 class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     private lateinit var localePreference: LocalePreference
 
+    private val glassEnabled by lazy { GlassStyle.isEnabled }
+
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.settings)
-        wrapTitles(preferenceScreen)
+        styleRows(preferenceScreen)
 
         preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_material_design_3))
             ?.isVisible = false
+        preferenceScreen.findPreference<Preference>(getString(R.string.pref_key_trash_open))
+            ?.intent = TrashActivity::class.createIntent()
         localePreference = preferenceScreen.findPreference(getString(R.string.pref_key_locale))!!
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             localePreference.setApplicationLocalesPre33 = { locales ->
@@ -40,15 +52,52 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         }
     }
 
-    private fun wrapTitles(group: PreferenceGroup) {
+    private fun styleRows(group: PreferenceGroup) {
+        val context = requireContext()
         for (index in 0 until group.preferenceCount) {
             val preference = group.getPreference(index)
             preference.isSingleLineTitle = false
             if (preference is PreferenceGroup) {
-                wrapTitles(preference)
+                styleRows(preference)
+                continue
+            }
+            preference.icon?.let {
+                preference.icon =
+                    IconTileDrawable(context, it, context.getColorCompat(iconColorRes(preference)))
+            }
+            if (preference.widgetLayoutResource == 0) {
+                preference.widgetLayoutResource =
+                    if (preference is ListPreference && preference.intent == null) {
+                        R.layout.preference_widget_choice
+                    } else {
+                        R.layout.preference_widget_chevron
+                    }
             }
         }
     }
+
+    @ColorRes
+    private fun iconColorRes(preference: Preference): Int =
+        when (preference) {
+            is LocalePreference -> R.color.tile_blue
+            is ThemeColorPreference -> R.color.tile_pink
+            is DefaultDirectoryPreference -> R.color.tile_blue
+            is StoragesPreference -> R.color.tile_indigo
+            is StandardDirectoriesPreference -> R.color.tile_teal
+            is BookmarkDirectoriesPreference -> R.color.tile_red
+            is CharsetPreference -> R.color.tile_teal
+            else -> when (preference.key) {
+                getString(R.string.pref_key_night_mode) -> R.color.tile_indigo
+                getString(R.string.pref_key_liquid_glass) -> R.color.tile_blue
+                getString(R.string.pref_key_trash) -> R.color.tile_red
+                getString(R.string.pref_key_file_list_animation) -> R.color.tile_green
+                getString(R.string.pref_key_file_name_ellipsize) -> R.color.tile_orange
+                getString(R.string.pref_key_read_remote_files_for_thumbnail) -> R.color.tile_purple
+                getString(R.string.pref_key_show_pdf_thumbnail_pre_28) -> R.color.tile_red
+                getString(R.string.pref_key_open_apk_default_action) -> R.color.tile_green
+                else -> R.color.tile_grey
+            }
+        }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -121,6 +170,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         Settings.MATERIAL_DESIGN_3.observe(viewLifecycleOwner, this::onMaterialDesign3Changed)
         Settings.NIGHT_MODE.observe(viewLifecycleOwner, this::onNightModeChanged)
         Settings.BLACK_NIGHT_MODE.observe(viewLifecycleOwner, this::onBlackNightModeChanged)
+        GlassStyle.setting.observe(viewLifecycleOwner, this::onLiquidGlassChanged)
+    }
+
+    private fun onLiquidGlassChanged(isLiquidGlass: Boolean) {
+        if (GlassStyle.isEnabled != glassEnabled) {
+            (requireActivity() as SettingsActivity).onGlassChanged()
+        }
     }
 
     private fun onThemeColorChanged(themeColor: ThemeColor) {

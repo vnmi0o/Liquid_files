@@ -10,30 +10,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory
-        android:title="@string/settings_interface_title"
+        android:title="@string/lf_settings_appearance"
         app:layout="@layout/preference_category_ios"
         app:pref_categoryColor="@color/ios_label_secondary">
 
-        <me.zhanghai.android.files.settings.LocalePreference
-            android:key="@string/pref_key_locale"
-            android:icon="@drawable/ic_settings_globe"
-            android:title="@string/settings_locale_title" />
-
-        <me.zhanghai.android.files.theme.custom.ThemeColorPreference
-            android:key="@string/pref_key_theme_color"
-            android:icon="@drawable/ic_settings_palette"
-            android:title="@string/settings_theme_color_title"
-            android:defaultValue="@string/pref_default_value_theme_color"
-            android:dependency="@string/pref_key_material_design_3"
-            android:summary="@string/settings_theme_color_summary" />
-
-        <SwitchPreferenceCompat
-            android:key="@string/pref_key_material_design_3"
-            android:title="@string/settings_material_design_3_title"
-            android:defaultValue="@bool/pref_default_value_material_design_3"
-            android:disableDependentsState="true" />
-
-        <rikka.preference.SimpleMenuPreference
+        <ListPreference
             android:key="@string/pref_key_night_mode"
             android:icon="@drawable/ic_settings_moon"
             android:title="@string/settings_night_mode_title"
@@ -49,12 +30,38 @@
             android:defaultValue="@bool/pref_default_value_black_night_mode" />
 
         <SwitchPreferenceCompat
-            android:key="@string/pref_key_file_list_animation"
-            android:icon="@drawable/ic_settings_play"
-            android:title="@string/settings_file_list_animation_title"
-            android:defaultValue="@bool/pref_default_value_file_list_animation" />
+            android:key="@string/pref_key_liquid_glass"
+            android:icon="@drawable/ic_settings_glass"
+            android:title="@string/lf_settings_liquid_glass_title"
+            android:defaultValue="@bool/pref_default_value_liquid_glass"
+            android:summary="@string/lf_settings_liquid_glass_summary" />
 
-        <rikka.preference.SimpleMenuPreference
+        <me.zhanghai.android.files.theme.custom.ThemeColorPreference
+            android:key="@string/pref_key_theme_color"
+            android:icon="@drawable/ic_settings_palette"
+            android:title="@string/settings_theme_color_title"
+            android:defaultValue="@string/pref_default_value_theme_color"
+            android:dependency="@string/pref_key_material_design_3"
+            android:summary="@string/settings_theme_color_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_material_design_3"
+            android:title="@string/settings_material_design_3_title"
+            android:defaultValue="@bool/pref_default_value_material_design_3"
+            android:disableDependentsState="true" />
+
+        <me.zhanghai.android.files.settings.LocalePreference
+            android:key="@string/pref_key_locale"
+            android:icon="@drawable/ic_settings_globe"
+            android:title="@string/settings_locale_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/lf_settings_file_list"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <ListPreference
             android:key="@string/pref_key_file_name_ellipsize"
             android:icon="@drawable/ic_settings_text"
             android:title="@string/settings_file_name_ellipsize_title"
@@ -62,10 +69,30 @@
             android:entries="@array/settings_file_name_ellipsize_entries"
             android:entryValues="@array/pref_entry_values_file_name_ellipsize"
             app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_file_list_animation"
+            android:icon="@drawable/ic_settings_play"
+            android:title="@string/settings_file_list_animation_title"
+            android:defaultValue="@bool/pref_default_value_file_list_animation" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_read_remote_files_for_thumbnail"
+            android:icon="@drawable/ic_settings_image"
+            android:title="@string/settings_read_remote_files_for_thumbnail_title"
+            android:defaultValue="@bool/pref_default_value_read_remote_files_for_thumbnail" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_show_pdf_thumbnail_pre_28"
+            android:icon="@drawable/ic_settings_file"
+            android:title="@string/settings_show_pdf_thumbnail_pre_28_title"
+            android:defaultValue="@bool/pref_default_value_show_pdf_thumbnail_pre_28"
+            android:summary="@string/settings_show_pdf_thumbnail_pre_28_summary"
+            app:isPreferenceVisible="@bool/pref_visible_show_pdf_thumbnail_pre_28" />
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:title="@string/settings_behavior_title"
+        android:title="@string/lf_settings_folders"
         app:layout="@layout/preference_category_ios"
         app:pref_categoryColor="@color/ios_label_secondary">
 
@@ -89,14 +116,38 @@
             android:icon="@drawable/ic_settings_bookmark"
             android:title="@string/settings_bookmark_directories_title"
             android:summary="@string/settings_bookmark_directories_summary_empty" />
+    </PreferenceCategory>
 
-        <me.zhanghai.android.files.settings.RootStrategyPreference
-            android:key="@string/pref_key_root_strategy"
-            android:icon="@drawable/ic_settings_lock"
-            android:title="@string/settings_root_strategy_title"
-            android:defaultValue="@string/pref_default_value_root_strategy"
-            android:entries="@array/settings_root_strategy_entries"
-            android:entryValues="@array/pref_entry_values_root_strategy"
+    <PreferenceCategory
+        android:title="@string/lf_trash_title"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_trash"
+            android:icon="@drawable/delete_icon_control_normal_24dp"
+            android:title="@string/lf_settings_trash_title"
+            android:defaultValue="@bool/pref_default_value_trash"
+            android:summary="@string/lf_settings_trash_summary" />
+
+        <Preference
+            android:key="@string/pref_key_trash_open"
+            android:icon="@drawable/ic_settings_folder"
+            android:title="@string/lf_settings_trash_open_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/lf_settings_advanced"
+        app:layout="@layout/preference_category_ios"
+        app:pref_categoryColor="@color/ios_label_secondary">
+
+        <ListPreference
+            android:key="@string/pref_key_open_apk_default_action"
+            android:icon="@drawable/ic_settings_download"
+            android:title="@string/settings_open_apk_default_action_title"
+            android:defaultValue="@string/pref_default_value_open_apk_default_action"
+            android:entries="@array/settings_open_apk_default_action_entries"
+            android:entryValues="@array/pref_entry_values_open_apk_default_action"
             app:useSimpleSummaryProvider="true" />
 
         <me.zhanghai.android.files.settings.CharsetPreference
@@ -106,27 +157,13 @@
             android:defaultValue="@string/pref_default_value_archive_file_name_encoding"
             app:useSimpleSummaryProvider="true" />
 
-        <rikka.preference.SimpleMenuPreference
-            android:key="@string/pref_key_open_apk_default_action"
-            android:icon="@drawable/ic_settings_download"
-            android:title="@string/settings_open_apk_default_action_title"
-            android:defaultValue="@string/pref_default_value_open_apk_default_action"
-            android:entries="@array/settings_open_apk_default_action_entries"
-            android:entryValues="@array/pref_entry_values_open_apk_default_action"
+        <me.zhanghai.android.files.settings.RootStrategyPreference
+            android:key="@string/pref_key_root_strategy"
+            android:icon="@drawable/ic_settings_lock"
+            android:title="@string/settings_root_strategy_title"
+            android:defaultValue="@string/pref_default_value_root_strategy"
+            android:entries="@array/settings_root_strategy_entries"
+            android:entryValues="@array/pref_entry_values_root_strategy"
             app:useSimpleSummaryProvider="true" />
-
-        <SwitchPreferenceCompat
-            android:key="@string/pref_key_show_pdf_thumbnail_pre_28"
-            android:icon="@drawable/ic_settings_file"
-            android:title="@string/settings_show_pdf_thumbnail_pre_28_title"
-            android:defaultValue="@bool/pref_default_value_show_pdf_thumbnail_pre_28"
-            android:summary="@string/settings_show_pdf_thumbnail_pre_28_summary"
-            app:isPreferenceVisible="@bool/pref_visible_show_pdf_thumbnail_pre_28" />
-
-        <SwitchPreferenceCompat
-            android:key="@string/pref_key_read_remote_files_for_thumbnail"
-            android:icon="@drawable/ic_settings_image"
-            android:title="@string/settings_read_remote_files_for_thumbnail_title"
-            android:defaultValue="@bool/pref_default_value_read_remote_files_for_thumbnail" />
     </PreferenceCategory>
 </PreferenceScreen>

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <item name="trash_restore" type="id" />
+    <item name="trash_delete" type="id" />
+
+    <string name="lf_trash_title">Trash</string>
+    <string name="lf_settings_trash_title">Move deleted files to Trash</string>
+    <string name="lf_settings_trash_summary">Files deleted from this device stay in Trash until you empty it. Files on network storage and in archives are still deleted permanently.</string>
+    <string name="lf_settings_trash_open_title">Open Trash</string>
+
+    <string name="lf_trash_move_message_format">Move “%1$s” to Trash?</string>
+    <plurals name="lf_trash_move_message_multiple_format">
+        <item quantity="one">Move %1$,d item to Trash?</item>
+        <item quantity="other">Move %1$,d items to Trash?</item>
+    </plurals>
+    <string name="lf_trash_move_detail">You can restore from Trash. The space is freed when you empty it.</string>
+    <plurals name="lf_trash_delete_rest_format">
+        <item quantity="one">%1$,d other item can\'t be moved to Trash and will be deleted permanently.</item>
+        <item quantity="other">%1$,d other items can\'t be moved to Trash and will be deleted permanently.</item>
+    </plurals>
+    <string name="lf_trash_move">Move to Trash</string>
+    <string name="lf_trash_move_and_delete">Move and delete</string>
+    <string name="lf_trash_delete_unavailable">Trash isn\'t available here. This deletes permanently and can\'t be undone.</string>
+
+    <plurals name="lf_trash_moved_format">
+        <item quantity="one">%1$,d item moved to Trash</item>
+        <item quantity="other">%1$,d items moved to Trash</item>
+    </plurals>
+    <plurals name="lf_trash_move_failed_format">
+        <item quantity="one">%1$,d item couldn\'t be moved to Trash. It was not deleted.</item>
+        <item quantity="other">%1$,d items couldn\'t be moved to Trash. They were not deleted.</item>
+    </plurals>
+    <string name="lf_trash_restored_single_format">Restored “%1$s” to %2$s</string>
+    <plurals name="lf_trash_restored_format">
+        <item quantity="one">%1$,d item restored</item>
+        <item quantity="other">%1$,d items restored</item>
+    </plurals>
+    <plurals name="lf_trash_restore_failed_format">
+        <item quantity="one">%1$,d item couldn\'t be restored and is still in Trash</item>
+        <item quantity="other">%1$,d items couldn\'t be restored and are still in Trash</item>
+    </plurals>
+    <plurals name="lf_trash_delete_failed_format">
+        <item quantity="one">%1$,d item couldn\'t be deleted completely and is still in Trash</item>
+        <item quantity="other">%1$,d items couldn\'t be deleted completely and are still in Trash</item>
+    </plurals>
+
+    <string name="lf_trash_empty">Trash is empty</string>
+    <string name="lf_trash_empty_off">Trash is empty. It is turned off, so files are deleted permanently. You can turn it on in Settings.</string>
+    <string name="lf_trash_working">Working…</string>
+    <plurals name="lf_trash_count_format">
+        <item quantity="one">%1$,d item</item>
+        <item quantity="other">%1$,d items</item>
+    </plurals>
+    <string name="lf_trash_deleted_just_now">Deleted just now</string>
+    <string name="lf_trash_deleted_format">Deleted %1$s</string>
+    <string name="lf_trash_unknown_folder">Original folder unknown</string>
+    <string name="lf_trash_top_folder">Top folder</string>
+    <string name="lf_trash_restore">Restore</string>
+    <string name="lf_trash_restore_all">Restore all</string>
+    <string name="lf_trash_empty_action">Empty Trash</string>
+    <string name="lf_trash_delete_permanently">Delete permanently</string>
+    <string name="lf_trash_delete_message_format">Delete “%1$s” permanently? This can\'t be undone.</string>
+    <plurals name="lf_trash_delete_message_multiple_format">
+        <item quantity="one">Delete %1$,d item in Trash permanently? This can\'t be undone.</item>
+        <item quantity="other">Delete all %1$,d items in Trash permanently? This can\'t be undone.</item>
+    </plurals>
+</resources>

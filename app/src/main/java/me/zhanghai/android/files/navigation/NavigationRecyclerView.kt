@@ -7,19 +7,20 @@ package me.zhanghai.android.files.navigation
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.WindowInsets
 import androidx.annotation.AttrRes
-import androidx.core.graphics.withSave
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
-import me.zhanghai.android.files.util.activity
+import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.util.displayWidth
 import me.zhanghai.android.files.util.getDimensionPixelSize
 import me.zhanghai.android.files.util.getDimensionPixelSizeByAttr
-import me.zhanghai.android.files.util.getDrawableByAttr
 import me.zhanghai.android.files.util.isLayoutDirectionRtl
 
 class NavigationRecyclerView : RecyclerView {
@@ -29,7 +30,8 @@ class NavigationRecyclerView : RecyclerView {
     private val actionBarSize =
         context.getDimensionPixelSizeByAttr(androidx.appcompat.R.attr.actionBarSize)
     private val maxWidth = context.getDimensionPixelSize(R.dimen.navigation_max_width)
-    private var scrim = context.getDrawableByAttr(android.R.attr.statusBarColor)
+    private val fadeHeight = (16 * resources.displayMetrics.density).toInt()
+    private val fadePaint = Paint()
 
     private var insetStart = 0
     private var insetTop = 0
@@ -75,6 +77,7 @@ class NavigationRecyclerView : RecyclerView {
         val paddingLeft = if (isLayoutDirectionRtl) 0 else insetStart
         val paddingRight = if (isLayoutDirectionRtl) insetStart else 0
         insetTop = insets.systemWindowInsetTop
+        updateFade()
         setPadding(
             paddingLeft, verticalPadding + insetTop, paddingRight,
             verticalPadding + insets.systemWindowInsetBottom
@@ -89,12 +92,19 @@ class NavigationRecyclerView : RecyclerView {
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
 
-        if (context.activity!!.window.statusBarColor == Color.TRANSPARENT) {
-            canvas.withSave {
-                canvas.translate(scrollX.toFloat(), scrollY.toFloat())
-                scrim.setBounds(0, 0, width, insetTop)
-                scrim.draw(canvas)
-            }
+        if (insetTop > 0) {
+            canvas.drawRect(0f, 0f, width.toFloat(), (insetTop + fadeHeight).toFloat(), fadePaint)
         }
+    }
+
+    /** Rows scrolling up dissolve into the sidebar's own colour before they reach the clock. */
+    private fun updateFade() {
+        val color = context.getColorCompat(R.color.sidebar_background)
+        val bandHeight = (insetTop + fadeHeight).toFloat()
+        fadePaint.shader = LinearGradient(
+            0f, 0f, 0f, bandHeight,
+            intArrayOf(color, color, ColorUtils.setAlphaComponent(color, 0)),
+            floatArrayOf(0f, insetTop / bandHeight, 1f), Shader.TileMode.CLAMP
+        )
     }
 }

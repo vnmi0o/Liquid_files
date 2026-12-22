@@ -9,13 +9,12 @@ import android.content.Context
 import android.util.AttributeSet
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
-import com.takisoft.preferencex.PreferenceFragmentCompat
+import androidx.preference.ListPreference
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.filejob.FileJobService
-import me.zhanghai.android.files.ui.MaterialPreferenceDialogFragmentCompat
-import rikka.preference.SimpleMenuPreference
 
-class RootStrategyPreference : SimpleMenuPreference {
+class RootStrategyPreference : ListPreference {
     constructor(context: Context) : super(context)
 
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
@@ -37,33 +36,18 @@ class RootStrategyPreference : SimpleMenuPreference {
             super.onClick()
             return
         }
-        dialogTitle = null
-        dialogMessage = context.resources.getQuantityString(
-            R.plurals.settings_root_strategy_message_format, jobCount, jobCount
-        )
-        setPositiveButtonText(android.R.string.yes)
-        setNegativeButtonText(R.string.maybe_later)
-        preferenceManager.showDialog(this)
+        MaterialAlertDialogBuilder(context)
+            .setMessage(
+                context.resources.getQuantityString(
+                    R.plurals.settings_root_strategy_message_format, jobCount, jobCount
+                )
+            )
+            .setPositiveButton(android.R.string.ok) { _, _ -> superOnClick() }
+            .setNegativeButton(R.string.maybe_later, null)
+            .show()
     }
 
     private fun superOnClick() {
         super.onClick()
-    }
-
-    companion object {
-        init {
-            PreferenceFragmentCompat.registerPreferenceFragment(
-                RootStrategyPreference::class.java, DialogFragment::class.java
-            )
-        }
-    }
-
-    private class DialogFragment : MaterialPreferenceDialogFragmentCompat() {
-        override fun onDialogClosed(positiveResult: Boolean) {
-            val preference = preference as RootStrategyPreference
-            if (positiveResult) {
-                preference.superOnClick()
-            }
-        }
     }
 }

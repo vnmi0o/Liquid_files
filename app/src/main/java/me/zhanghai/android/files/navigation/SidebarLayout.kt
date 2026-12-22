@@ -44,4 +44,26 @@ object SidebarLayout {
         }
         return result
     }
+
+    /** Drops the entries of folded sections; a divider ends the section above it. */
+    fun <T : Any> foldSections(
+        items: List<T?>,
+        isHeader: (T) -> Boolean,
+        isFolded: (T) -> Boolean
+    ): List<T?> {
+        var folded = false
+        return items.filter { item ->
+            when {
+                item == null -> {
+                    folded = false
+                    true
+                }
+                isHeader(item) -> {
+                    folded = isFolded(item)
+                    true
+                }
+                else -> !folded
+            }
+        }
+    }
 }

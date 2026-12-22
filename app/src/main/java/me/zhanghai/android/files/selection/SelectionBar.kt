@@ -55,6 +55,8 @@ class SelectionBar(context: Context, backdrop: View) {
 
     private var actionIds = emptyList<Int>()
 
+    private var isShowing = false
+
     /** Shows [actions]; the buttons are only rebuilt when the set of actions changes. */
     fun bind(actions: List<Action>, onClick: (View, Int) -> Unit) {
         if (actionIds != actions.map { it.id }) {
@@ -78,9 +80,11 @@ class SelectionBar(context: Context, backdrop: View) {
     }
 
     fun show() {
-        if (view.visibility == View.VISIBLE && view.alpha == 1f) {
+        // Selecting more while the bar is still animating in must not restart the animation.
+        if (isShowing) {
             return
         }
+        isShowing = true
         view.animate().cancel()
         view.visibility = View.VISIBLE
         view.alpha = 0f
@@ -96,6 +100,7 @@ class SelectionBar(context: Context, backdrop: View) {
     }
 
     fun hide() {
+        isShowing = false
         if (view.visibility != View.VISIBLE) {
             return
         }

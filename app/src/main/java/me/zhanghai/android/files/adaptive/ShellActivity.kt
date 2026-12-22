@@ -15,7 +15,6 @@ import android.view.HapticFeedbackConstants
 import android.graphics.Rect
 import android.content.Intent
 import android.os.Bundle
-import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.KeyEvent
 import android.widget.FrameLayout
@@ -31,9 +30,11 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 import java8.nio.file.Path
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.compat.recreateCompat
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.navigation.NavigationFragment
@@ -54,6 +55,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private var pillTabBar: ShellPill? = null
     private var dock: DockCollapse? = null
     private var sidebar: View? = null
+    private var sidebarMotion: SidebarMotion? = null
 
     private lateinit var filesFragment: FileListFragment
     private lateinit var homeFragment: Fragment
@@ -65,6 +67,13 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private var selectionActive = false
     private var selectionBar: SelectionBar? = null
     private var sidebarVisible = true
+
+    private val glassEnabled by lazy { GlassStyle.isEnabled }
+    private val glassObserver = Observer<Boolean> {
+        if (GlassStyle.isEnabled != glassEnabled) {
+            recreateCompat()
+        }
+    }
 
     /** Pick / create modes only ever show the Files screen, without any navigation chrome. */
     private val isPicking: Boolean
@@ -106,8 +115,12 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                 content, com.google.android.material.R.attr.colorSurface
             )
         )
-        pillTabBar = ShellPill.from(findViewById(R.id.pillTabBar), content)
+        val pill = findViewById<View>(R.id.pillTabBar)
+        pillTabBar = ShellPill.from(
+            if (glassEnabled) pill else pill?.let { replaceWithSolidPill(it) }, content
+        )
         sidebar = findViewById(R.id.shellNav)
+        sidebarMotion = sidebar?.let { SidebarMotion(it, content) }
         onBackPressedDispatcher.addCallback(this, backCallback)
 
         if (savedInstanceState != null) {
@@ -146,6 +159,24 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         setUpInsets()
         applySidebarVisibility(animate = false)
         applyTab(selectedTabId)
+        // Not lifecycle bound: this screen is stopped behind Settings when the switch changes.
+        GlassStyle.setting.observeForever(glassObserver)
+    }
+
+    override fun onDestroy() {
+        GlassStyle.setting.removeObserver(glassObserver)
+        super.onDestroy()
+    }
+
+    private fun replaceWithSolidPill(glass: View): View {
+        val index = shellRoot.indexOfChild(glass)
+        val params = glass.layoutParams
+        shellRoot.removeViewAt(index)
+        val solid = PillTabBar(this)
+        solid.id = R.id.pillTabBar
+        solid.background = GlassStyle.solidCapsule(solid)
+        shellRoot.addView(solid, index, params)
+        return solid
     }
 
     /** A request, not a guarantee: the system and the user's power settings still decide. */
@@ -296,15 +327,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     }
 
     private fun applySidebarVisibility(animate: Boolean) {
-        val sidebar = sidebar ?: return
-        val visible = hasSidebar && sidebarVisible
-        if (animate) {
-            TransitionManager.beginDelayedTransition(shellRoot)
-        }
-        sidebar.isVisible = visible
-        val lp = content.layoutParams as ViewGroup.MarginLayoutParams
-        lp.marginStart = if (visible) sidebar.layoutParams.width else 0
-        content.layoutParams = lp
+        sidebarMotion?.setVisible(hasSidebar && sidebarVisible, animate)
     }
 
     override fun setPillVisible(visible: Boolean) {

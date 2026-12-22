@@ -138,6 +138,14 @@ class GlassBubbles(
             lp.height = height
             glass.layoutParams = lp
         }
+        // A size set in the middle of a layout pass is dropped, and nothing asks for it again.
+        if (glass.width != width || glass.height != height) {
+            glass.post {
+                glass.requestLayout()
+                layer.requestLayout()
+                parent.requestLayout()
+            }
+        }
         if (glass.cornerRadius != height / 2f) {
             glass.cornerRadius = height / 2f
         }

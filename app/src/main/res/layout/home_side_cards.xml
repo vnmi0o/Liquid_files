@@ -13,6 +13,7 @@
 
     <TextView
         style="@style/HomeSectionLabel"
+        android:layout_marginTop="@dimen/home_side_label_top"
         android:text="@string/home_largest" />
 
     <LinearLayout
@@ -24,9 +25,14 @@
         android:paddingTop="4dp"
         android:paddingBottom="4dp" />
 
+    <!--
+      ~ No baseline alignment and no negative margins here: with both, a large or wrapped label was
+      ~ pushed up into the card above.
+      -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:gravity="bottom"
         android:orientation="horizontal">
 
@@ -40,14 +46,14 @@
             android:id="@+id/homeRecentSeeAll"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="-12dp"
             android:background="?selectableItemBackground"
             android:stateListAnimator="@animator/press_scale"
+            android:minWidth="48dp"
             android:minHeight="48dp"
-            android:gravity="center"
+            android:gravity="bottom|center_horizontal"
             android:paddingStart="12dp"
             android:paddingEnd="4dp"
+            android:paddingBottom="6dp"
             android:text="@string/home_see_all"
             android:textColor="@color/ios_label_secondary"
             android:textSize="13sp" />

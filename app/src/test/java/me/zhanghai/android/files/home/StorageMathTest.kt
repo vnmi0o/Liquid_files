@@ -71,6 +71,18 @@ class StorageMathTest {
     }
 
     @Test
+    fun categories_takeInstallersOutOfTheAppsRemainder() {
+        val result = StorageMath.categories(
+            total = 100, free = 20,
+            measured = mapOf(StorageCategory.INSTALLERS to 10L, IMAGES to 30L),
+            appsMeasured = false
+        )
+        assertEquals(10L, result[StorageCategory.INSTALLERS])
+        assertEquals(40L, result[APPS])
+        assertEquals(80L, result.values.sum())
+    }
+
+    @Test
     fun categories_areInEnumOrderAndComplete() {
         val result = StorageMath.categories(100, 50, emptyMap(), appsMeasured = false)
         assertEquals(StorageCategory.values().toList(), result.keys.toList())

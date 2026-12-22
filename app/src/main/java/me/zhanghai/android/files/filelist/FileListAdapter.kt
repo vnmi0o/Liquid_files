@@ -14,6 +14,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
@@ -33,6 +35,7 @@ import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
+import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -52,6 +55,9 @@ class FileListAdapter(
     private val listener: Listener
 ) : AnimatedListAdapter<FileItem, FileListAdapter.ViewHolder>(CALLBACK), PopupTextProvider {
     private var isSearching = false
+
+    // The folder being searched; results say where they are relative to it.
+    private var searchRoot: Path? = null
 
     private lateinit var _viewType: FileViewType
     var viewType: FileViewType
@@ -182,6 +188,7 @@ class FileListAdapter(
     fun replaceListAndIsSearching(list: List<FileItem>, isSearching: Boolean) {
         val clear = this.isSearching != isSearching
         this.isSearching = isSearching
+        searchRoot = if (isSearching) (listener as? FileListFragment)?.currentPath else null
         val sortedList = if (!isSearching) list.sortedWith(sortOptions.createComparator()) else list
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
@@ -372,6 +379,7 @@ class FileListAdapter(
             }
         }
         holder.nameText.text = file.name
+        bindSearchLocation(holder, path)
         holder.descriptionText?.text = if (isDirectory) {
             null
         } else {
@@ -452,6 +460,40 @@ class FileListAdapter(
         }
     }
 
+    private fun bindSearchLocation(holder: ViewHolder, path: Path) {
+        val root = searchRoot
+        val parent = path.parent
+        val context = holder.itemLayout.context
+        val location = if (root != null && parent != null) {
+            val rootName = NavigationRootMapLiveData.valueCompat[root]?.getName(context)
+                ?: root.name
+            SearchLocation.label(parent.toString(), root.toString(), rootName)
+        } else {
+            null
+        }
+        holder.locationText.isVisible = location != null
+        holder.locationText.text = location
+        // Grid cards already wrap their content; a list row has to grow for the extra line.
+        if (holder.descriptionText == null) {
+            return
+        }
+        val resources = context.resources
+        val rowHeight = if (location != null) {
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        } else {
+            resources.getDimensionPixelSize(R.dimen.two_line_list_item_height)
+        }
+        if (holder.itemLayout.layoutParams.height != rowHeight) {
+            holder.itemLayout.updateLayoutParams { height = rowHeight }
+            val padding = if (location != null) {
+                resources.getDimensionPixelSize(R.dimen.lf_search_row_padding)
+            } else {
+                0
+            }
+            holder.itemLayout.updatePadding(top = padding, bottom = padding)
+        }
+    }
+
     override fun getPopupText(view: View, position: Int): CharSequence {
         val file = getItem(position)
         return when (sortOptions.by) {
@@ -490,6 +532,7 @@ class FileListAdapter(
         val appIconBadgeImage: ImageView,
         val badgeImage: ImageView,
         val nameText: TextView,
+        val locationText: TextView,
         val descriptionText: TextView?,
         val menuButton: ImageButton
     ) : RecyclerView.ViewHolder(root) {
@@ -505,6 +548,7 @@ class FileListAdapter(
             binding.appIconBadgeImage,
             binding.badgeImage,
             binding.nameText,
+            binding.locationText,
             binding.descriptionText,
             binding.menuButton
         )
@@ -521,6 +565,7 @@ class FileListAdapter(
             binding.appIconBadgeImage,
             binding.badgeImage,
             binding.nameText,
+            binding.locationText,
             null,
             binding.menuButton
         )

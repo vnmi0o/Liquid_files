@@ -1,0 +1,74 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.trash
+
+import android.text.format.DateUtils
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.asFileSize
+import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.file.iconRes
+
+class TrashAdapter(
+    private val onClick: (View, TrashEntry) -> Unit
+) : ListAdapter<TrashEntry, TrashAdapter.ViewHolder>(EntryDiff) {
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
+        ViewHolder(
+            LayoutInflater.from(parent.context).inflate(R.layout.recents_item, parent, false)
+        )
+
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val entry = getItem(position)
+        val view = holder.itemView
+        val context = view.context
+        val mimeType =
+            if (entry.isDirectory) MimeType.DIRECTORY else MimeType.guessFromPath(entry.name)
+        view.findViewById<ImageView>(R.id.recentIcon).setImageResource(mimeType.iconRes)
+        view.findViewById<View>(R.id.recentThumbnail).isVisible = false
+        view.findViewById<TextView>(R.id.recentName).text = entry.name
+        val folder = when (val path = entry.originalPath) {
+            null -> context.getString(R.string.lf_trash_unknown_folder)
+            else -> path.substringBeforeLast('/', "")
+                .ifEmpty { context.getString(R.string.lf_trash_top_folder) }
+        }
+        val now = System.currentTimeMillis()
+        val deleted = if (now - entry.deletedMillis < DateUtils.MINUTE_IN_MILLIS) {
+            context.getString(R.string.lf_trash_deleted_just_now)
+        } else {
+            context.getString(
+                R.string.lf_trash_deleted_format,
+                DateUtils.getRelativeTimeSpanString(
+                    entry.deletedMillis, now, DateUtils.MINUTE_IN_MILLIS
+                )
+            )
+        }
+        val parts = if (entry.isDirectory) {
+            listOf(deleted, folder)
+        } else {
+            listOf(deleted, entry.size.asFileSize().formatHumanReadable(context), folder)
+        }
+        view.findViewById<TextView>(R.id.recentSubtitle).text = parts.joinToString(" \u00B7 ")
+        view.setOnClickListener { onClick(it, entry) }
+    }
+
+    private object EntryDiff : DiffUtil.ItemCallback<TrashEntry>() {
+        override fun areItemsTheSame(old: TrashEntry, new: TrashEntry): Boolean =
+            old.volume == new.volume && old.id == new.id && old.name == new.name
+
+        override fun areContentsTheSame(old: TrashEntry, new: TrashEntry): Boolean = old == new
+    }
+}

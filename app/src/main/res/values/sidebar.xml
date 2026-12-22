@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!-- Icon colours: darker by day, brighter at night, so a glyph reads on its own tinted tile. -->
+<resources>
+    <color name="tile_blue">#0A6FE8</color>
+    <color name="tile_indigo">#5654D4</color>
+    <color name="tile_purple">#9A45C9</color>
+    <color name="tile_pink">#D92B5C</color>
+    <color name="tile_red">#D8352B</color>
+    <color name="tile_orange">#C06000</color>
+    <color name="tile_amber">#9A7000</color>
+    <color name="tile_green">#1A8740</color>
+    <color name="tile_teal">#0C7F8A</color>
+    <color name="tile_grey">#6C6C72</color>
+
+    <color name="sidebar_background">#F7F7F9</color>
+
+    <string name="sidebar_section_expanded">Expanded</string>
+    <string name="sidebar_section_collapsed">Collapsed</string>
+    <string name="pref_key_sidebar_collapsed_sections" translatable="false">key_sidebar_collapsed_sections</string>
+</resources>

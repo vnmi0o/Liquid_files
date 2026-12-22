@@ -84,6 +84,7 @@ import me.zhanghai.android.files.selection.DragSelect
 import me.zhanghai.android.files.selection.PasteBubble
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.terminal.Terminal
+import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
 import me.zhanghai.android.files.ui.FixQueryChangeSearchView
 import me.zhanghai.android.files.ui.GlassFab
@@ -1042,6 +1043,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     override fun deleteFiles(files: FileItemSet) {
         FileJobService.delete(makePathListForJob(files), requireContext())
+        viewModel.selectFiles(files, false)
+    }
+
+    override fun trashFiles(files: FileItemSet) {
+        TrashManager.moveToTrash(makePathListForJob(files))
         viewModel.selectFiles(files, false)
     }
 

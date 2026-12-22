@@ -27,11 +27,13 @@ object StorageScanner {
         }
         try {
             val projection = arrayOf(
-                MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.MIME_TYPE
+                MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.MIME_TYPE,
+                MediaStore.Files.FileColumns.DATA
             )
             context.contentResolver.query(uri, projection, null, null, null)?.use {
                 while (it.moveToNext()) {
-                    val category = CategoryClassifier.classify(it.getString(1)) ?: continue
+                    val category = CategoryClassifier.classify(it.getString(1), it.getString(2))
+                        ?: continue
                     measured[category] = (measured[category] ?: 0L) + it.getLong(0)
                 }
             }

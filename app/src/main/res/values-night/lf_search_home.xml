@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <color name="lf_category_downloads">#FF0A84FF</color>
+    <color name="lf_category_installers">#FF5E5CE6</color>
+</resources>

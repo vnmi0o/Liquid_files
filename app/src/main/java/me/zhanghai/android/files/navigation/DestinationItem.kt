@@ -8,6 +8,7 @@ package me.zhanghai.android.files.navigation
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import me.zhanghai.android.files.R
 
 /** A top-level screen (Home, Files, Recents) listed at the top of the sidebar. */
 class DestinationItem(
@@ -16,6 +17,10 @@ class DestinationItem(
     @DrawableRes override val iconRes: Int?
 ) : NavigationItem() {
     override val id: Long = -(DESTINATION_ID_BASE + destinationId)
+
+    /** The Files screen, where the open folder's own entry is the better thing to highlight. */
+    val showsFolders: Boolean
+        get() = destinationId == R.id.shellTabFiles
 
     override fun getTitle(context: Context): String = context.getString(titleRes)
 

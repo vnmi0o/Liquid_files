@@ -10,7 +10,9 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
 import java8.nio.file.Path
+import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.compat.getDrawableCompat
+import me.zhanghai.android.files.ui.IconTileDrawable
 
 abstract class NavigationItem {
     abstract val id: Long
@@ -18,6 +20,18 @@ abstract class NavigationItem {
     fun getIcon(context: Context): Drawable = context.getDrawableCompat(iconRes!!)
 
     fun getIconOrNull(context: Context): Drawable? = iconRes?.let { context.getDrawableCompat(it) }
+
+    fun getTileIcon(context: Context): Drawable {
+        val iconRes = iconRes!!
+        return IconTileDrawable(
+            context, context.getDrawableCompat(iconRes),
+            context.getColorCompat(NavigationIconColors.colorRes(iconRes))
+        )
+    }
+
+    /** Identifies a header whose section can be folded, across app versions. */
+    open val sectionKey: String?
+        get() = null
 
     open val isHeader: Boolean
         get() = false

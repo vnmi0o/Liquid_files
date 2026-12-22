@@ -51,6 +51,16 @@ class GlassMenuMathTest {
     }
 
     @Test
+    fun menuCoversItsButtonWhenNeitherSideHasRoom() {
+        val short = Rect(36, 100, 2000, 1100)
+        val anchor = Rect(1800, 600, 1900, 700)
+        val placement = GlassMenuMath.place(anchor, 500, 900, short, 16)
+        assertFalse(placement.scrolls)
+        assertEquals(900, placement.rect.height)
+        assertEquals(short.top, placement.rect.top)
+    }
+
+    @Test
     fun tallMenuScrollsInTheBiggerSpace() {
         val anchor = Rect(900, 1500, 1030, 1580)
         val placement = GlassMenuMath.place(anchor, 500, 5000, bounds, 16)

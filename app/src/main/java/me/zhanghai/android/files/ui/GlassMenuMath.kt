@@ -50,8 +50,14 @@ object GlassMenuMath {
         val spaceAbove = (anchor.top - gap).coerceAtMost(bounds.bottom) - bounds.top
         val below = spaceBelow >= height || spaceBelow >= spaceAbove
         val space = (if (below) spaceBelow else spaceAbove).coerceAtLeast(0)
-        val menuHeight = height.coerceAtMost(space)
-        val top = if (below) {
+        // A short screen (a phone on its side) leaves no useful room on either side of a row in
+        // the middle, so the menu covers its button instead of shrinking to a few rows.
+        val covers = space < height && space < bounds.height * 3 / 5
+        val menuHeight = height.coerceAtMost(if (covers) bounds.height else space)
+        val top = if (covers) {
+            (if (below) anchor.top else anchor.bottom - menuHeight)
+                .coerceIn(bounds.top, bounds.bottom - menuHeight)
+        } else if (below) {
             (anchor.bottom + gap).coerceIn(bounds.top, bounds.bottom - menuHeight)
         } else {
             (anchor.top - gap - menuHeight).coerceIn(bounds.top, bounds.bottom - menuHeight)

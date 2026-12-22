@@ -553,15 +553,17 @@ object GlassMenu {
                 )
             )
             // The glass alone let large text behind read straight through the rows.
-            card.addView(
-                View(activity).apply {
-                    setBackgroundColor(if (night) 0xC01E1E21.toInt() else 0xC0FFFFFF.toInt())
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            if (GlassStyle.isEnabled) {
+                card.addView(
+                    View(activity).apply {
+                        setBackgroundColor(if (night) 0xC01E1E21.toInt() else 0xC0FFFFFF.toInt())
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                 )
-            )
+            }
             card.addView(
                 scroll, FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT

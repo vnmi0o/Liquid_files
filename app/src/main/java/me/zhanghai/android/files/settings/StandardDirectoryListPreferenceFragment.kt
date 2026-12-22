@@ -8,13 +8,14 @@ package me.zhanghai.android.files.settings
 import android.os.Bundle
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
+import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.compat.getDrawableCompat
-import me.zhanghai.android.files.compat.setTintCompat
+import me.zhanghai.android.files.navigation.NavigationIconColors
 import me.zhanghai.android.files.navigation.StandardDirectoriesLiveData
 import me.zhanghai.android.files.navigation.StandardDirectory
 import me.zhanghai.android.files.navigation.getExternalStorageDirectory
+import me.zhanghai.android.files.ui.IconTileDrawable
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
-import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.valueCompat
 
 class StandardDirectoryListPreferenceFragment : PreferenceFragmentCompat(),
@@ -46,7 +47,6 @@ class StandardDirectoryListPreferenceFragment : PreferenceFragmentCompat(),
                 oldPreferences[preference.key] = preference
             }
         }
-        val secondaryTextColor = context.getColorByAttr(android.R.attr.textColorSecondary)
         for (standardDirectory in standardDirectories) {
             val key = standardDirectory.key
             var preference = oldPreferences[key] as SwitchPreferenceCompat?
@@ -58,10 +58,10 @@ class StandardDirectoryListPreferenceFragment : PreferenceFragmentCompat(),
                 }
             }
             preference.apply {
-                icon = context.getDrawableCompat(standardDirectory.iconRes).apply {
-                    mutate()
-                    setTintCompat(secondaryTextColor)
-                }
+                icon = IconTileDrawable(
+                    context, context.getDrawableCompat(standardDirectory.iconRes),
+                    context.getColorCompat(NavigationIconColors.colorRes(standardDirectory.iconRes))
+                )
                 title = standardDirectory.getTitle(context)
                 summary = getExternalStorageDirectory(standardDirectory.relativePath)
                 isChecked = standardDirectory.isEnabled
