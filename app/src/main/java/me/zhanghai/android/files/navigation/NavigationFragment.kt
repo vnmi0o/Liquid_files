@@ -98,6 +98,8 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         editBackCallback.remove()
         binding.recyclerView.isEditing = false
         binding.recyclerView.adapter = adapter
+        // Reset unfolds the sections, which no live data reports.
+        showItems()
     }
 
     private fun showItems() {

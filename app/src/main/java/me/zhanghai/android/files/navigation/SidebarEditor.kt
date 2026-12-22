@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.annotation.StringRes
@@ -105,6 +106,7 @@ internal class SidebarEditor(private val list: RecyclerView, onDone: (() -> Unit
             rows += SidebarEditRow.Label(current.titleRes)
             rows += sectionEntries
         }
+        rows += SidebarEditRow.Reset
         adapter.submit(rows)
     }
 
@@ -226,6 +228,10 @@ private sealed class SidebarEditRow {
         override val key: String = "bar"
     }
 
+    object Reset : SidebarEditRow() {
+        override val key: String = "reset"
+    }
+
     data class Label(@StringRes val titleRes: Int) : SidebarEditRow() {
         override val key: String
             get() = "label:$titleRes"
@@ -289,6 +295,7 @@ private class SidebarEditAdapter(
         when (rows[position]) {
             SidebarEditRow.Bar -> TYPE_BAR
             is SidebarEditRow.Label -> TYPE_LABEL
+            SidebarEditRow.Reset -> TYPE_RESET
             else -> TYPE_ROW
         }
 
@@ -300,6 +307,9 @@ private class SidebarEditAdapter(
             TYPE_LABEL -> LabelHolder(
                 inflater.inflate(R.layout.lf_sidebar_edit_label, parent, false) as TextView
             ).also { ViewCompat.setAccessibilityHeading(it.text, true) }
+            TYPE_RESET -> ResetHolder(
+                inflater.inflate(R.layout.lf_sidebar_edit_reset, parent, false)
+            )
             else -> RowHolder(LfSidebarEditItemBinding.inflate(inflater, parent, false))
                 .also { holder ->
                     holder.binding.dragHandle.setOnTouchListener { _, event ->
@@ -325,6 +335,10 @@ private class SidebarEditAdapter(
             SidebarEditRow.Bar ->
                 (holder as BarHolder).binding.bindSidebarBar(true) { onDone?.invoke() }
             is SidebarEditRow.Label -> (holder as LabelHolder).text.setText(row.titleRes)
+            SidebarEditRow.Reset -> holder.itemView.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                SidebarOrderSettings.reset()
+            }
             is SidebarEditRow.Section -> {
                 val binding = (holder as RowHolder).binding
                 bindRow(binding, binding.root.context.getString(row.section.titleRes))
@@ -351,6 +365,8 @@ private class SidebarEditAdapter(
 
     private class LabelHolder(val text: TextView) : RecyclerView.ViewHolder(text)
 
+    private class ResetHolder(view: View) : RecyclerView.ViewHolder(view)
+
     private class RowHolder(val binding: LfSidebarEditItemBinding) :
         RecyclerView.ViewHolder(binding.root)
 
@@ -358,5 +374,6 @@ private class SidebarEditAdapter(
         const val TYPE_BAR = 0
         const val TYPE_LABEL = 1
         const val TYPE_ROW = 2
+        const val TYPE_RESET = 3
     }
 }

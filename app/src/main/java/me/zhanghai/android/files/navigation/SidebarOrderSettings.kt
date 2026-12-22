@@ -6,13 +6,17 @@
 package me.zhanghai.android.files.navigation
 
 import android.os.Parcelable
+import androidx.core.content.edit
 import androidx.lifecycle.LiveData
+import androidx.preference.PreferenceManager
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.settings.ParcelValueSettingLiveData
 import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
+import java.text.Collator
 
 @Parcelize
 data class SidebarOrderValue(val sections: List<String>, val favorites: List<String>) : Parcelable
@@ -50,6 +54,23 @@ object SidebarOrderSettings {
         val bookmarks = Settings.BOOKMARK_DIRECTORIES.valueCompat
         Settings.BOOKMARK_DIRECTORIES.putValue(
             SidebarOrder.sort(visibleKeys, bookmarks) { pinnedOrderKey(it.id) }
+        )
+    }
+
+    /**
+     * Unfolds every section and goes back to the default order. Nothing is removed. Pinned folders
+     * have no stored default (their order is the bookmark list itself), so they are put in name
+     * order.
+     */
+    fun reset() {
+        PreferenceManager.getDefaultSharedPreferences(application).edit {
+            remove(application.getString(R.string.pref_key_sidebar_collapsed_sections))
+        }
+        setting.putValue(SidebarOrderValue(emptyList(), emptyList()))
+        val collator = Collator.getInstance()
+        Settings.BOOKMARK_DIRECTORIES.putValue(
+            Settings.BOOKMARK_DIRECTORIES.valueCompat
+                .sortedWith { first, second -> collator.compare(first.name, second.name) }
         )
     }
 
