@@ -56,6 +56,9 @@ class SearchFileListLiveData(
                     addIndexedResults(results, root, showHidden, seen, signal)
                 }
                 for (root in roots) {
+                    if (signal.isCanceled) {
+                        break
+                    }
                     try {
                         walk(root, results, signal)
                     } catch (e: IOException) {

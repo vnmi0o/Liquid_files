@@ -15,11 +15,19 @@ object SearchScope {
         val volume = directory?.let { path ->
             volumes.find { path == it || path.startsWith("$it/") }
         }
-        return when {
-            volume != null ->
-                listOf(null) + listOf(volume).filter { it != directory } + (volumes - volume)
-            forDestination -> volumes + null
-            else -> listOf(null)
+        val order = mutableListOf<String?>()
+        if (volume != null) {
+            order.add(null)
+            if (volume != directory) {
+                order.add(volume)
+            }
+            order.addAll(volumes.filter { it != volume })
+        } else {
+            if (forDestination) {
+                order.addAll(volumes)
+            }
+            order.add(null)
         }
+        return order
     }
 }

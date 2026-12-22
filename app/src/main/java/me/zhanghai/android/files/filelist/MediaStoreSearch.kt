@@ -38,8 +38,8 @@ object MediaStoreSearch {
         }
         val prefix = directoryString.trimEnd('/') + "/"
         // Asked for on their own, so that recent files can't crowd folders out of the limit.
-        val folders = query(prefix, nameQuery, true, signal)
-        val files = if (foldersOnly) emptyList() else query(prefix, nameQuery, false, signal)
+        val folders = queryPaths(prefix, nameQuery, true, signal)
+        val files = if (foldersOnly) emptyList() else queryPaths(prefix, nameQuery, false, signal)
         return listOf(folders, files)
             .flatMap { paths ->
                 SearchCandidates.order(paths, directoryString)
@@ -49,7 +49,7 @@ object MediaStoreSearch {
             .map { directory.resolve(it.substring(prefix.length)) }
     }
 
-    private fun query(
+    private fun queryPaths(
         prefix: String,
         nameQuery: NameQuery,
         foldersOnly: Boolean,
