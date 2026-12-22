@@ -1,3 +1,7 @@
+> **LiquidFiles** is a private fork of Material Files with a different look. It is not the official
+> app and is not on any store. Licensed GPL-3.0 like the original; additions are listed in
+> [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Releases: [RELEASING.md](RELEASING.md).
+
 # Material Files
 
 [本文中文版](README_zh-CN.md)
