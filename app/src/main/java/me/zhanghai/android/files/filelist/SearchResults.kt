@@ -9,21 +9,26 @@ import me.zhanghai.android.files.provider.common.SearchPriority
 
 /**
  * Search results in the order they arrived. Provisional ones come from an index and count only once
- * the walk has found them too. All of them must be added before the walk starts.
+ * the walk has found them too. All of them must be added before the walk starts. Several walks may
+ * cover the same folders.
  */
 class SearchResults<T> {
     private val items = mutableListOf<T>()
-    private val unconfirmed = mutableMapOf<String, Int>()
+    private val unconfirmed = mutableMapOf<Any, Int>()
+    private val found = mutableSetOf<Any>()
 
-    fun addProvisional(key: String, item: T) {
+    fun addProvisional(key: Any, item: T) {
         if (key !in unconfirmed) {
             unconfirmed[key] = items.size
             items += item
         }
     }
 
-    /** True if [key] was already listed provisionally, so it needs no adding. */
-    fun confirm(key: String): Boolean = unconfirmed.remove(key) != null
+    /** True if [key] is already listed, so it needs no adding. */
+    fun confirm(key: Any): Boolean {
+        val isNew = found.add(key)
+        return unconfirmed.remove(key) != null || !isNew
+    }
 
     fun add(item: T) {
         items += item

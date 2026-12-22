@@ -46,11 +46,20 @@ class FileListViewModel : ViewModel() {
         get() = _searchStateLiveData.valueCompat
 
     fun search(query: String) {
-        val searchState = _searchStateLiveData.valueCompat
-        if (searchState.isSearching && searchState.query == query) {
+        val trimmedQuery = query.trim()
+        if (trimmedQuery.isEmpty()) {
             return
         }
-        _searchStateLiveData.value = SearchState(true, query)
+        val movedFolders = if (isChoosingDestination) {
+            pasteState.files.filter { it.attributes.isDirectory }.map { it.path }
+        } else {
+            null
+        }
+        val searchState = SearchState(true, trimmedQuery, movedFolders)
+        if (_searchStateLiveData.valueCompat == searchState) {
+            return
+        }
+        _searchStateLiveData.value = searchState
     }
 
     fun stopSearching() {
@@ -95,6 +104,9 @@ class FileListViewModel : ViewModel() {
             }
             _searchViewQueryLiveData.value = value
         }
+
+    /** What was typed to find files is no use for finding a folder, and the other way around. */
+    var isSearchViewQueryForDestination = false
 
     val breadcrumbLiveData: LiveData<BreadcrumbData> = BreadcrumbLiveData(trailLiveData)
     val canNavigateUpBreadcrumb: Boolean
@@ -198,6 +210,10 @@ class FileListViewModel : ViewModel() {
     val pasteState: PasteState
         get() = _pasteStateLiveData.valueCompat
 
+    /** Files wait to be pasted, so a search is for the folder to paste them into. */
+    val isChoosingDestination: Boolean
+        get() = pickOptions == null && pasteState.files.isNotEmpty()
+
     fun addToPasteState(copy: Boolean, files: FileItemSet) {
         val pasteState = _pasteStateLiveData.valueCompat
         var changed = false
@@ -262,7 +278,7 @@ class FileListViewModel : ViewModel() {
             val path = pathLiveData.valueCompat
             val searchState = searchStateLiveData.valueCompat
             val liveData = if (searchState.isSearching) {
-                SearchFileListLiveData(path, searchState.query)
+                SearchFileListLiveData(path, searchState.query, searchState.movedFolders)
             } else {
                 FileListLiveData(path)
             }

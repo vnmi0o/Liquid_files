@@ -37,6 +37,21 @@ class SearchResultsTest {
     }
 
     @Test
+    fun overlappingWalksListEachResultOnce() {
+        val results = SearchResults<String>()
+        results.addProvisional("/a", "a")
+        repeat(2) {
+            for (key in listOf("/a", "/b")) {
+                if (!results.confirm(key)) {
+                    results.add(key.substring(1))
+                }
+            }
+        }
+
+        assertEquals(listOf("a", "b"), results.confirmed())
+    }
+
+    @Test
     fun resultsFromTheWalkAloneAreNeverMerged() {
         val results = SearchResults<String>()
         results.add("same")

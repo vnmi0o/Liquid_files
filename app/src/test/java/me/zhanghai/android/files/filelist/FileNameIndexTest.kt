@@ -48,6 +48,29 @@ class FileNameIndexTest {
     }
 
     @Test
+    fun aTrailingSpaceFromTheKeyboardStillFindsTheFolder() {
+        assertEquals(listOf("$root/Pictures"), build().search(root, "pictures ", false, 100))
+        assertEquals(emptyList<String>(), build().search(root, " ", false, 100))
+    }
+
+    @Test
+    fun foldersAreNotCrowdedOutByFiles() {
+        val tree = mapOf(
+            root to listOf(folder("Download"), folder("Zebra")),
+            "$root/Download" to List(10) { file("camera_$it.jpg") },
+            "$root/Zebra" to listOf(folder("old camera"), folder("Camera"))
+        )
+        val index = FileNameIndex.decode(
+            FileNameIndex.build(root, 100, { tree[it] })!!.encode()
+        )!!
+        val folders = listOf("$root/Zebra/Camera", "$root/Zebra/old camera")
+        assertEquals(
+            folders + "$root/Download/camera_0.jpg", index.search(root, "camera", false, 3)
+        )
+        assertEquals(folders, index.search(root, "camera", false, 100, foldersOnly = true))
+    }
+
+    @Test
     fun includesDotFilesOnlyWhenHiddenFilesAreShown() {
         assertEquals(
             listOf("$root/Download/.report.tmp"), build().search(root, ".report", true, 100)

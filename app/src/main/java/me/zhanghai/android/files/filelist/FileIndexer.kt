@@ -140,6 +140,7 @@ object FileIndexer {
         directory: Path,
         query: String,
         showHidden: Boolean,
+        foldersOnly: Boolean,
         signal: CancellationSignal
     ): List<Path> {
         val directoryString = directory.toString()
@@ -149,7 +150,9 @@ object FileIndexer {
         val prefix = directoryString.trimEnd('/') + "/"
         return try {
             load(directoryString)
-                ?.search(directoryString, query, showHidden, MAX_RESULTS) { signal.isCanceled }
+                ?.search(directoryString, query, showHidden, MAX_RESULTS, foldersOnly) {
+                    signal.isCanceled
+                }
                 .orEmpty()
                 .map { directory.resolve(it.substring(prefix.length)) }
         } catch (e: Exception) {
@@ -193,6 +196,14 @@ object FileIndexer {
 
     private fun rootOf(file: File): String = file.name.removeSuffix(EXTENSION).replace('%', '/')
 
+    fun mountedVolumes(): List<String> =
+        storageManager.storageVolumesCompat
+            .filter {
+                it.stateCompat == Environment.MEDIA_MOUNTED ||
+                    it.stateCompat == Environment.MEDIA_MOUNTED_READ_ONLY
+            }
+            .mapNotNull { it.directoryCompat?.path }
+
     private fun refresh() {
         // Whatever asks next, a change or a search, tries again.
         if (powerManager.isPowerSaveMode || !hasStorageAccess()) {
@@ -200,12 +211,7 @@ object FileIndexer {
         }
         try {
             val generation = volumeGeneration
-            val roots = storageManager.storageVolumesCompat
-                .filter {
-                    it.stateCompat == Environment.MEDIA_MOUNTED ||
-                        it.stateCompat == Environment.MEDIA_MOUNTED_READ_ONLY
-                }
-                .mapNotNull { it.directoryCompat?.path }
+            val roots = mountedVolumes()
             val names = roots.map { fileNameOf(it) }.toSet()
             // Unmounted volumes and leftovers of an interrupted write.
             directory.listFiles()?.filter { it.name !in names }?.forEach {
