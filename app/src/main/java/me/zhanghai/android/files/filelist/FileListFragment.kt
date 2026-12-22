@@ -873,6 +873,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun navigateTo(path: Path) {
+        // Home can open a folder before this screen has ever been laid out.
+        if (!this::layoutManager.isInitialized) {
+            viewModel.resetTo(path)
+            return
+        }
         collapseSearchView()
         val state = layoutManager.onSaveInstanceState()
         viewModel.navigateTo(state!!, path)
