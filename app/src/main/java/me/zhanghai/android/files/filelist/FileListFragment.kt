@@ -1222,15 +1222,24 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun cutFiles(files: FileItemSet) {
+        dropWaitingFilesForCategory()
         viewModel.addToPasteState(false, files)
         viewModel.selectFiles(files, false)
         openDestinationForCategory()
     }
 
     private fun copyFiles(files: FileItemSet) {
+        dropWaitingFilesForCategory()
         viewModel.addToPasteState(true, files)
         viewModel.selectFiles(files, false)
         openDestinationForCategory()
+    }
+
+    /** A category does not show what still waits to be pasted, so nothing may be added to it. */
+    private fun dropWaitingFilesForCategory() {
+        if (category != null) {
+            viewModel.clearPasteState()
+        }
     }
 
     /** The waiting files get their paste button in Files, where a folder can be chosen. */
