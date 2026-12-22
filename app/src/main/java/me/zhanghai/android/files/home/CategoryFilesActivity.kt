@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 import me.zhanghai.android.fastscroll.PopupStyles
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.LargestFilesQuery
 import me.zhanghai.android.files.adaptive.MediaFileRow
 import me.zhanghai.android.files.adaptive.MediaFilesQuery
 import me.zhanghai.android.files.app.AppActivity
@@ -46,13 +47,16 @@ import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.startActivitySafe
 import java.io.File
 
-/** Every file of one Home category on the device, newest first. Tap opens the file, long-press offers its folder. */
+/**
+ * Every file of one Home category on the device, newest first, or without a category the biggest
+ * files of any kind. Tap opens the file, long-press offers its folder.
+ */
 class CategoryFilesActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.category_files_activity)
-        val category = StorageCategory.valueOf(intent.getStringExtra(EXTRA_CATEGORY) ?: "")
+        val category = intent.getStringExtra(EXTRA_CATEGORY)?.let { StorageCategory.valueOf(it) }
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -63,7 +67,7 @@ class CategoryFilesActivity : AppActivity() {
             findViewById(R.id.largeTitle), findViewById(R.id.largeSubtitle),
             findViewById(R.id.breadcrumbPlaceholder)
         )
-        header.setTitle(intent.getStringExtra(EXTRA_TITLE) ?: category.name)
+        header.setTitle(intent.getStringExtra(EXTRA_TITLE).orEmpty())
         val content = findViewById<CoordinatorScrollingFrameLayout>(R.id.categoryContent)
         val list = findViewById<RecyclerView>(R.id.categoryList)
         GlassScreen.attach(
@@ -105,7 +109,13 @@ class CategoryFilesActivity : AppActivity() {
         appBar.addOnOffsetChangedListener { _, offset ->
             content.updatePadding(bottom = appBar.totalScrollRange + offset)
         }
-        val selection = CategoryClassifier.selection(category)
+        val selection = if (category == null) {
+            LargestFilesQuery.SELECTION
+        } else {
+            CategoryClassifier.selection(category)
+        }
+        val sortColumn = if (category == null) MediaFilesQuery.SIZE else MediaFilesQuery.MODIFIED
+        val maxFiles = if (category == null) LARGEST_LIMIT else Int.MAX_VALUE
         if (selection == null) {
             empty.isVisible = true
             return
@@ -113,23 +123,32 @@ class CategoryFilesActivity : AppActivity() {
         lifecycleScope.launch {
             // A first screenful straight away, then the whole library.
             val (firstItems, _) =
-                withContext(Dispatchers.IO) { load(selection, isGrid, FIRST_PAGE) }
+                withContext(Dispatchers.IO) { load(selection, isGrid, sortColumn, FIRST_PAGE) }
             adapter.submitList(firstItems)
             val (items, count) =
-                withContext(Dispatchers.IO) { load(selection, isGrid, Int.MAX_VALUE) }
+                withContext(Dispatchers.IO) { load(selection, isGrid, sortColumn, maxFiles) }
             adapter.submitList(items)
             empty.isVisible = count == 0
             header.setSubtitle(
-                getQuantityString(R.plurals.file_list_subtitle_file_count_format, count, count)
+                if (category == null) {
+                    getString(R.string.home_largest_files_order)
+                } else {
+                    getQuantityString(R.plurals.file_list_subtitle_file_count_format, count, count)
+                }
             )
         }
     }
 
     /** Blocking. The list items, with month headers in a grid, and the number of files. */
-    private fun load(selection: String, isGrid: Boolean, limit: Int): Pair<List<CategoryItem>, Int> {
+    private fun load(
+        selection: String,
+        isGrid: Boolean,
+        sortColumn: String,
+        limit: Int
+    ): Pair<List<CategoryItem>, Int> {
         val files = MediaFilesQuery.load(
-            applicationContext, selection, MediaFilesQuery.MODIFIED, limit, withDuration = isGrid
-        )
+            applicationContext, selection, sortColumn, limit, withDuration = isGrid
+        ).distinctBy { it.path }
         val items = mutableListOf<CategoryItem>()
         var month: String? = null
         for (file in files) {
@@ -221,6 +240,7 @@ class CategoryFilesActivity : AppActivity() {
         private const val EXTRA_CATEGORY = "category"
         private const val EXTRA_TITLE = "title"
         private const val FIRST_PAGE = 120
+        private const val LARGEST_LIMIT = 200
         private const val MIN_COLUMNS = 3
         private const val POPUP_TEXT_SP = 16f
 
@@ -229,6 +249,12 @@ class CategoryFilesActivity : AppActivity() {
                 Intent(context, CategoryFilesActivity::class.java)
                     .putExtra(EXTRA_CATEGORY, category.name)
                     .putExtra(EXTRA_TITLE, title)
+            )
+        }
+
+        fun startLargest(context: Context, title: String) {
+            context.startActivity(
+                Intent(context, CategoryFilesActivity::class.java).putExtra(EXTRA_TITLE, title)
             )
         }
     }

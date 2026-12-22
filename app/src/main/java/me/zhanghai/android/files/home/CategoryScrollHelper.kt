@@ -90,7 +90,7 @@ internal class CategoryScrollHelper(
         for (index in 0 until list.childCount) {
             val child = list.getChildAt(index)
             if (child.bottom > list.paddingTop) {
-                return adapter.monthLabel(list.context, list.getChildAdapterPosition(child))
+                return adapter.popupLabel(list.context, list.getChildAdapterPosition(child))
             }
         }
         return null

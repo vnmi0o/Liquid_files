@@ -64,7 +64,7 @@ class HomeFragment : Fragment() {
     private lateinit var totalText: TextView
     private lateinit var updatedText: TextView
     private lateinit var categories: ViewGroup
-    private lateinit var trash: LinearLayout
+    private lateinit var manage: LinearLayout
     private var segments: SegmentedBarView? = null
     private var locations: LinearLayout? = null
     private var largestList: LinearLayout? = null
@@ -122,7 +122,7 @@ class HomeFragment : Fragment() {
         totalText = view.findViewById(R.id.homeTotal)
         updatedText = view.findViewById(R.id.homeUpdated)
         categories = view.findViewById(R.id.homeCategories)
-        trash = view.findViewById(R.id.homeTrash)
+        manage = view.findViewById(R.id.homeManage)
         segments = view.findViewById(R.id.homeSegments)
         locations = view.findViewById(R.id.homeLocations)
         largestList = view.findViewById(R.id.homeLargest)
@@ -140,12 +140,13 @@ class HomeFragment : Fragment() {
             refreshing = it
             bindUpdated()
         }
+        bindManageStorage()
         TrashManager.setting.observe(viewLifecycleOwner) {
-            bindTrash()
+            bindManageStorage()
             viewModel.refreshTrashSize()
         }
         TrashManager.changes.observe(viewLifecycleOwner) { viewModel.refreshTrashSize() }
-        viewModel.trashSize.observe(viewLifecycleOwner) { bindTrash() }
+        viewModel.trashSize.observe(viewLifecycleOwner) { bindManageStorage() }
         // Wide windows list the locations in the sidebar instead.
         if (locations != null) {
             NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
@@ -224,32 +225,47 @@ class HomeFragment : Fragment() {
         bindUpdated()
     }
 
-    /** The way into the Trash, with what it holds; only while the Trash is turned on. */
-    private fun bindTrash() {
-        trash.isVisible = TrashManager.isEnabled
-        if (!TrashManager.isEnabled) {
-            return
-        }
+    /** The ways to clear space: the biggest files, Android's own storage screen and the Trash. */
+    private fun bindManageStorage() {
+        manage.removeAllViews()
         val context = requireContext()
-        if (trash.childCount == 0) {
-            val row = LayoutInflater.from(context)
-                .inflate(R.layout.home_location_item, trash, false)
-            val iconRes = R.drawable.delete_icon_control_normal_24dp
-            row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(
-                IconTileDrawable(
-                    context, AppCompatResources.getDrawable(context, iconRes)!!,
-                    ContextCompat.getColor(context, NavigationIconColors.colorRes(iconRes))
-                )
-            )
-            row.findViewById<TextView>(R.id.locationName).setText(R.string.lf_trash_title)
-            row.setOnClickListener { startActivitySafe(TrashActivity::class.createIntent()) }
-            trash.addView(row)
+        addManageRow(R.drawable.file_icon_white_24dp, R.string.home_largest_files) {
+            CategoryFilesActivity.startLargest(context, getString(R.string.home_largest_files))
         }
-        trash.findViewById<TextView>(R.id.locationSubtitle).apply {
+        // Apps and the system are not measured here; Android's screen has them.
+        addManageRow(R.drawable.device_icon_white_24dp, R.string.home_system_storage) {
+            startActivitySafe(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+        }
+        if (TrashManager.isEnabled) {
             val size = viewModel.trashSize.value
-            text = size?.asFileSize()?.formatHumanReadable(context)
-            isVisible = size != null
+            addManageRow(
+                R.drawable.delete_icon_control_normal_24dp, R.string.lf_trash_title,
+                size?.asFileSize()?.formatHumanReadable(context)
+            ) { startActivitySafe(TrashActivity::class.createIntent()) }
         }
+    }
+
+    private fun addManageRow(
+        iconRes: Int,
+        nameRes: Int,
+        subtitle: String? = null,
+        onClick: () -> Unit
+    ) {
+        val context = requireContext()
+        val row = LayoutInflater.from(context).inflate(R.layout.home_location_item, manage, false)
+        row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(
+            IconTileDrawable(
+                context, AppCompatResources.getDrawable(context, iconRes)!!,
+                ContextCompat.getColor(context, NavigationIconColors.colorRes(iconRes))
+            )
+        )
+        row.findViewById<TextView>(R.id.locationName).setText(nameRes)
+        row.findViewById<TextView>(R.id.locationSubtitle).apply {
+            text = subtitle
+            isVisible = subtitle != null
+        }
+        row.setOnClickListener { onClick() }
+        manage.addView(row)
     }
 
     private fun bindUpdated() {

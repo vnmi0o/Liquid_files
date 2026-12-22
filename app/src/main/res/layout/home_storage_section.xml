@@ -94,15 +94,17 @@
         android:layout_height="wrap_content"
         android:columnCount="@integer/home_category_columns" />
 
+    <TextView
+        style="@style/HomeSectionLabel"
+        android:text="@string/home_manage_storage" />
+
     <!-- The side margins line it up with the tiles above. -->
     <LinearLayout
-        android:id="@+id/homeTrash"
+        android:id="@+id/homeManage"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
-        android:layout_marginTop="8dp"
         android:layout_marginEnd="4dp"
         android:background="@drawable/home_card_background"
-        android:orientation="vertical"
-        android:visibility="gone" />
+        android:orientation="vertical" />
 </LinearLayout>
