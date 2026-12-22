@@ -20,6 +20,8 @@ object ListEnterMotion {
     const val FADE = 0
     const val FORWARD = 1
     const val BACK = -1
+    /** The contents are just there, because something else already brought them in. */
+    const val NONE = 2
 
     private const val SLIDE_DURATION_MS = 300L
     private const val FADE_DURATION_MS = 200L
@@ -49,6 +51,10 @@ object ListEnterMotion {
             pending.direction
         } else {
             FADE
+        }
+        if (direction == NONE) {
+            finish(list)
+            return
         }
         if (isFirstContents && direction == FADE) {
             return

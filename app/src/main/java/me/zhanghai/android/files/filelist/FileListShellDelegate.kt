@@ -80,6 +80,15 @@ class FileListShellDelegate(
     private var headerSyncSince = 0L
     private var skippedFrame = false
 
+    val isHeaderSyncPending: Boolean
+        get() = headerSyncPending
+
+    /** Set while a back swipe changes the folder, as the swipe itself is the motion. */
+    var skipsEnterMotion = false
+
+    val returnsToPreviousTab: Boolean
+        get() = shellHost?.returnsToPreviousTab == true
+
     /** Call once the fragment's toolbar is the support action bar. */
     fun attach(root: View, activity: AppCompatActivity) {
         // The view is rebuilt after a tab switch; the bubbles belong to the old one.
@@ -185,6 +194,7 @@ class FileListShellDelegate(
         val previous = lastPath
         lastPath = path
         val direction = when {
+            skipsEnterMotion -> ListEnterMotion.NONE
             previous == null || previous == path -> ListEnterMotion.FADE
             path.startsWith(previous) -> ListEnterMotion.FORWARD
             previous.startsWith(path) -> ListEnterMotion.BACK
@@ -193,7 +203,8 @@ class FileListShellDelegate(
         ListEnterMotion.setPending(recyclerView, direction)
         headerSyncPending = true
         updateTitle()
-        if (previous != null && previous != path && Settings.FILE_LIST_ANIMATION.valueCompat) {
+        if (previous != null && previous != path && direction != ListEnterMotion.NONE &&
+            Settings.FILE_LIST_ANIMATION.valueCompat) {
             largeTitleHeader.animateTitleIn(direction)
         }
         shellHost?.expandDock()

@@ -30,6 +30,7 @@ import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -188,6 +189,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private val shell = FileListShellDelegate(this, { viewModel }, { updateSpanCount() })
 
+    // Kept across tab switches, which rebuild the view.
+    private val backSlide = FolderBackSlide({ viewModel }, shell) {
+        onFileListChanged(viewModel.fileListStateful)
+    }
+
     private lateinit var menuBinding: MenuBinding
 
     private lateinit var overlayActionMode: ToolbarActionMode
@@ -232,6 +238,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         activity.setSupportActionBar(binding.toolbar)
         GlassToolbarMenu.install(binding.toolbar)
         shell.attach(binding.root, activity)
+        backSlide.attach(binding.root, viewLifecycleOwner)
         overlayActionMode = OverlayToolbarActionMode(binding.overlayToolbar, binding.toolbar)
         bottomActionMode = PersistentBarLayoutToolbarActionMode(
             binding.persistentBarLayout, binding.bottomBarLayout, binding.bottomToolbar
@@ -277,8 +284,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         columns = FileListColumns(
             binding.recyclerView, adapter, binding.root.findViewById(R.id.titleBlock),
-            binding.appBarLayout, { viewModel.sortOptions }, viewModel::setSort
-        )
+            binding.appBarLayout, { viewModel.sortOptions }
+        ) { by, order ->
+            backSlide.forgetStills()
+            viewModel.setSort(by, order)
+        }
         val fastScroller = ThemedFastScroller.create(binding.recyclerView)
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(
@@ -321,9 +331,23 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         addOnBackPressedCallback(
             object : OnBackPressedCallback(false) {
+                override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                    backSlide.onStarted(backEvent)
+                }
+
+                override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                    backSlide.onProgressed(backEvent)
+                }
+
+                override fun handleOnBackCancelled() {
+                    backSlide.onCancelled()
+                }
+
                 override fun handleOnBackPressed() {
-                    if (!shell.onBack()) {
-                        viewModel.navigateUp()
+                    backSlide.onPressed {
+                        if (!shell.onBack()) {
+                            viewModel.navigateUp()
+                        }
                     }
                 }
             }
@@ -419,7 +443,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         FolderStyles.liveData.observe(viewLifecycleOwner) { adapter.refreshFolderColors() }
         viewModel.pasteStateLiveData.observe(viewLifecycleOwner) { onPasteStateChanged(it) }
         Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
-        viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
+        viewModel.fileListLiveData.observe(viewLifecycleOwner) {
+            if (!backSlide.holdFileList(it)) {
+                onFileListChanged(it)
+            }
+        }
         Settings.FILE_LIST_SHOW_HIDDEN_FILES.observe(viewLifecycleOwner) {
             onShowHiddenFilesChanged(it)
         }
@@ -518,6 +546,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        // Most of these change how folders look.
+        backSlide.forgetStills()
         return when (item.itemId) {
             android.R.id.home -> {
                 shell.toggleSidebar()
@@ -646,6 +676,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onCurrentPathChanged(path: Path) {
+        backSlide.onPathChanged()
         shell.onPathChanged(path)
         if (previewViewModel.file?.path?.parent != path && !viewModel.searchState.isSearching) {
             setPreviewedFile(null)
@@ -674,7 +705,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         // Hidden items are not listed, so they must not be counted or hold back the empty text.
         val hasFiles = !files.isNullOrEmpty() && shownFiles(files).isNotEmpty()
         binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles
-        binding.progress.fadeToVisibilityUnsafe(stateful is Loading && !hasFiles)
+        binding.progress.fadeToVisibilityUnsafe(
+            stateful is Loading && !hasFiles && !backSlide.isSliding
+        )
         binding.errorText.fadeToVisibilityUnsafe(stateful is Failure && !hasFiles)
         val throwable = (stateful as? Failure)?.throwable
         if (throwable != null) {
@@ -895,6 +928,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         collapseSearchView()
+        backSlide.onOpenFolder(path)
         val state = layoutManager.onSaveInstanceState()
         viewModel.navigateTo(state!!, path)
     }
