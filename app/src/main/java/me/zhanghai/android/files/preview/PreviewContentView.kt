@@ -43,17 +43,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.coil.MediaDurations
 import me.zhanghai.android.files.coil.readRemoteFile
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.fileProviderUri
+import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.icon
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.isApk
@@ -72,6 +76,7 @@ import me.zhanghai.android.files.util.getResourceIdByAttr
 import java.nio.charset.Charset
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Shows the contents of one file; used by the pages of the preview card and by the pane. */
@@ -97,12 +102,31 @@ class PreviewContentView @JvmOverloads constructor(
             requestLayout()
         }
 
+    /** False for the pages beside the one being looked at. */
+    var isCurrent: Boolean
+        get() = current.value
+        set(value) {
+            if (current.value == value) {
+                return
+            }
+            current.value = value
+            if (!value) {
+                photo?.let { it.setScale(it.minimumScale, false) }
+                zoomLayout?.reset()
+            }
+        }
+
     private val density = resources.displayMetrics.density
 
     private var job: Job? = null
     private var progressJob: Job? = null
     private var photo: PhotoView? = null
     private var list: RecyclerView? = null
+    private var zoomLayout: ZoomListLayout? = null
+    private var boundFile: FileItem? = null
+    private var scope: CoroutineScope? = null
+    private var packageDetails: List<Pair<Int, String>>? = null
+    private val current = MutableStateFlow(true)
     private var isStill = false
 
     /** Whether nothing here wants a vertical drag, so that one may move the whole card. */
@@ -110,7 +134,12 @@ class PreviewContentView @JvmOverloads constructor(
         get() = photo?.let { it.scale <= it.minimumScale * 1.01f } ?: isStill
 
     fun bind(file: FileItem, scope: CoroutineScope) {
+        if (boundFile?.let { PreviewPolicy.isSameContents(it, file) } == true) {
+            return
+        }
         clear()
+        boundFile = file
+        this.scope = scope
         val attributes = file.attributes
         // Reading a pipe or a device could block forever.
         val kind = if (attributes.isRegularFile) {
@@ -120,7 +149,12 @@ class PreviewContentView @JvmOverloads constructor(
         }
         val load = PreviewPolicy.load(kind, file.path.isLocalPath, attributes.size())
         when {
-            kind == PreviewKind.INFO -> showInfo(file)
+            kind == PreviewKind.INFO -> {
+                showInfo(file)
+                if (showsFacts && file.mimeType.isApk && file.path.isLocalPath) {
+                    job = scope.launch { showPackage(file) }
+                }
+            }
             kind == PreviewKind.VIDEO -> showVideo(file, load)
             kind == PreviewKind.PDF && !PdfDocument.isSupported -> showInfo(file)
             load == PreviewLoad.NEVER -> showInfo(
@@ -137,10 +171,17 @@ class PreviewContentView @JvmOverloads constructor(
                 }
                 job = scope.launch {
                     if (load == PreviewLoad.WHEN_SETTLED) {
-                        // Pages only swiped past are cancelled before they read anything.
-                        delay(SETTLE_MILLIS)
+                        // Pages only swiped past, or next to this one, do not read anything.
+                        do {
+                            current.first { it }
+                            delay(SETTLE_MILLIS)
+                        } while (!isCurrent)
                         remoteReads.withPermit { showContents(file, kind) }
                     } else {
+                        if (!isCurrent) {
+                            // The file being looked at goes first.
+                            withTimeoutOrNull(SETTLE_MILLIS) { current.first { it } }
+                        }
                         showContents(file, kind)
                     }
                 }
@@ -151,6 +192,8 @@ class PreviewContentView @JvmOverloads constructor(
     fun clear() {
         job?.cancel()
         job = null
+        boundFile = null
+        packageDetails = null
         removeContents()
     }
 
@@ -161,6 +204,7 @@ class PreviewContentView @JvmOverloads constructor(
         photo = null
         list?.adapter = null
         list = null
+        zoomLayout = null
         isStill = false
         disposeImages(this)
         removeAllViews()
@@ -281,7 +325,7 @@ class PreviewContentView @JvmOverloads constructor(
                 return
             }
             coroutineScope {
-                showList(PdfPagesAdapter(opened, this))
+                showPages(PdfPagesAdapter(opened, this))
                 // Keeps the document open for as long as this file is shown.
                 awaitCancellation()
             }
@@ -313,15 +357,54 @@ class PreviewContentView @JvmOverloads constructor(
         return if (Charset.isSupported(name)) Charset.forName(name) else Charsets.ISO_8859_1
     }
 
+    private fun showPages(adapter: PdfPagesAdapter) {
+        removeContents()
+        val zoomable = ZoomListLayout(context, newList(adapter))
+        zoomLayout = zoomable
+        addView(zoomable, matchParent())
+        val count = adapter.itemCount
+        val badge = newText(com.google.android.material.R.attr.textAppearanceCaption, false)
+        badge.setBackgroundResource(R.drawable.category_media_badge)
+        badge.setTextColor(Color.WHITE)
+        badge.setPadding(dp(10), dp(4), dp(10), dp(4))
+        badge.textDirection = View.TEXT_DIRECTION_LTR
+        var page = RecyclerView.NO_POSITION
+        fun showPage(position: Int) {
+            if (position == RecyclerView.NO_POSITION || position == page) {
+                return
+            }
+            page = position
+            badge.text =
+                context.getString(R.string.lf_preview_page_count_format, position + 1, count)
+            badge.contentDescription =
+                context.getString(R.string.lf_preview_page_format, position + 1, count)
+        }
+        showPage(0)
+        addView(
+            badge, LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START
+            ).apply { setMargins(dp(12), dp(12), dp(12), dp(12)) }
+        )
+        zoomable.onTap = { onTap?.invoke() }
+        zoomable.onMoved = { showPage(zoomable.findCurrentPosition()) }
+        adapter.onPageRendered = { zoomable.settleIfIdle() }
+        zoomable.onSettled = { adapter.updateDetails(zoomable) }
+    }
+
     private fun showList(adapter: RecyclerView.Adapter<*>) {
         removeContents()
+        addView(newList(adapter), matchParent())
+    }
+
+    private fun newList(adapter: RecyclerView.Adapter<*>): RecyclerView {
         val newList = RecyclerView(context)
         newList.layoutManager = LinearLayoutManager(context)
         newList.clipToPadding = false
         newList.adapter = adapter
         BounceOverscroll.attach(newList)
         list = newList
-        addView(newList, matchParent())
+        return newList
     }
 
     private fun showVideo(file: FileItem, load: PreviewLoad) {
@@ -373,7 +456,36 @@ class PreviewContentView @JvmOverloads constructor(
         addView(frame, matchParent())
     }
 
-    private fun showInfo(file: FileItem, @StringRes note: Int? = null) {
+    /** Back from the installer, the app may be another version than before. */
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+
+        val file = boundFile ?: return
+        if (hasWindowFocus && packageDetails != null && job?.isActive != true) {
+            job = scope?.launch { showPackage(file) }
+        }
+    }
+
+    private suspend fun showPackage(file: FileItem) {
+        val details = withContext(Dispatchers.IO) { PreviewDetails.fromContents(file, context) }
+        if (details == packageDetails) {
+            return
+        }
+        packageDetails = details
+        if (details.isEmpty()) {
+            showInfo(file, R.string.lf_preview_apk_unreadable)
+            return
+        }
+        val size = R.string.file_properties_basic_size to
+            file.attributes.fileSize.formatHumanReadable(context)
+        showInfo(file, null, details + size)
+    }
+
+    private fun showInfo(
+        file: FileItem,
+        @StringRes note: Int? = null,
+        details: List<Pair<Int, String>> = emptyList()
+    ) {
         removeContents()
         val column = LinearLayout(context)
         column.orientation = LinearLayout.VERTICAL
@@ -412,6 +524,18 @@ class PreviewContentView @JvmOverloads constructor(
             val text = newText(com.google.android.material.R.attr.textAppearanceBody2, false)
             text.setText(note)
             column.addView(text, belowPrevious(16))
+        }
+        if (details.isNotEmpty()) {
+            val facts = LinearLayout(context)
+            facts.orientation = LinearLayout.VERTICAL
+            PreviewFacts.show(facts, details)
+            val factsWidth = min(width - dp(48), dp(MAX_FACTS_WIDTH_DP))
+            column.addView(
+                facts, LinearLayout.LayoutParams(
+                    if (factsWidth > 0) factsWidth else ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(16) }
+            )
         }
         val scroll = BounceScrollView(context)
         scroll.isFillViewport = true
@@ -517,6 +641,7 @@ class PreviewContentView @JvmOverloads constructor(
         const val SETTLE_MILLIS = 400L
         const val MAX_IMAGE_SIZE = 2560
         const val MAX_LIST_WIDTH_DP = 760
+        const val MAX_FACTS_WIDTH_DP = 480
 
         /** One read at a time from archives and the network, however fast pages are swiped. */
         val remoteReads = Semaphore(1)

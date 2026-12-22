@@ -22,6 +22,13 @@
     <string name="lf_preview_in_archive">This file is inside an archive, so it is only read when you open it</string>
     <string name="lf_preview_text_truncated">Only the beginning is shown. Open the file to read all of it.</string>
     <string name="lf_preview_page_format">Page %1$d of %2$d</string>
+    <!-- The page being looked at and how many there are, for example 3 / 12. -->
+    <string name="lf_preview_page_count_format" translatable="false">%1$d / %2$d</string>
+    <string name="lf_preview_apk_app">App</string>
+    <string name="lf_preview_apk_installed">Installed now</string>
+    <string name="lf_preview_apk_not_installed">Not installed</string>
+    <string name="lf_preview_apk_contents">View contents</string>
+    <string name="lf_preview_apk_unreadable">The details of this app could not be read. The file may be damaged or incomplete.</string>
     <string name="lf_preview_info_dimensions">Dimensions</string>
     <string name="lf_preview_info_duration">Duration</string>
     <string name="lf_preview_info_artist">Artist</string>

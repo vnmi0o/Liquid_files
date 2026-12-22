@@ -5,13 +5,18 @@
 
 package me.zhanghai.android.files.preview
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.ViewGroup
-import android.widget.ImageView
+import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.graphics.createBitmap
 import androidx.recyclerview.widget.RecyclerView
 import java8.nio.file.Path
@@ -29,7 +34,6 @@ import me.zhanghai.android.files.provider.document.isDocumentPath
 import me.zhanghai.android.files.provider.document.resolver.DocumentResolver
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.settings.Settings
-import me.zhanghai.android.files.ui.AspectRatioImageView
 import me.zhanghai.android.files.util.valueCompat
 import java.io.IOException
 import kotlin.math.min
@@ -70,6 +74,30 @@ internal class PdfDocument private constructor(
             )
             bitmap.eraseColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            bitmap
+        }
+
+    /**
+     * Only [part] of a page that is [shownWidth] wide, [zoom] times as large, so a deep zoom takes
+     * no more memory than what is on screen. Null once closed.
+     */
+    suspend fun renderPart(index: Int, shownWidth: Int, zoom: Float, part: Rect): Bitmap? =
+        withContext(Dispatchers.IO) {
+            mutex.withLock { if (isClosed) null else renderPagePart(index, shownWidth, zoom, part) }
+        }
+
+    private fun renderPagePart(index: Int, shownWidth: Int, zoom: Float, part: Rect): Bitmap =
+        renderer.openPage(index).use { page ->
+            val bitmap = createBitmap(
+                (part.width() * zoom).roundToInt().coerceAtLeast(1),
+                (part.height() * zoom).roundToInt().coerceAtLeast(1)
+            )
+            bitmap.eraseColor(Color.WHITE)
+            val scale = shownWidth * zoom / page.width.coerceAtLeast(1)
+            val matrix = Matrix()
+            matrix.setScale(scale, scale)
+            matrix.postTranslate(-part.left * zoom, -part.top * zoom)
+            page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             bitmap
         }
 
@@ -117,12 +145,65 @@ internal class PdfDocument private constructor(
     }
 }
 
+/** A page as wide as the list. Zoomed in, the part on screen is drawn again in full detail. */
+internal class PdfPageView(context: Context) : AppCompatImageView(context) {
+    /** Height over width. */
+    var ratio = 1f
+        set(value) {
+            if (field == value) {
+                return
+            }
+            field = value
+            requestLayout()
+        }
+
+    private var detail: Bitmap? = null
+    private val detailPart = Rect()
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    init {
+        setBackgroundColor(Color.WHITE)
+    }
+
+    fun setDetail(bitmap: Bitmap?, part: Rect?) {
+        if (bitmap == null && detail == null) {
+            return
+        }
+        detail = bitmap
+        part?.let { detailPart.set(it) }
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(width, (width * ratio).roundToInt().coerceAtLeast(1))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        detail?.let { canvas.drawBitmap(it, null, detailPart, paint) }
+    }
+}
+
 internal class PdfPagesAdapter(
     private val document: PdfDocument,
     private val scope: CoroutineScope
 ) : RecyclerView.Adapter<PdfPagesAdapter.ViewHolder>() {
-    class ViewHolder(val image: AspectRatioImageView) : RecyclerView.ViewHolder(image) {
+    var onPageRendered: (() -> Unit)? = null
+
+    class ViewHolder(val page: PdfPageView) : RecyclerView.ViewHolder(page) {
         var job: Job? = null
+        var detailJob: Job? = null
+
+        fun clear() {
+            job?.cancel()
+            job = null
+            detailJob?.cancel()
+            detailJob = null
+            page.setImageDrawable(null)
+            page.setDetail(null, null)
+        }
     }
 
     override fun getItemCount(): Int = document.pageCount
@@ -130,28 +211,25 @@ internal class PdfPagesAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val gap = (12 * parent.resources.displayMetrics.density).roundToInt()
         return ViewHolder(
-            AspectRatioImageView(parent.context).apply {
+            PdfPageView(parent.context).apply {
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = gap }
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setBackgroundColor(Color.WHITE)
             }
         )
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val image = holder.image
-        holder.job?.cancel()
-        image.setImageDrawable(null)
-        image.ratio = 1f / document.firstPageRatio.coerceAtLeast(MIN_RATIO)
-        image.contentDescription = image.context.getString(
+        holder.clear()
+        val page = holder.page
+        page.ratio = document.firstPageRatio.coerceAtMost(MAX_RATIO)
+        page.contentDescription = page.context.getString(
             R.string.lf_preview_page_format, position + 1, document.pageCount
         )
         // Not immediately: after this layout pass the page is as wide as it is going to be shown.
         holder.job = scope.launch(Dispatchers.Main) {
             val shownWidth =
-                if (image.width > 0) image.width else image.resources.displayMetrics.widthPixels
+                if (page.width > 0) page.width else page.resources.displayMetrics.widthPixels
             val bitmap = try {
                 document.render(position, shownWidth.coerceAtMost(MAX_PAGE_WIDTH))
             } catch (e: CancellationException) {
@@ -160,19 +238,48 @@ internal class PdfPagesAdapter(
                 e.printStackTrace()
                 null
             } ?: return@launch
-            image.ratio = bitmap.width.toFloat() / bitmap.height
-            image.setImageBitmap(bitmap)
+            page.ratio = bitmap.height.toFloat() / bitmap.width
+            page.setImageBitmap(bitmap)
+            onPageRendered?.invoke()
         }
     }
 
     override fun onViewRecycled(holder: ViewHolder) {
-        holder.job?.cancel()
-        holder.job = null
-        holder.image.setImageDrawable(null)
+        holder.clear()
+    }
+
+    /** Sharpens what is on screen, once zooming and panning have come to rest. */
+    fun updateDetails(layout: ZoomListLayout) {
+        val list = layout.list
+        for (index in 0 until list.childCount) {
+            val holder = list.getChildViewHolder(list.getChildAt(index)) as ViewHolder
+            holder.detailJob?.cancel()
+            val page = holder.page
+            val position = holder.bindingAdapterPosition
+            val part = Rect()
+            if (layout.zoom == 1f || position == RecyclerView.NO_POSITION ||
+                page.drawable == null || !layout.getVisiblePart(page, part)) {
+                page.setDetail(null, null)
+                continue
+            }
+            val zoom = layout.zoom
+            val shownWidth = page.width
+            holder.detailJob = scope.launch(Dispatchers.Main) {
+                val bitmap = try {
+                    document.renderPart(position, shownWidth, zoom, part)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    null
+                }
+                page.setDetail(bitmap, part)
+            }
+        }
     }
 
     private companion object {
-        const val MIN_RATIO = 0.05f
+        const val MAX_RATIO = 20f
         const val MAX_PAGE_WIDTH = 1600
     }
 }
