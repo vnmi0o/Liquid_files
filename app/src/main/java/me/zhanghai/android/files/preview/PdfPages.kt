@@ -190,6 +190,8 @@ internal class PdfPagesAdapter(
     private val document: PdfDocument,
     private val scope: CoroutineScope
 ) : RecyclerView.Adapter<PdfPagesAdapter.ViewHolder>() {
+    var onPageRendered: (() -> Unit)? = null
+
     class ViewHolder(val page: PdfPageView) : RecyclerView.ViewHolder(page) {
         var job: Job? = null
         var detailJob: Job? = null
@@ -238,6 +240,7 @@ internal class PdfPagesAdapter(
             } ?: return@launch
             page.ratio = bitmap.height.toFloat() / bitmap.width
             page.setImageBitmap(bitmap)
+            onPageRendered?.invoke()
         }
     }
 

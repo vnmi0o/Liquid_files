@@ -47,6 +47,7 @@ internal class ZoomListLayout(
     private enum class Gesture { LIST, PAN, RELEASED }
 
     private var gesture = Gesture.LIST
+    private var isTouched = false
     private var hasPinched = false
     private var isDragging = false
     private var isStoppingFling = false
@@ -149,6 +150,13 @@ internal class ZoomListLayout(
         })
     }
 
+    /** A page that came late, after everything had come to rest, still wants its details. */
+    fun settleIfIdle() {
+        if (zoom > 1f && !isTouched && scroller.isFinished && animator?.isStarted != true) {
+            settle()
+        }
+    }
+
     fun reset() {
         stopMotion()
         removeCallbacks(settled)
@@ -191,6 +199,8 @@ internal class ZoomListLayout(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        isTouched = event.actionMasked != MotionEvent.ACTION_UP &&
+            event.actionMasked != MotionEvent.ACTION_CANCEL
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 isStoppingFling = !scroller.isFinished ||

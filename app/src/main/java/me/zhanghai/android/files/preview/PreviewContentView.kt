@@ -50,6 +50,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.coil.MediaDurations
 import me.zhanghai.android.files.coil.readRemoteFile
@@ -123,6 +124,8 @@ class PreviewContentView @JvmOverloads constructor(
     private var list: RecyclerView? = null
     private var zoomLayout: ZoomListLayout? = null
     private var boundFile: FileItem? = null
+    private var scope: CoroutineScope? = null
+    private var packageDetails: List<Pair<Int, String>>? = null
     private val current = MutableStateFlow(true)
     private var isStill = false
 
@@ -136,6 +139,7 @@ class PreviewContentView @JvmOverloads constructor(
         }
         clear()
         boundFile = file
+        this.scope = scope
         val attributes = file.attributes
         // Reading a pipe or a device could block forever.
         val kind = if (attributes.isRegularFile) {
@@ -174,9 +178,9 @@ class PreviewContentView @JvmOverloads constructor(
                         } while (!isCurrent)
                         remoteReads.withPermit { showContents(file, kind) }
                     } else {
-                        if (kind == PreviewKind.PDF && !isCurrent) {
-                            // Pages are drawn one at a time, so those being looked at go first.
-                            delay(SETTLE_MILLIS)
+                        if (!isCurrent) {
+                            // The file being looked at goes first.
+                            withTimeoutOrNull(SETTLE_MILLIS) { current.first { it } }
                         }
                         showContents(file, kind)
                     }
@@ -189,6 +193,7 @@ class PreviewContentView @JvmOverloads constructor(
         job?.cancel()
         job = null
         boundFile = null
+        packageDetails = null
         removeContents()
     }
 
@@ -383,6 +388,7 @@ class PreviewContentView @JvmOverloads constructor(
         )
         zoomable.onTap = { onTap?.invoke() }
         zoomable.onMoved = { showPage(zoomable.findCurrentPosition()) }
+        adapter.onPageRendered = { zoomable.settleIfIdle() }
         zoomable.onSettled = { adapter.updateDetails(zoomable) }
     }
 
@@ -450,8 +456,22 @@ class PreviewContentView @JvmOverloads constructor(
         addView(frame, matchParent())
     }
 
+    /** Back from the installer, the app may be another version than before. */
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+
+        val file = boundFile ?: return
+        if (hasWindowFocus && packageDetails != null && job?.isActive != true) {
+            job = scope?.launch { showPackage(file) }
+        }
+    }
+
     private suspend fun showPackage(file: FileItem) {
         val details = withContext(Dispatchers.IO) { PreviewDetails.fromContents(file, context) }
+        if (details == packageDetails) {
+            return
+        }
+        packageDetails = details
         if (details.isEmpty()) {
             showInfo(file, R.string.lf_preview_apk_unreadable)
             return

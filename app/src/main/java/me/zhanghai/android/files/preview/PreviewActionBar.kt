@@ -53,6 +53,9 @@ internal class PreviewActionBar(
         val share: (FileItem) -> Unit
     )
 
+    /** The window is in front again, for example after the installer. */
+    var onWindowFocused: (() -> Unit)? = null
+
     private val density = resources.displayMetrics.density
     private val mainText = TextView(context)
     private val contentsPiece: View
@@ -98,6 +101,14 @@ internal class PreviewActionBar(
         val isApk = file.mimeType.isApk
         mainText.setText(if (isApk) R.string.install else R.string.lf_preview_open)
         contentsPiece.isVisible = isApk && file.isListable
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+
+        if (hasWindowFocus) {
+            onWindowFocused?.invoke()
+        }
     }
 
     private fun addMainPiece() {

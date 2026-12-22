@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.LfPreviewPaneBinding
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.filelist.FileItemMenu
 import me.zhanghai.android.files.filelist.FileListAdapter
 import me.zhanghai.android.files.filelist.OpenApkDialogFragment
@@ -161,6 +162,9 @@ class PreviewPane(
                 share = { listener.shareFile(it) }
             )
         )
+        bar.onWindowFocused = {
+            file?.let { if (it.mimeType.isApk) bindDetails(pane, it) }
+        }
         actionBar = bar
         pane.paneTile.addView(bar, bar.newLayoutParams())
         adapter.scrollPaddingBottom = bar.coveredHeight
@@ -247,8 +251,13 @@ class PreviewPane(
         pane.paneCopyButton.contentDescription = context.getString(
             if (file.path.isArchivePath) R.string.file_item_action_extract else R.string.copy
         )
+        PreviewFacts.show(pane.paneInfoLayout, PreviewDetails.basic(file, context))
+        bindDetails(pane, file)
+    }
+
+    private fun bindDetails(pane: LfPreviewPaneBinding, file: FileItem) {
         val basic = PreviewDetails.basic(file, context)
-        PreviewFacts.show(pane.paneInfoLayout, basic)
+        detailsJob?.cancel()
         detailsJob = scope.launch {
             val more = withContext(Dispatchers.IO) {
                 PreviewDetails.fromContents(file, context) +
