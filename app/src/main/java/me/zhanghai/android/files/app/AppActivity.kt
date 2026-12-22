@@ -5,11 +5,13 @@
 
 package me.zhanghai.android.files.app
 
+import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.night.NightModeHelper
+import me.zhanghai.android.files.ui.DialogBackdropBlur
 
 abstract class AppActivity : AppCompatActivity() {
     private var isDelegateCreated = false
@@ -28,6 +30,12 @@ abstract class AppActivity : AppCompatActivity() {
         CustomThemeHelper.apply(this)
 
         super.onCreate(savedInstanceState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            supportFragmentManager.registerFragmentLifecycleCallbacks(
+                DialogBackdropBlur(this), true
+            )
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
