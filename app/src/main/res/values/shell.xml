@@ -48,6 +48,10 @@
     <string name="home_updating">Updating…</string>
     <string name="home_refresh">Refresh storage numbers</string>
     <string name="home_categories">Categories</string>
+    <string name="home_manage_storage">Manage storage</string>
+    <string name="home_largest_files">Largest files</string>
+    <string name="home_largest_files_order">Biggest first</string>
+    <string name="home_system_storage">Apps and system storage</string>
     <string name="home_category_images">Images</string>
     <string name="home_category_videos">Videos</string>
     <string name="home_category_audio">Audio</string>

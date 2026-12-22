@@ -110,14 +110,16 @@
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
 
+        <TextView
+            style="@style/HomeSectionLabel"
+            android:text="@string/home_manage_storage" />
+
         <LinearLayout
-            android:id="@+id/homeTrash"
+            android:id="@+id/homeManage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:background="@drawable/home_card_background"
-            android:orientation="vertical"
-            android:visibility="gone" />
+            android:orientation="vertical" />
 
         <LinearLayout
             android:id="@+id/homeLocations"

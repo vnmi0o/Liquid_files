@@ -41,17 +41,25 @@ internal fun formatMonth(context: Context, millis: Long): String =
 
 /** Thumbnail cells with month headers when [isGrid], otherwise rows like the Files list. */
 internal class CategoryFilesAdapter(
-    private val category: StorageCategory,
+    // Null when the files are of every kind, biggest first.
+    private val category: StorageCategory?,
     private val isGrid: Boolean,
     private val onClick: (MediaFileRow) -> Unit,
     private val onLongClick: (View, MediaFileRow) -> Unit
 ) : ListAdapter<CategoryItem, RecyclerView.ViewHolder>(ItemDiff) {
 
-    /** The month of the item at [position], which the fast scroller shows while dragged. */
-    fun monthLabel(context: Context, position: Int): String? =
+    /**
+     * What the fast scroller shows while dragged: the month of the item at [position], or its size
+     * in the list that is ordered by size.
+     */
+    fun popupLabel(context: Context, position: Int): String? =
         when (val item = currentList.getOrNull(position)) {
             is CategoryItem.Month -> item.label
-            is CategoryItem.Entry -> formatMonth(context, item.file.modifiedMillis)
+            is CategoryItem.Entry -> if (category == null) {
+                item.file.sizeBytes.asFileSize().formatHumanReadable(context)
+            } else {
+                formatMonth(context, item.file.modifiedMillis)
+            }
             null -> null
         }
 
@@ -90,7 +98,7 @@ internal class CategoryFilesAdapter(
     private fun bindCell(view: View, file: MediaFileRow) {
         val mimeType = MimeType.guessFromPath(file.path)
         view.clipToOutline = true
-        bindIcon(view.findViewById(R.id.mediaIcon), mimeType)
+        bindIcon(view.findViewById(R.id.mediaIcon), mimeType, file.path)
         view.findViewById<ImageView>(R.id.mediaThumbnail).loadMediaThumbnail(file.path, mimeType)
         val duration = if (file.durationMillis > 0) {
             DateUtils.formatElapsedTime(file.durationMillis / 1000)
@@ -131,7 +139,7 @@ internal class CategoryFilesAdapter(
         )
         val mimeType = MimeType.guessFromPath(file.path)
         val icon = view.findViewById<ImageView>(R.id.recentIcon)
-        bindIcon(icon, mimeType)
+        bindIcon(icon, mimeType, file.path)
         icon.isVisible = true
         view.findViewById<ImageView>(R.id.recentThumbnail).apply {
             clipToOutline = true
@@ -139,16 +147,21 @@ internal class CategoryFilesAdapter(
         }
     }
 
-    private fun bindIcon(icon: ImageView, mimeType: MimeType) {
+    private fun bindIcon(icon: ImageView, mimeType: MimeType, path: String) {
+        val kind = category ?: CategoryClassifier.classify(mimeType.value, path)
         // App bundles have no type of their own, so they would get the blank page icon.
         icon.setImageResource(
-            if (category == StorageCategory.INSTALLERS) {
+            if (kind == StorageCategory.INSTALLERS) {
                 MimeTypeIcon.APK.resourceId
             } else {
                 mimeType.iconRes
             }
         )
-        icon.setColorFilter(ContextCompat.getColor(icon.context, CategoryColors.colorRes(category)))
+        if (kind != null) {
+            icon.setColorFilter(ContextCompat.getColor(icon.context, CategoryColors.colorRes(kind)))
+        } else {
+            icon.clearColorFilter()
+        }
     }
 
     private object ItemDiff : DiffUtil.ItemCallback<CategoryItem>() {

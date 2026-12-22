@@ -18,7 +18,7 @@ object LargestList {
 }
 
 object LargestFilesQuery {
-    private const val SELECTION =
+    const val SELECTION =
         "${MediaStore.Files.FileColumns.SIZE} > 0 AND ${MediaStore.Files.FileColumns.DATA} IS NOT NULL"
 
     /** Blocking; call off the main thread. Returns an empty list without storage access. */

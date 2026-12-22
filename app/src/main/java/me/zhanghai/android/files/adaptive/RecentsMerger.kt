@@ -8,7 +8,17 @@ package me.zhanghai.android.files.adaptive
 data class RecentEntry(
     val path: String,
     val isDirectory: Boolean,
-    val lastActivityMillis: Long
+    val lastActivityMillis: Long,
+    val sourcePackage: String? = null
+)
+
+/** An app that made some of the recent files. */
+data class RecentSource(val packageName: String, val label: String)
+
+/** The apps that Recents can be narrowed to, and the one it is narrowed to, if any. */
+data class RecentSources(
+    val choices: List<RecentSource> = emptyList(),
+    val selected: String? = null
 )
 
 /** What the Recents screen lists: everything, only folders, or only files. */
