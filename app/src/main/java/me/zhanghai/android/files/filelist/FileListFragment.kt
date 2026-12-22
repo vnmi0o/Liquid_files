@@ -268,7 +268,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         )
         previewPane = PreviewPane(
             binding.root as FrameLayout, binding.persistentBarLayout,
-            viewLifecycleOwner.lifecycleScope, this
+            viewLifecycleOwner.lifecycleScope, this, this, { previewFiles }, ::onPreviewSwiped
         ) { onPreviewPaneShownChanged() }
         dragSelect = DragSelect(
             binding.recyclerView, binding.swipeRefreshLayout, adapter::isPositionSelected,
@@ -789,6 +789,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun onSortOptionsChanged(sortOptions: FileSortOptions) {
         adapter.sortOptions = sortOptions
+        setPreviewedFile(previewViewModel.file)
         columns.onSortChanged()
         updateViewSortMenuItems()
     }
@@ -902,6 +903,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val shownFile = file.takeIf { previewPane.isShown }
         previewPane.file = shownFile
         adapter.previewedPath = shownFile?.path
+    }
+
+    private fun onPreviewSwiped(file: FileItem) {
+        setPreviewedFile(file)
+        val position = (0..<adapter.itemCount).indexOfFirst { adapter.getItem(it).path == file.path }
+        if (position != -1) {
+            layoutManager.scrollToPosition(position)
+        }
     }
 
     private fun share() {
@@ -1438,7 +1447,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun tapFile(file: FileItem) {
         val action = PreviewPolicy.tapAction(
             isDirectory = file.attributes.isDirectory,
-            opensInApp = file.isListable || file.mimeType.isApk,
+            opensInApp = file.isListable && !file.mimeType.isApk,
             isPicking = viewModel.pickOptions != null,
             isPaneShown = previewPane.isShown,
             isPreviewed = previewViewModel.file?.path == file.path
@@ -1502,14 +1511,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun openApk(file: FileItem) {
-        if (!file.isListable) {
-            installApk(file)
-            return
-        }
-        when (Settings.OPEN_APK_DEFAULT_ACTION.valueCompat) {
-            OpenApkDefaultAction.INSTALL -> installApk(file)
-            OpenApkDefaultAction.VIEW -> viewApk(file)
-            OpenApkDefaultAction.ASK -> OpenApkDialogFragment.show(file, this)
+        if (file.isListable
+            && Settings.OPEN_APK_DEFAULT_ACTION.valueCompat == OpenApkDefaultAction.VIEW) {
+            viewApk(file)
+        } else {
+            // Shows what it is first, with a button to install it.
+            PreviewDialogFragment.show(file, true, this)
         }
     }
 

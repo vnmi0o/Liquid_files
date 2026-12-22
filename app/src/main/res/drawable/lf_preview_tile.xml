@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="?colorSurface" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="@color/ios_fill" />
+        </shape>
+    </item>
+</layer-list>

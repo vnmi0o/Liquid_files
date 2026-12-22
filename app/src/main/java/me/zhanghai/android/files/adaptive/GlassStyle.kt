@@ -158,6 +158,16 @@ object GlassStyle {
         }
     }
 
+    /** As [wakeAll], but leaves the glass of the windows below a dialog alone. */
+    fun wakeWindowOf(view: View) {
+        val root = view.rootView
+        for (glass in liveViews) {
+            if (glass.isAttachedToWindow && glass.rootView === root) {
+                wake(glass)
+            }
+        }
+    }
+
     private fun wake(view: LiquidGlassView) {
         if (!isEnabled) {
             return

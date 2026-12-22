@@ -6,17 +6,21 @@
 package me.zhanghai.android.files.preview
 
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
 import android.text.format.DateUtils
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.compat.longVersionCodeCompat
 import me.zhanghai.android.files.compat.use
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatLong
 import me.zhanghai.android.files.file.formatShort
+import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.file.isMedia
 import me.zhanghai.android.files.file.isVideo
 import me.zhanghai.android.files.filelist.getMimeTypeName
@@ -24,7 +28,11 @@ import me.zhanghai.android.files.filelist.isLocalPath
 import me.zhanghai.android.files.filelist.toUserFriendlyString
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.util.getPackageArchiveInfoCompat
+import me.zhanghai.android.files.util.getStringArray
+import me.zhanghai.android.files.util.isGetPackageArchiveInfoCompatible
 import me.zhanghai.android.files.util.setDataSource
+import java.io.IOException
 import java.time.Instant
 
 /** The facts about a file that a preview lists, as string resources for labels and values. */
@@ -55,6 +63,7 @@ internal object PreviewDetails {
         val kind = PreviewPolicy.kind(file.mimeType)
         return try {
             when {
+                file.mimeType.isApk -> apk(file, context)
                 file.mimeType.isMedia -> media(file, context)
                 kind == PreviewKind.IMAGE -> image(file, context)
                 kind == PreviewKind.PDF && PdfDocument.isSupported -> {
@@ -112,6 +121,46 @@ internal object PreviewDetails {
         } catch (e: Exception) {
             null
         }
+
+    /** Throws when the package cannot be read. */
+    private fun apk(file: FileItem, context: Context): List<Pair<Int, String>> {
+        if (!file.path.isGetPackageArchiveInfoCompatible) {
+            return emptyList()
+        }
+        val packageManager = context.packageManager
+        val (packageInfo, closeable) = packageManager.getPackageArchiveInfoCompat(file.path, 0)
+        try {
+            val applicationInfo = packageInfo?.applicationInfo
+                ?: throw IOException("${file.path} is not a readable package")
+            val installed = try {
+                packageManager.getPackageInfo(packageInfo.packageName, 0)
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+            val versions = context.getStringArray(R.array.file_properites_apk_sdk_version_names)
+            return listOf(
+                R.string.lf_preview_apk_app to
+                    applicationInfo.loadLabel(packageManager).toString(),
+                R.string.file_properties_apk_version to version(packageInfo, context),
+                R.string.lf_preview_apk_installed to if (installed != null) {
+                    version(installed, context)
+                } else {
+                    context.getString(R.string.lf_preview_apk_not_installed)
+                },
+                R.string.file_properties_apk_package_name to packageInfo.packageName,
+                R.string.file_properties_apk_min_sdk_version to
+                    versions[applicationInfo.minSdkVersion.coerceIn(versions.indices)]
+            )
+        } finally {
+            closeable?.close()
+        }
+    }
+
+    private fun version(packageInfo: PackageInfo, context: Context): String =
+        context.getString(
+            R.string.file_properties_apk_version_format, packageInfo.versionName ?: "?",
+            packageInfo.longVersionCodeCompat
+        )
 
     private fun image(file: FileItem, context: Context): List<Pair<Int, String>> {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }

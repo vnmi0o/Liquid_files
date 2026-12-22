@@ -22,6 +22,7 @@ import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.GlassStyle
 import me.zhanghai.android.files.ui.RubberBand
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -44,8 +45,11 @@ class PreviewSheetLayout @JvmOverloads constructor(
 
     /** Until this uptime a touch is the second tap on the file in the list below. */
     var doubleTapDeadline = 0L
-    var onDoubleTap: (() -> Unit)? = null
+
+    /** Returns whether the file is being opened, after which the card takes no more touches. */
+    var onDoubleTap: (() -> Boolean)? = null
     private var isDoubleTapped = false
+    private var isOpening = false
 
     private lateinit var cardView: View
     private lateinit var headerView: View
@@ -182,10 +186,14 @@ class PreviewSheetLayout @JvmOverloads constructor(
      * as soon as it is touched.
      */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && !isDoubleTapped &&
-            event.eventTime <= doubleTapDeadline) {
-            isDoubleTapped = true
-            onDoubleTap?.invoke()
+        // Zooming and dragging only transform views, which the glass does not notice by itself.
+        GlassStyle.wakeWindowOf(this)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && !isOpening) {
+            isDoubleTapped = event.eventTime <= doubleTapDeadline
+            if (isDoubleTapped) {
+                doubleTapDeadline = 0
+                isOpening = onDoubleTap?.invoke() == true
+            }
         }
         if (isDismissing || isDoubleTapped) {
             return true

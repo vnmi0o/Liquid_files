@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.preview
 
+import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.icon
@@ -51,7 +52,7 @@ object PreviewPolicy {
 
     /**
      * A tap previews a file and a second one opens it. Folders open at once, and so do archives
-     * and apps unless the pane is there: they stay in this app or ask first. A picker picks.
+     * unless the pane is there, as they stay in this app. A picker picks.
      */
     fun tapAction(
         isDirectory: Boolean,
@@ -66,6 +67,11 @@ object PreviewPolicy {
             opensInApp -> TapAction.OPEN
             else -> TapAction.PREVIEW_IN_SHEET
         }
+
+    /** Whether a preview of [old] still holds for [new]. */
+    fun isSameContents(old: FileItem, new: FileItem): Boolean =
+        old.path == new.path && old.attributes.size() == new.attributes.size() &&
+            old.attributes.lastModifiedTime() == new.attributes.lastModifiedTime()
 
     /** A long screenshot is shown at full width and scrolls; whole, it would be a thin strip. */
     fun isLongImage(width: Int, height: Int): Boolean =

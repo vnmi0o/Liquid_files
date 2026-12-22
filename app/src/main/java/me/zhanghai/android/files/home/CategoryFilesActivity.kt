@@ -36,6 +36,8 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.file.isApk
+import me.zhanghai.android.files.preview.PreviewDialogFragment
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
 import me.zhanghai.android.files.ui.GlassMenu
@@ -222,6 +224,10 @@ class CategoryFilesActivity : AppActivity() {
     private fun openFile(file: MediaFileRow) {
         val path = Paths.get(file.path)
         val mimeType = MimeType.guessFromPath(file.path)
+        if (mimeType.isApk) {
+            PreviewDialogFragment.show(path, this)
+            return
+        }
         val intent = path.fileProviderUri.createViewIntent(mimeType)
             .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             .apply { extraPath = path }
