@@ -38,6 +38,8 @@ class RenameFileDialogFragment : FileNameDialogFragment() {
     override val initialName: String?
         get() = args.file.name
 
+    override fun isNameTaken(name: String): Boolean = listener.isRenameTaken(args.file, name)
+
     override fun onOk(name: String) {
         listener.renameFile(args.file, name)
     }
@@ -52,6 +54,7 @@ class RenameFileDialogFragment : FileNameDialogFragment() {
     class Args(val file: FileItem) : ParcelableArgs
 
     interface Listener : FileNameDialogFragment.Listener {
+        fun isRenameTaken(file: FileItem, newName: String): Boolean
         fun renameFile(file: FileItem, newName: String)
     }
 }

@@ -18,7 +18,7 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.FilePropertiesDialogBinding
 import me.zhanghai.android.files.file.FileItem
-import me.zhanghai.android.files.filelist.name
+import me.zhanghai.android.files.filelist.getDisplayName
 import me.zhanghai.android.files.fileproperties.apk.FilePropertiesApkTabFragment
 import me.zhanghai.android.files.fileproperties.audio.FilePropertiesAudioTabFragment
 import me.zhanghai.android.files.fileproperties.basic.FilePropertiesBasicTabFragment
@@ -43,7 +43,12 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
         MaterialAlertDialogBuilder(requireContext(), theme)
-            .setTitle(getString(R.string.file_properties_title_format, args.file.name))
+            .setTitle(
+                getString(
+                    R.string.file_properties_title_format,
+                    args.file.path.getDisplayName(requireContext())
+                )
+            )
             .apply {
                 binding = FilePropertiesDialogBinding.inflate(context.layoutInflater)
                 setView(binding.root)

@@ -20,6 +20,13 @@
         app:showAsAction="always|collapseActionView" />
 
     <item
+        android:id="@+id/action_file_view"
+        android:icon="@drawable/lf_file_view_24dp"
+        android:orderInCategory="100"
+        android:title="@string/lf_file_view_show"
+        app:showAsAction="always" />
+
+    <item
         android:id="@+id/action_view_sort"
         android:icon="@drawable/sort_icon_control_normal_24dp"
         android:orderInCategory="100"
@@ -144,5 +151,11 @@
         android:id="@+id/action_create_shortcut"
         android:orderInCategory="100"
         android:title="@string/file_list_action_create_shortcut"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_properties"
+        android:orderInCategory="100"
+        android:title="@string/file_item_action_properties"
         app:showAsAction="never" />
 </menu>
