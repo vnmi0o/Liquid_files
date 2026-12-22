@@ -30,10 +30,18 @@
     <color name="ios_accent_teal">#FF5AC8FA</color>
 
     <color name="ios_card_top">#FFFFFFFF</color>
-    <color name="ios_card_bottom">#FFF6F6F8</color>
-    <color name="ios_card_edge">#14000000</color>
+    <color name="ios_card_bottom">#FFFFFFFF</color>
+    <color name="ios_card_edge">#00000000</color>
     <color name="ios_category_apps">#FF8E8E93</color>
     <color name="ios_category_other">#FFAEAEB2</color>
     <color name="ios_switch_off">#FFE9E9EA</color>
     <color name="ios_popup_fill">#F2FFFFFF</color>
+
+    <!-- Dark in both modes, for the image viewer. No night variants on purpose. -->
+    <color name="lf_viewer_card">#FF1C1C1E</color>
+    <color name="lf_viewer_label_primary">#FFFFFFFF</color>
+    <color name="lf_viewer_label_secondary">#99FFFFFF</color>
+    <color name="lf_viewer_separator">#33FFFFFF</color>
+    <color name="lf_viewer_popup_fill">#F21C1C1E</color>
+    <color name="lf_viewer_destructive">#FFFF453A</color>
 </resources>

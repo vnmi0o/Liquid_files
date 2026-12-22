@@ -31,6 +31,13 @@ object ScrollEdgeBlur {
     // The library takes the radius in pixels (it clamps at 100), so scale with the density.
     private const val MAX_BLUR_RADIUS_DP = 14f
 
+    /** How far down the band reaches from the top of the list it covers. */
+    fun bandHeight(view: View): Int {
+        val statusBar = ViewCompat.getRootWindowInsets(view)
+            ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+        return statusBar + (EXTRA_BAND_DP * view.resources.displayMetrics.density).toInt()
+    }
+
     /** Wraps [content], which holds [scroller], in a frame that also holds the blur band. */
     fun wrapTop(content: View, scroller: View): FrameLayout {
         val wrapper = FrameLayout(content.context)

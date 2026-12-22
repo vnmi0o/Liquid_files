@@ -1,0 +1,121 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.filelist
+
+import android.content.res.Resources
+import android.graphics.Rect
+import android.view.View
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.settings.FloatSettingLiveData
+import me.zhanghai.android.files.settings.SettingLiveData
+import me.zhanghai.android.files.util.valueCompat
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+object FileGridMath {
+    private const val CELL_DP = 170f
+    private const val MAX_CELL_DP = 340f
+
+    /** A tile is this much wider than it is high; see file_item_grid.xml. */
+    private const val TILE_ASPECT_RATIO = 1.2f
+
+    /** Larger text gets wider cells, so names stay readable. */
+    private fun fontFactor(fontScale: Float): Float =
+        1f + (fontScale - 1f).coerceIn(0f, 1f) * 0.35f
+
+    /** Columns for a list [widthDp] wide, with cells [zoom] times as wide as by default. */
+    fun columns(widthDp: Int, fontScale: Float, zoom: Float = 1f): Int =
+        (widthDp / (CELL_DP * fontFactor(fontScale) * zoom)).roundToInt().coerceAtLeast(2)
+
+    /** The zoom that gives [columns] at this width, and cells of the same size at any other. */
+    fun zoom(widthDp: Int, fontScale: Float, columns: Int): Float =
+        widthDp / (CELL_DP * fontFactor(fontScale) * columns)
+
+    /** The narrowest cell whose tile still has room for a folder icon [iconDp] high. */
+    fun minCellDp(iconDp: Float, gapDp: Float): Float = iconDp * TILE_ASPECT_RATIO + gapDp
+
+    /** The columns one can pinch to; the default is always among them. */
+    fun columnRange(widthDp: Int, fontScale: Float, minCellDp: Float): IntRange {
+        val default = columns(widthDp, fontScale)
+        val fewest = ceil(widthDp / MAX_CELL_DP).toInt().coerceIn(2, default)
+        val most = (widthDp / (minCellDp * fontFactor(fontScale))).toInt().coerceAtLeast(default)
+        return fewest..most
+    }
+
+    /**
+     * How far a cell in [column] is inset at its start and end, so that all cells are equally wide
+     * with [edge] at the sides of the list and [gap] between them.
+     */
+    fun insets(column: Int, columns: Int, width: Int, edge: Int, gap: Int): Pair<Int, Int> {
+        val slot = width.toFloat() / columns
+        val cell = (width - 2f * edge - (columns - 1) * gap) / columns
+        if (cell <= 0f) {
+            return 0 to 0
+        }
+        val start = edge + column * (cell + gap - slot)
+        return start.roundToInt() to (slot - cell - start).roundToInt()
+    }
+}
+
+/** The size of the grid's cells, as last pinched; the same for all folders. */
+object FileGridSize {
+    private val zoom: SettingLiveData<Float> =
+        FloatSettingLiveData(R.string.pref_key_grid_zoom, R.dimen.pref_default_value_grid_zoom)
+
+    fun columnRange(widthDp: Int, resources: Resources): IntRange {
+        val density = resources.displayMetrics.density
+        val minCellDp = FileGridMath.minCellDp(
+            resources.getDimension(R.dimen.lf_grid_folder_size) / density,
+            resources.getDimension(R.dimen.lf_grid_gap) / density
+        )
+        return FileGridMath.columnRange(widthDp, resources.configuration.fontScale, minCellDp)
+    }
+
+    fun columns(widthDp: Int, resources: Resources): Int {
+        val fontScale = resources.configuration.fontScale
+        val zoom = zoom.valueCompat.takeIf { it > 0f } ?: 1f
+        return FileGridMath.columns(widthDp, fontScale, zoom)
+            .coerceIn(columnRange(widthDp, resources))
+    }
+
+    fun setColumns(columns: Int, widthDp: Int, resources: Resources) {
+        zoom.putValue(FileGridMath.zoom(widthDp, resources.configuration.fontScale, columns))
+    }
+}
+
+/** Lines the grid's tiles up with the screen's margins; does nothing while it is a list. */
+class FileGridDecoration(
+    private val isGrid: () -> Boolean
+) : RecyclerView.ItemDecoration() {
+    override fun getItemOffsets(
+        outRect: Rect,
+        view: View,
+        parent: RecyclerView,
+        state: RecyclerView.State
+    ) {
+        outRect.setEmpty()
+        val columns = (parent.layoutManager as? GridLayoutManager)?.spanCount ?: return
+        if (!isGrid() || parent.width == 0) {
+            return
+        }
+        val column = (view.layoutParams as GridLayoutManager.LayoutParams).spanIndex
+        if (column < 0) {
+            return
+        }
+        val resources = parent.resources
+        // The cells have padding of their own, for the selection background around the tile.
+        val padding = resources.getDimensionPixelSize(R.dimen.lf_grid_cell_padding)
+        val edge = resources.getDimensionPixelSize(R.dimen.screen_edge_margin) - padding
+        val gap = resources.getDimensionPixelSize(R.dimen.lf_grid_gap) - 2 * padding
+        val width = parent.width - parent.paddingLeft - parent.paddingRight
+        val (start, end) = FileGridMath.insets(column, columns, width, edge, gap)
+        val isRtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        outRect.left = if (isRtl) end else start
+        outRect.right = if (isRtl) start else end
+    }
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="pref_key_grid_zoom" translatable="false">key_grid_zoom</string>
+    <!-- Cell size relative to the default one; 1 keeps the default number of columns. -->
+    <item name="pref_default_value_grid_zoom" type="dimen" format="float">1.0</item>
+
+    <string name="lf_column_date">Date</string>
+    <string name="lf_column_kind">Kind</string>
+    <string name="lf_column_no_size" translatable="false">\u2013</string>
+    <string name="lf_column_sorted_ascending">Sorted, ascending</string>
+    <string name="lf_column_sorted_descending">Sorted, descending</string>
+    <string name="lf_column_sort">Sort</string>
+    <string name="lf_column_reverse">Reverse order</string>
+</resources>

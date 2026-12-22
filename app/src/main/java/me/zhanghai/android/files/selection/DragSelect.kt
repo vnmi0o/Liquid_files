@@ -23,6 +23,10 @@ class DragSelect(
     private val apply: (SelectionChange) -> Unit
 ) : RecyclerView.SimpleOnItemTouchListener() {
     private var range: DragSelectRange? = null
+
+    val isActive: Boolean
+        get() = range != null
+
     private var x = 0f
     private var y = 0f
     private var moved = false

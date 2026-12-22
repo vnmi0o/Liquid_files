@@ -34,7 +34,7 @@
             android:gravity="center"
             android:padding="32dp"
             android:text="@string/lf_trash_empty"
-            android:textColor="?android:textColorSecondary"
+            android:textAppearance="@style/TextAppearance.LiquidFiles.EmptyState"
             android:visibility="gone" />
     </me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout>
 

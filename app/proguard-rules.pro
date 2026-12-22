@@ -55,3 +55,7 @@
 
 # SMBJ-RPC
 -dontwarn java.rmi.UnmarshalException
+
+# The dock's lens reads these library fields by name.
+-keepclassmembers class com.example.liquidglass.LiquidGlassTabBar { *** droplet; *** settleAnimator; }
+-keepclassmembers class com.example.liquidglass.LiquidGlassView { *** cachedBackdrop; int lastBackdropHash; }

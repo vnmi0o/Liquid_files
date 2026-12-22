@@ -47,6 +47,7 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
     private var tabs = emptyList<PillTabBar.Tab>()
     private var syncing = false
     private var lens: GlassStyle.Lens? = null
+    private val motion = LensMotion.attach(bar)
 
     override val view: View
         get() = bar
@@ -57,7 +58,7 @@ class GlassPill(private val bar: LiquidGlassTabBar, backdrop: View) : ShellPill 
             val index = tabs.indexOfFirst { it.id == value }
             if (index >= 0 && bar.selectedIndex != index) {
                 syncing = true
-                bar.selectedIndex = index
+                motion?.select(index) ?: run { bar.selectedIndex = index }
                 syncing = false
             }
         }

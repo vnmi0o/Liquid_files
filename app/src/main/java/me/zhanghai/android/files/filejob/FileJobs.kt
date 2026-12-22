@@ -45,6 +45,7 @@ import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.filelist.OpenFileAsDialogActivity
 import me.zhanghai.android.files.filelist.OpenFileAsDialogFragment
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.archiver.ArchiveWriter
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
@@ -147,6 +148,7 @@ private fun FileJob.postNotification(
         }
     }.build()
     service.notificationManager.notify(id, notification)
+    FileJobProgressStore.post(this, title, text, max, progress, indeterminate)
 }
 
 private const val PROGRESS_INTERVAL_MILLIS = 200L
@@ -902,6 +904,7 @@ private fun FileJob.create(path: Path, createDirectory: Boolean) {
         try {
             if (createDirectory) {
                 path.createDirectory()
+                FolderStyles.removed(path)
             } else {
                 path.createFile()
             }
@@ -982,6 +985,9 @@ class DeleteFileJob(private val paths: List<Path>) : FileJob() {
                     throw exception
                 }
                 delete(directory, transferInfo, actionAllInfo)
+                if (FolderStyles.has(directory) && !directory.exists(LinkOption.NOFOLLOW_LINKS)) {
+                    FolderStyles.removed(directory)
+                }
                 throwIfInterrupted()
                 return FileVisitResult.CONTINUE
             }
@@ -1113,6 +1119,10 @@ class MoveFileJob(private val sources: List<Path>, private val targetDirectory: 
                 } catch (e: IOException) {
                     e.printStackTrace()
                 }
+                // A colour left at this path belongs to a folder that is gone.
+                if (!directoryInTarget.exists(LinkOption.NOFOLLOW_LINKS)) {
+                    FolderStyles.removed(directoryInTarget)
+                }
                 val copied = copyForMove(directory, directoryInTarget, transferInfo, actionAllInfo)
                 throwIfInterrupted()
                 return if (copied) FileVisitResult.CONTINUE else FileVisitResult.SKIP_SUBTREE
@@ -1150,6 +1160,11 @@ class MoveFileJob(private val sources: List<Path>, private val targetDirectory: 
                     throw exception
                 }
                 delete(directory, null, actionAllInfo)
+                if (!directory.exists(LinkOption.NOFOLLOW_LINKS)) {
+                    FolderStyles.merged(
+                        directory, target.resolveForeign(source.relativize(directory))
+                    )
+                }
                 throwIfInterrupted()
                 return FileVisitResult.CONTINUE
             }
@@ -1168,6 +1183,7 @@ private fun FileJob.copyForMove(
 @Throws(IOException::class)
 private fun FileJob.moveAtomically(source: Path, target: Path) {
     source.moveTo(target, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.ATOMIC_MOVE)
+    FolderStyles.moved(source, target)
 }
 
 @Throws(IOException::class)
@@ -1453,7 +1469,7 @@ private fun FileJob.postCopyMoveNotification(
     )
 }
 
-class InstallApkJob(private val file: Path) : FileJob() {
+class InstallApkJob(val file: Path) : FileJob() {
     override fun run() {
         open(
             file, R.string.file_install_apk_from_background_title_format,
@@ -1471,7 +1487,7 @@ class InstallApkJob(private val file: Path) : FileJob() {
 }
 
 class OpenFileJob(
-    private val file: Path,
+    val file: Path,
     private val mimeType: MimeType,
     private val withChooser: Boolean
 ) : FileJob() {

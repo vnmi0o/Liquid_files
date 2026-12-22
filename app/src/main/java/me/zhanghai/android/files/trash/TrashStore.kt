@@ -268,7 +268,7 @@ class TrashStore(
         const val RESTORED_DIRECTORY = "Restored from Trash"
 
         private const val INFO = "info"
-        private const val FILES = "files"
+        const val FILES = "files"
         private const val NO_MEDIA = ".nomedia"
         private const val MAX_INFO_BYTES = 64 * 1024
         private const val MAX_ATTEMPTS = 10_000

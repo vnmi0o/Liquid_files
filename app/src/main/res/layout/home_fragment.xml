@@ -111,6 +111,15 @@
             android:paddingBottom="4dp" />
 
         <LinearLayout
+            android:id="@+id/homeTrash"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/home_card_background"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
+        <LinearLayout
             android:id="@+id/homeLocations"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -16,11 +16,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.adaptive.LargeFile
 import me.zhanghai.android.files.adaptive.LargestFilesQuery
 import me.zhanghai.android.files.adaptive.RecentEntry
 import me.zhanghai.android.files.adaptive.RecentFilesQuery
 import me.zhanghai.android.files.app.application
+import me.zhanghai.android.files.trash.TrashManager
 
 class HomeViewModel : ViewModel() {
     private val preferences = application.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
@@ -39,7 +41,23 @@ class HomeViewModel : ViewModel() {
     private val _largest = MutableLiveData<List<LargeFile>>(emptyList())
     val largest: LiveData<List<LargeFile>> get() = _largest
 
+    private val _trashSize = MutableLiveData<Long?>(null)
+    val trashSize: LiveData<Long?> get() = _trashSize
+
     private var job: Job? = null
+
+    private var trashJob: Job? = null
+
+    /** Apart from [refresh], so that a change to the Trash does not rescan the whole storage. */
+    fun refreshTrashSize() {
+        trashJob?.cancel()
+        if (!TrashManager.isEnabled) {
+            return
+        }
+        trashJob = viewModelScope.launch {
+            _trashSize.value = withContext(Dispatchers.IO) { TrashManager.size() }
+        }
+    }
 
     /** Shows the cached numbers straight away; a newer call cancels a scan still running. */
     fun refresh() {

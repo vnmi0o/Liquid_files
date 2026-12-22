@@ -14,7 +14,9 @@ import android.view.ViewConfiguration
 import android.view.HapticFeedbackConstants
 import android.graphics.Rect
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.widget.FrameLayout
@@ -24,7 +26,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.widget.Toolbar
+import androidx.annotation.RequiresApi
 import androidx.core.os.bundleOf
+import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
@@ -32,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import java8.nio.file.Path
+import me.zhanghai.android.files.filejob.FileJobProgressCard
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.compat.recreateCompat
@@ -40,6 +46,7 @@ import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.settings.SettingsActivity
+import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.startActivitySafe
@@ -105,6 +112,9 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
         super.onCreate(savedInstanceState)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            skipSplashExitAnimation()
+        }
         requestHighRefreshRate()
         setContentView(R.layout.shell)
         shellRoot = findViewById(R.id.shellRoot)
@@ -157,6 +167,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
         setUpPill()
         setUpInsets()
+        FileJobProgressCard.attach(this, shellRoot, content)
         applySidebarVisibility(animate = false)
         applyTab(selectedTabId)
         // Not lifecycle bound: this screen is stopped behind Settings when the switch changes.
@@ -177,6 +188,23 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         solid.background = GlassStyle.solidCapsule(solid)
         shellRoot.addView(solid, index, params)
         return solid
+    }
+
+    /** The system's exit animation keeps the drawn screen covered for a few hundred ms more. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun skipSplashExitAnimation() {
+        splashScreen.setOnExitAnimationListener { splashView ->
+            splashView.remove()
+            // Removing it by hand can leave the system bar icons in the splash's colours.
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            val value = TypedValue()
+            if (theme.resolveAttribute(android.R.attr.windowLightStatusBar, value, true)) {
+                controller.isAppearanceLightStatusBars = value.data != 0
+            }
+            if (theme.resolveAttribute(android.R.attr.windowLightNavigationBar, value, true)) {
+                controller.isAppearanceLightNavigationBars = value.data != 0
+            }
+        }
     }
 
     /** A request, not a guarantee: the system and the user's power settings still decide. */
@@ -217,7 +245,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         )
         pill.setTabs(tabs)
         pill.selectedTabId = selectedTabId
-        dock = DockCollapse(shellRoot, pill, content).also {
+        dock = DockCollapse(shellRoot, pill, content, ::openSearch).also {
             it.setTabs(tabs)
             it.selectedTabId = selectedTabId
         }
@@ -310,6 +338,48 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
             ?.notifyDestinationChanged()
         updateBackEnabled()
+    }
+
+    /**
+     * Opens the search of the screen in front. Home and Recents have none of their own, so there
+     * it searches from the Files screen, and Back returns to them afterwards.
+     */
+    private fun openSearch() {
+        shellRoot.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        val current = when (selectedTabId) {
+            R.id.shellTabHome -> homeFragment
+            R.id.shellTabRecents -> recentsFragment
+            else -> filesFragment
+        }
+        if (expandSearch(current)) {
+            return
+        }
+        if (current !== filesFragment) {
+            val path = filesFragment.currentPath
+            showFilesRememberingTab(path)
+            // Already there, so leaving this folder counts as moving on.
+            returnTarget.onPathChanged(path)
+        }
+        expandFilesSearch(SEARCH_MENU_FRAMES)
+    }
+
+    /** The toolbar gets its menu a few frames after the Files screen comes to the front. */
+    private fun expandFilesSearch(framesLeft: Int) {
+        shellRoot.postOnAnimation {
+            if (selectedTabId == R.id.shellTabFiles && !isFinishing &&
+                !expandSearch(filesFragment) && framesLeft > 0) {
+                expandFilesSearch(framesLeft - 1)
+            }
+        }
+    }
+
+    private fun expandSearch(fragment: Fragment): Boolean {
+        if (fragment.isHidden || !fragment.isResumed) {
+            return false
+        }
+        val item = fragment.view?.findViewById<Toolbar>(R.id.toolbar)?.menu
+            ?.findItem(R.id.action_search) ?: return false
+        return item.isActionViewExpanded || item.expandActionView()
     }
 
     private fun updateBackEnabled() {
@@ -476,7 +546,11 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     // endregion
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        dock?.onTouch(event)
+        GlassStyle.wakeAll()
+        // A finger sliding in a menu must not read as scrolling under the dock.
+        if (!GlassMenu.isOpen || event.actionMasked != MotionEvent.ACTION_MOVE) {
+            dock?.onTouch(event)
+        }
         val reselected = trackReselect(event)
         val handled = super.dispatchTouchEvent(event)
         if (reselected) {
@@ -499,8 +573,9 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                 val onPill = pill != null && pill.isVisible && dock?.collapsed != true &&
                     pill.getGlobalVisibleRect(bounds) && bounds.contains(x, y)
                 val index = if (onPill) {
-                    ((x - bounds.left) * TAB_IDS.size / bounds.width())
-                        .coerceIn(0, TAB_IDS.size - 1)
+                    val mirrored = shellRoot.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                    val start = if (mirrored) bounds.right - x else x - bounds.left
+                    (start * TAB_IDS.size / bounds.width()).coerceIn(0, TAB_IDS.size - 1)
                 } else {
                     -1
                 }
@@ -559,6 +634,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private companion object {
         const val HIGH_REFRESH_RATE = 120f
+        const val SEARCH_MENU_FRAMES = 30
         val TAB_IDS = listOf(
             R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSettings
         )

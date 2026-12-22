@@ -7,8 +7,10 @@ package me.zhanghai.android.files.adaptive
 
 import android.animation.ValueAnimator
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import com.example.liquidglass.GlassAccessibilityMode
 import com.example.liquidglass.LiquidGlassTabBar
 import com.example.liquidglass.LiquidGlassView
@@ -16,6 +18,8 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.settings.BooleanSettingLiveData
 import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.util.valueCompat
+import java.util.Collections
+import java.util.WeakHashMap
 
 /** One place for how the navigation glass looks: dark, with a deep lens and a spectral fringe. */
 object GlassStyle {
@@ -46,6 +50,31 @@ object GlassStyle {
         view.clipToOutline = false
     }
 
+    /**
+     * Light mode, for toolbar buttons: stays white under dark icons whatever scrolls beneath, with
+     * a bright rim inside a hairline so that it also shows on a white page.
+     */
+    fun applyLightBubble(view: LiquidGlassView, radius: Float) {
+        if (!isEnabled || isNight(view)) {
+            return
+        }
+        // Over a bright page the library's adaptive tint is a grey film.
+        view.enableAdaptiveTint = false
+        // [lift] already gives it a softer shadow.
+        view.enableShadow = false
+        val line = view.resources.displayMetrics.density.toInt().coerceAtLeast(1)
+        val veil = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(0x80FFFFFF.toInt())
+            setStroke(2 * line, 0xB3FFFFFF.toInt())
+        }
+        val hairline = GradientDrawable().apply {
+            cornerRadius = radius
+            setStroke(line, 0x1F000000)
+        }
+        view.foreground = LayerDrawable(arrayOf(veil, hairline))
+    }
+
     /** Paints every label and icon inside the glass with [color]; the library re-colours on selection. */
     fun recolorGlyphs(root: View, color: Int) {
         when (root) {
@@ -60,14 +89,21 @@ object GlassStyle {
     /** The colour for icons and labels that sit on the navigation glass. */
     fun glyphColor(view: View): Int = if (isNight(view)) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt()
 
-    fun applyNav(view: LiquidGlassView, backdrop: View) {
+    /**
+     * Glass drawn with a dynamic background redraws itself on every frame, even on an idle screen.
+     * With [live] it only does so during activity and shortly after.
+     */
+    fun applyNav(view: LiquidGlassView, backdrop: View, live: Boolean = true) {
         if (!isEnabled) {
             applySolid(view)
             return
         }
         val density = view.resources.displayMetrics.density
-        view.enableDynamicBackground = !DebugFlags.on("staticglass")
         view.backdropSource = backdrop
+        view.enableDynamicBackground = false
+        if (live && !DebugFlags.on("staticglass")) {
+            keepLiveWhileActive(view)
+        }
         view.adaptiveLensScale = false
         view.bevelWidth = 22 * density
         view.refractionHeight = 30 * density
@@ -83,6 +119,60 @@ object GlassStyle {
         view.downsampleScale = 6
         view.enableOptimizedCapture = true
         view.collectFrameStats = false
+    }
+
+    private val liveViews = Collections.newSetFromMap(WeakHashMap<LiquidGlassView, Boolean>())
+
+    /** Call on touches: transform-only animations raise neither a layout nor a scroll. */
+    fun wakeAll() {
+        for (view in liveViews) {
+            if (view.isAttachedToWindow) {
+                wake(view)
+            }
+        }
+    }
+
+    private fun wake(view: LiquidGlassView) {
+        if (!isEnabled) {
+            return
+        }
+        val rest = view.getTag(R.id.lf_glass_rest) as? Runnable ?: return
+        if (!view.enableDynamicBackground) {
+            view.enableDynamicBackground = true
+            view.invalidate()
+        }
+        view.removeCallbacks(rest)
+        view.postDelayed(rest, REST_DELAY_MILLIS)
+    }
+
+    private fun keepLiveWhileActive(view: LiquidGlassView) {
+        if (view.getTag(R.id.lf_glass_rest) != null) {
+            wake(view)
+            return
+        }
+        val rest = Runnable { view.enableDynamicBackground = false }
+        view.setTag(R.id.lf_glass_rest, rest)
+        liveViews.add(view)
+        val onLayout = ViewTreeObserver.OnGlobalLayoutListener { wake(view) }
+        val onScroll = ViewTreeObserver.OnScrollChangedListener { wake(view) }
+        fun observe() {
+            view.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
+            view.viewTreeObserver.addOnScrollChangedListener(onScroll)
+            wake(view)
+        }
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = observe()
+
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
+                v.viewTreeObserver.removeOnScrollChangedListener(onScroll)
+                v.removeCallbacks(rest)
+                view.enableDynamicBackground = false
+            }
+        })
+        if (view.isAttachedToWindow) {
+            observe()
+        }
     }
 
     /** The library's own opaque drawing: a filled shape with a hairline rim, and no backdrop. */
@@ -196,6 +286,7 @@ object GlassStyle {
         }
     }
 
+    private const val REST_DELAY_MILLIS = 600L
     private const val REST_REFRACTION_DP = 2f
     private const val ACTIVE_REFRACTION_DP = 36f
     private const val ACTIVE_DISPERSION = 0.25f

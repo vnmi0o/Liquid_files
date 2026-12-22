@@ -24,9 +24,9 @@
     <color name="ios_accent_purple">#FFBF5AF2</color>
     <color name="ios_accent_teal">#FF64D2FF</color>
 
-    <color name="ios_card_top">#FF2C2C31</color>
-    <color name="ios_card_bottom">#FF1F1F23</color>
-    <color name="ios_card_edge">#1FFFFFFF</color>
+    <color name="ios_card_top">#FF1C1C1E</color>
+    <color name="ios_card_bottom">#FF1C1C1E</color>
+    <color name="ios_card_edge">#00000000</color>
     <color name="ios_category_apps">#FF8E8E93</color>
     <color name="ios_category_other">#FF48484A</color>
     <color name="ios_switch_off">#FF39393D</color>

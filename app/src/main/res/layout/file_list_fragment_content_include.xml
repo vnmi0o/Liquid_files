@@ -35,8 +35,7 @@
             android:gravity="center_horizontal"
             android:paddingStart="32dp"
             android:paddingEnd="32dp"
-            android:textAppearance="?textAppearanceListItem"
-            android:textColor="?android:textColorSecondary"
+            android:textAppearance="@style/TextAppearance.LiquidFiles.EmptyState"
             android:visibility="gone" />
 
         <TextView
@@ -47,8 +46,10 @@
             android:layout_marginTop="56dp"
             android:drawablePadding="8dp"
             android:gravity="center_horizontal"
+            android:paddingStart="32dp"
+            android:paddingEnd="32dp"
             android:text="@string/file_list_empty"
-            android:textAppearance="?textAppearanceListItem"
+            android:textAppearance="@style/TextAppearance.LiquidFiles.EmptyState"
             android:visibility="gone"
             app:drawableTopCompat="@drawable/file_icon_240dp" />
 

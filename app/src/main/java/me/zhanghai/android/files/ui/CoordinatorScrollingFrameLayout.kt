@@ -7,6 +7,9 @@ package me.zhanghai.android.files.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
@@ -28,6 +31,10 @@ import me.zhanghai.android.files.util.layoutInNavigation
 
 class CoordinatorScrollingFrameLayout : FrameLayout, AttachedBehavior {
     private var bottomInsets: WindowInsets? = null
+    private val spillPaint = Paint()
+
+    /** Told the top inset each time the window insets arrive. */
+    var onTopInsetChanged: ((Int) -> Unit)? = null
 
     constructor(context: Context) : super(context)
 
@@ -57,8 +64,25 @@ class CoordinatorScrollingFrameLayout : FrameLayout, AttachedBehavior {
             .setSystemWindowInsets(Insets.of(0, 0, 0, insets.systemWindowInsetBottom))
             .build()
             .toWindowInsets()
+        onTopInsetChanged?.invoke(insets.systemWindowInsetTop)
         requestLayout()
         return insets
+    }
+
+    /**
+     * Glass that samples this view can lie partly outside it: above it, while the large title is
+     * showing. Nothing is drawn there, which the glass renders as black, so let the page colour
+     * spill over. On screen the parent clips it away.
+     */
+    override fun draw(canvas: Canvas) {
+        val pageColor = (background as? ColorDrawable)?.color
+        if (pageColor != null) {
+            spillPaint.color = pageColor
+            canvas.drawRect(
+                -width.toFloat(), -height.toFloat(), 2f * width, 2f * height, spillPaint
+            )
+        }
+        super.draw(canvas)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

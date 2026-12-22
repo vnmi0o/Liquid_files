@@ -7,6 +7,9 @@ package me.zhanghai.android.files.trash
 
 import android.os.Build
 import android.os.Environment
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.widget.Toast
 import androidx.annotation.MainThread
 import androidx.annotation.PluralsRes
@@ -136,6 +139,27 @@ object TrashManager {
             }
             report(R.plurals.lf_trash_moved_format, moved.size, false)
             report(R.plurals.lf_trash_move_failed_format, failed, true)
+        }
+    }
+
+    /** Blocking. The bytes held in the Trash of the mounted volumes. */
+    fun size(): Long =
+        getVolumes().sumOf { volume ->
+            File(volume, TrashPaths.DIRECTORY).listFiles().orEmpty()
+                .sumOf { sizeOf(File(it, TrashStore.FILES)) }
+        }
+
+    /** A link counts as nothing and is never followed. */
+    private fun sizeOf(file: File): Long {
+        val stat = try {
+            Os.lstat(file.path)
+        } catch (e: ErrnoException) {
+            return 0L
+        }
+        return when {
+            OsConstants.S_ISDIR(stat.st_mode) -> file.listFiles().orEmpty().sumOf { sizeOf(it) }
+            OsConstants.S_ISREG(stat.st_mode) -> stat.st_size
+            else -> 0L
         }
     }
 

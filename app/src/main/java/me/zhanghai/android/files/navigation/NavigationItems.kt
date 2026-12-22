@@ -92,6 +92,9 @@ private val storageItems: List<NavigationItem>
         }
 
 private abstract class PathItem(val path: Path) : NavigationItem() {
+    override val folderPath: Path
+        get() = path
+
     override fun isChecked(listener: Listener): Boolean = listener.currentPath == path
 
     override fun onClick(listener: Listener) {

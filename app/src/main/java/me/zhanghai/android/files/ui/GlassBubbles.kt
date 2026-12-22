@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.ui
 
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -52,8 +53,10 @@ class GlassBubbles(
         } else {
             parent.addView(layer, parent.indexOfChild(appBar), layerParams)
         }
-        layer.addView(capsule)
-        layer.addView(circle)
+        for (glass in arrayOf(capsule, circle)) {
+            // Placed by translation from the left edge, also in right-to-left layouts.
+            layer.addView(glass, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
+        }
         appBar.addOnOffsetChangedListener { _, _ -> update() }
         // The buttons can change size without the toolbar doing so, for example after search closes.
         val layout = ViewTreeObserver.OnGlobalLayoutListener { update() }
@@ -100,6 +103,7 @@ class GlassBubbles(
             if (night) setGlassTint(0xFF2C2C2E.toInt(), 0.9f) else setGlassTint(0xFFFFFFFF.toInt(), 0.9f)
             enablePressEffect = false
             GlassStyle.lift(this)
+            GlassStyle.applyLightBubble(this, BUBBLE_HEIGHT_DP * density / 2)
             visibility = View.GONE
         }
 
@@ -109,7 +113,8 @@ class GlassBubbles(
         var navigation: View? = null
         for (child in toolbar.children) {
             when {
-                child is ActionMenuView && child.isShown && child.width > 0 -> actions = child
+                child is ActionMenuView && child.isShown && child.width > 0 &&
+                    child.childCount > 0 -> actions = child
                 child is ImageButton && child.isShown && child.width > 0 -> navigation = child
             }
         }
@@ -131,20 +136,16 @@ class GlassBubbles(
         val width = if (round) height else anchor.width
         val left = if (round) anchorLeft + (anchor.width - width) / 2 else anchorLeft
         val top = anchorTop + (anchor.height - height) / 2
-        val lp = glass.layoutParams as? FrameLayout.LayoutParams
-            ?: FrameLayout.LayoutParams(width, height)
-        if (lp.width != width || lp.height != height) {
-            lp.width = width
-            lp.height = height
-            glass.layoutParams = lp
-        }
-        // A size set in the middle of a layout pass is dropped, and nothing asks for it again.
         if (glass.width != width || glass.height != height) {
-            glass.post {
-                glass.requestLayout()
-                layer.requestLayout()
-                parent.requestLayout()
-            }
+            // The app bar moves in the middle of a layout pass, where a layout request is lost, so
+            // size the glass here; the params keep it that size in later passes.
+            glass.layoutParams.width = width
+            glass.layoutParams.height = height
+            glass.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            )
+            glass.layout(0, 0, width, height)
         }
         if (glass.cornerRadius != height / 2f) {
             glass.cornerRadius = height / 2f

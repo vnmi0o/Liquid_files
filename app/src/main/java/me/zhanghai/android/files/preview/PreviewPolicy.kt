@@ -1,0 +1,52 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.preview
+
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.MimeTypeIcon
+import me.zhanghai.android.files.file.icon
+import me.zhanghai.android.files.file.isPdf
+import me.zhanghai.android.files.file.isVideo
+
+/** What a preview shows for a file. [INFO] is the icon or cover with the file's facts. */
+enum class PreviewKind { IMAGE, PDF, TEXT, VIDEO, INFO }
+
+/** When the contents of a file may be read for its preview. */
+enum class PreviewLoad { NOW, WHEN_SETTLED, NEVER }
+
+object PreviewPolicy {
+    /** The most a network or archive picture may weigh before it is no longer fetched unasked. */
+    const val MAX_REMOTE_BYTES = 8L * 1024 * 1024
+
+    fun kind(mimeType: MimeType): PreviewKind =
+        when {
+            // Drawings from office suites share the image icon but cannot be decoded.
+            mimeType.type == "image" -> PreviewKind.IMAGE
+            mimeType.isPdf -> PreviewKind.PDF
+            mimeType.isVideo -> PreviewKind.VIDEO
+            mimeType.icon == MimeTypeIcon.CODE || mimeType.icon == MimeTypeIcon.TEXT ->
+                PreviewKind.TEXT
+            mimeType.type == "text" && mimeType.icon != MimeTypeIcon.DOCUMENT -> PreviewKind.TEXT
+            else -> PreviewKind.INFO
+        }
+
+    /**
+     * Local files load at once. Elsewhere, text only needs its beginning and small pictures are
+     * cheap; a PDF or a video would have to be fetched whole.
+     */
+    fun load(kind: PreviewKind, isLocal: Boolean, size: Long): PreviewLoad =
+        when {
+            kind == PreviewKind.INFO -> PreviewLoad.NEVER
+            isLocal -> PreviewLoad.NOW
+            kind == PreviewKind.TEXT -> PreviewLoad.WHEN_SETTLED
+            kind == PreviewKind.IMAGE && size <= MAX_REMOTE_BYTES -> PreviewLoad.WHEN_SETTLED
+            else -> PreviewLoad.NEVER
+        }
+
+    /** A long screenshot is shown at full width and scrolls; whole, it would be a thin strip. */
+    fun isLongImage(width: Int, height: Int): Boolean =
+        width > 0 && height > 0 && height >= width * 5L / 2
+}

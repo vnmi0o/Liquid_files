@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<me.zhanghai.android.files.preview.PreviewSheetLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/previewSheet"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/previewCard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?colorSurface"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/previewHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="8dp">
+
+            <ImageButton
+                android:id="@+id/previewCloseButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/lf_circle_button"
+                android:contentDescription="@string/close"
+                android:src="@drawable/close_icon_control_normal_24dp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/previewNameText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:ellipsize="middle"
+                    android:gravity="center_horizontal"
+                    android:singleLine="true"
+                    android:textAppearance="?textAppearanceSubtitle2"
+                    android:textColor="?android:textColorPrimary" />
+
+                <TextView
+                    android:id="@+id/previewDescriptionText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center_horizontal"
+                    android:singleLine="true"
+                    android:textAppearance="?textAppearanceCaption"
+                    android:textColor="?android:textColorSecondary" />
+            </LinearLayout>
+
+            <!-- Balances the close button, so the name is centred on the card. -->
+            <Space
+                android:layout_width="48dp"
+                android:layout_height="48dp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/previewBody"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/previewPager"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="?colorSurface" />
+        </FrameLayout>
+    </LinearLayout>
+</me.zhanghai.android.files.preview.PreviewSheetLayout>

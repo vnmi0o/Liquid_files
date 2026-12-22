@@ -17,6 +17,7 @@ import coil.fetch.FetchResult
 import coil.fetch.Fetcher
 import coil.fetch.SourceResult
 import coil.key.Keyer
+import coil.request.ImageRequest
 import coil.request.Options
 import coil.size.Dimension
 import java8.nio.file.Path
@@ -54,6 +55,13 @@ import java.io.Closeable
 import java.io.IOException
 import me.zhanghai.android.files.util.setDataSource as appSetDataSource
 
+/**
+ * Reads the file even if it is not local and the setting for thumbnails says not to; the caller has
+ * decided that it is small enough.
+ */
+fun ImageRequest.Builder.readRemoteFile(): ImageRequest.Builder =
+    setParameter(PathAttributesFetcher.READ_REMOTE_FILE_KEY, true)
+
 class PathAttributesKeyer : Keyer<Pair<Path, BasicFileAttributes>> {
     override fun key(data: Pair<Path, BasicFileAttributes>, options: Options): String {
         val (path, attributes) = data
@@ -65,16 +73,19 @@ class PathAttributesFetcher(
     private val data: Pair<Path, BasicFileAttributes>,
     private val options: Options,
     private val imageLoader: ImageLoader,
+    private val smallAppIconSize: Int,
     private val appIconFetcherFactory: AppIconFetcher.Factory<Path>,
+    private val largeAppIconFetcherFactory: AppIconFetcher.Factory<Path>,
     private val videoFrameFetcherFactory: VideoFrameFetcher.Factory<Path>,
     private val pdfPageFetcherFactory: PdfPageFetcher.Factory<Path>
 ) : Fetcher {
     override suspend fun fetch(): FetchResult? {
         val (path, attributes) = data
         val (width, height) = options.size
-        // @see android.provider.MediaStore.ThumbnailConstants.MINI_SIZE
-        val isThumbnail = width is Dimension.Pixels && width.px <= 512
-            && height is Dimension.Pixels && height.px <= 384
+        // A grid tile on a dense screen is well over MediaStore's MINI_SIZE of 512 pixels.
+        val isThumbnail = options.parameters.value<Boolean>(READ_REMOTE_FILE_KEY) != true
+            && width is Dimension.Pixels && width.px <= MAX_THUMBNAIL_SIZE
+            && height is Dimension.Pixels && height.px <= MAX_THUMBNAIL_SIZE
         if (isThumbnail) {
             width as Dimension.Pixels
             height as Dimension.Pixels
@@ -108,12 +119,24 @@ class PathAttributesFetcher(
         when {
             mimeType.isApk && path.isGetPackageArchiveInfoCompatible -> {
                 try {
-                    return appIconFetcherFactory.create(path, options, imageLoader).fetch()
+                    val isSmall = width is Dimension.Pixels && width.px <= smallAppIconSize
+                    val factory = if (isSmall) appIconFetcherFactory else largeAppIconFetcherFactory
+                    val result = factory.create(path, options, imageLoader).fetch()
+                    // Otherwise the small icon in the memory cache is stretched for a large view.
+                    return if (isSmall && result is DrawableResult) {
+                        DrawableResult(result.drawable, true, result.dataSource)
+                    } else {
+                        result
+                    }
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
             }
             mimeType.isImage || mimeType == MimeType.GENERIC -> {
+                if (isThumbnail && path.isRemotePath
+                    && attributes.size() > MAX_REMOTE_THUMBNAIL_FILE_SIZE) {
+                    error("$path is too large to read for a thumbnail")
+                }
                 val inputStream = path.newInputStream()
                 return SourceResult(
                     ImageSource(inputStream.source().buffer(), options.context),
@@ -124,6 +147,11 @@ class PathAttributesFetcher(
                 val embeddedPicture = try {
                     MediaMetadataRetriever().use { retriever ->
                         retriever.setDataSource(path)
+                        if (mimeType.isVideo) {
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                ?.toLongOrNull()
+                                ?.let { MediaDurations.put(path, attributes, it) }
+                        }
                         retriever.embeddedPicture
                     }
                 } catch (e: Exception) {
@@ -157,21 +185,15 @@ class PathAttributesFetcher(
     }
 
     class Factory(private val context: Context) : Fetcher.Factory<Pair<Path, BasicFileAttributes>> {
-        private val appIconFetcherFactory = object : AppIconFetcher.Factory<Path>(
-            // This is used by FileListAdapter.
-            context.getDimensionPixelSize(R.dimen.large_icon_size), context
-        ) {
-            override fun getApplicationInfo(data: Path): Pair<ApplicationInfo, Closeable?> {
-                val (packageInfo, closeable) =
-                    context.packageManager.getPackageArchiveInfoCompat(data, 0)
-                val applicationInfo = packageInfo?.applicationInfo
-                if (applicationInfo == null) {
-                    closeable?.close()
-                    throw IOException("ApplicationInfo is null")
-                }
-                return applicationInfo to closeable
-            }
-        }
+        // The largest thumbnail in a list row.
+        private val smallAppIconSize = context.getDimensionPixelSize(R.dimen.touch_target_size)
+
+        private val appIconFetcherFactory = PathAppIconFetcherFactory(smallAppIconSize, context)
+
+        // For grid tiles and previews.
+        private val largeAppIconFetcherFactory = PathAppIconFetcherFactory(
+            context.getDimensionPixelSize(R.dimen.lf_large_app_icon_size), context
+        )
 
         private val videoFrameFetcherFactory = object : VideoFrameFetcher.Factory<Path>() {
             override fun MediaMetadataRetriever.setDataSource(data: Path) {
@@ -196,8 +218,29 @@ class PathAttributesFetcher(
             imageLoader: ImageLoader
         ): Fetcher =
             PathAttributesFetcher(
-                data, options, imageLoader, appIconFetcherFactory, videoFrameFetcherFactory,
-                pdfPageFetcherFactory
+                data, options, imageLoader, smallAppIconSize, appIconFetcherFactory,
+                largeAppIconFetcherFactory, videoFrameFetcherFactory, pdfPageFetcherFactory
             )
+    }
+
+    private class PathAppIconFetcherFactory(
+        iconSize: Int,
+        private val context: Context
+    ) : AppIconFetcher.Factory<Path>(iconSize, context) {
+        override fun getApplicationInfo(data: Path): Pair<ApplicationInfo, Closeable?> {
+            val (packageInfo, closeable) = context.packageManager.getPackageArchiveInfoCompat(data, 0)
+            val applicationInfo = packageInfo?.applicationInfo
+            if (applicationInfo == null) {
+                closeable?.close()
+                throw IOException("ApplicationInfo is null")
+            }
+            return applicationInfo to closeable
+        }
+    }
+
+    companion object {
+        internal const val READ_REMOTE_FILE_KEY = "lf#read_remote_file"
+        private const val MAX_THUMBNAIL_SIZE = 1024
+        private const val MAX_REMOTE_THUMBNAIL_FILE_SIZE = 8L * 1024 * 1024
     }
 }

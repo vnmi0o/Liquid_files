@@ -24,7 +24,7 @@
         android:layout_marginEnd="@dimen/content_start_from_screen_edge_margin_minus_44dp"
         android:clipToPadding="false"
         android:duplicateParentState="true"
-        android:padding="@dimen/touch_target_large_icon_padding">
+        android:padding="@dimen/lf_list_thumbnail_padding">
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/iconImage"
@@ -36,10 +36,11 @@
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/thumbnailImage"
-            android:layout_width="@dimen/large_icon_size"
-            android:layout_height="@dimen/large_icon_size"
+            android:layout_width="@dimen/lf_list_thumbnail_size"
+            android:layout_height="@dimen/lf_list_thumbnail_size"
             android:duplicateParentState="true"
-            android:scaleType="centerCrop" />
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.LiquidFiles.ListThumbnail" />
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/appIconBadgeImage"

@@ -7,11 +7,10 @@ package me.zhanghai.android.files.app
 
 import android.os.AsyncTask
 import android.os.Build
-import android.webkit.WebView
 import jcifs.context.SingletonContext
-import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.coil.initializeCoil
 import me.zhanghai.android.files.filejob.fileJobNotificationTemplate
+import me.zhanghai.android.files.filelist.FileIndexer
 import me.zhanghai.android.files.ftpserver.ftpServerServiceNotificationTemplate
 import me.zhanghai.android.files.hiddenapi.HiddenApi
 import me.zhanghai.android.files.provider.FileSystemProviders
@@ -32,24 +31,18 @@ import me.zhanghai.android.files.provider.webdav.client.Client as WebDavClient
 val appInitializers = listOf(
     ::installCrashLog,
     ::disableHiddenApiChecks,
-    ::initializeWebViewDebugging,
     ::initializeCoil,
     ::initializeFileSystemProviders,
     ::upgradeApp,
     ::initializeLiveDataObjects,
     ::initializeCustomTheme,
     ::initializeNightMode,
-    ::createNotificationChannels
+    ::createNotificationChannels,
+    ::initializeFileIndex
 )
 
 private fun disableHiddenApiChecks() {
     HiddenApi.disableHiddenApiChecks()
-}
-
-private fun initializeWebViewDebugging() {
-    if (BuildConfig.DEBUG) {
-        WebView.setWebContentsDebuggingEnabled(true)
-    }
 }
 
 private fun initializeFileSystemProviders() {
@@ -82,6 +75,10 @@ private fun initializeCustomTheme() {
 
 private fun initializeNightMode() {
     NightModeHelper.initialize(application)
+}
+
+private fun initializeFileIndex() {
+    FileIndexer.initialize(application)
 }
 
 private fun createNotificationChannels() {

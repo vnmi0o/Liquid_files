@@ -20,6 +20,7 @@ import android.widget.TextView
 import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.GlassStyle
+import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.util.getDrawableByAttr
 import kotlin.math.min
 
@@ -44,6 +45,9 @@ class SelectionBar(context: Context, backdrop: View) {
         cornerRadius = context.resources.getDimensionPixelSize(R.dimen.pill_height) / 2f
         GlassStyle.applyNav(this, backdrop)
         GlassStyle.lift(this)
+        GlassStyle.applyLightBubble(
+            this, context.resources.getDimensionPixelSize(R.dimen.pill_height) / 2f
+        )
         addView(
             row,
             FrameLayout.LayoutParams(
@@ -76,6 +80,7 @@ class SelectionBar(context: Context, backdrop: View) {
             button.isEnabled = action.enabled
             button.alpha = if (action.enabled) 1f else DISABLED_ALPHA
             button.setOnClickListener { onClick(it, action.id) }
+            GlassMenu.enablePressAndSlide(button) { action.id == R.id.lf_action_more }
         }
     }
 

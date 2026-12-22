@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.ui
 
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -96,6 +97,57 @@ object GlassMenuMath {
         ((t - start) / (end - start)).coerceIn(0f, 1f)
 
     fun lerp(from: Float, to: Float, fraction: Float): Float = from + (to - from) * fraction
+
+    /**
+     * The row at [y], given the rows' edges from top to bottom. A gap between two rows belongs to
+     * the nearer one, so the highlight does not blink while crossing a divider. -1 further than
+     * [tolerance] above the first or below the last row.
+     */
+    fun rowAt(y: Float, tops: IntArray, bottoms: IntArray, tolerance: Float): Int {
+        if (tops.isEmpty() || y < tops.first() - tolerance || y > bottoms.last() + tolerance) {
+            return -1
+        }
+        for (i in 0 until tops.size - 1) {
+            if (y < (bottoms[i] + tops[i + 1]) / 2f) {
+                return i
+            }
+        }
+        return tops.size - 1
+    }
+
+    /** How far [position] lies outside 0..[size]; negative before it, 0 inside. */
+    fun past(position: Float, size: Float): Float =
+        when {
+            position < 0f -> position
+            position > size -> position - size
+            else -> 0f
+        }
+
+    /** The scale that makes a side of [size] longer by [stretch], whichever way that points. */
+    fun stretchScale(stretch: Float, size: Float): Float =
+        if (size <= 0f) 1f else 1f + abs(stretch) / size
+
+    /**
+     * The translation that goes with a scale of [scale] about [pivot] to keep the edge opposite
+     * to the pull in place, so that only the side towards the finger moves.
+     */
+    fun stretchTranslation(stretch: Float, size: Float, pivot: Float, scale: Float): Float {
+        val fixed = if (stretch >= 0f) 0f else size
+        return (fixed - pivot) * (1f - scale)
+    }
+
+    /** How hard to scroll, -1..1, for a finger at [y] near the ends of a list [height] tall. */
+    fun autoScroll(y: Float, height: Float, zone: Float): Float =
+        when {
+            zone <= 0f -> 0f
+            y < zone -> -((zone - y) / zone).coerceAtMost(1f)
+            y > height - zone -> ((y - (height - zone)) / zone).coerceAtMost(1f)
+            else -> 0f
+        }
+
+    /** How much longer a highlight [height] tall gets when moving at [velocity] pixels a second. */
+    fun speedStretch(velocity: Float, height: Float): Float =
+        if (height <= 0f) 0f else (abs(velocity) / (height * 55f)).coerceAtMost(0.22f)
 
     private const val SPRING_OMEGA = 8.5f
     private const val SPRING_DAMPING = 0.7f

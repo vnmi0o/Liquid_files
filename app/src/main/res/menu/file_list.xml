@@ -68,6 +68,14 @@
     </item>
 
     <item
+        android:id="@+id/action_show_preview"
+        android:checkable="true"
+        android:orderInCategory="100"
+        android:title="@string/lf_preview_show_pane"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_new_task"
         android:orderInCategory="100"
         android:title="@string/file_list_action_new_task"

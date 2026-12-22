@@ -4,3 +4,19 @@ Lme/zhanghai/android/files/**;
 HSPLcom/example/liquidglass/**->**(**)**
 Lcom/example/liquidglass/**;
 HSPLcom/google/android/material/**->**(**)**
+Lcom/google/android/material/**;
+# Libraries on the start path that ship no profile of their own.
+HSPLjava8/**->**(**)**
+Ljava8/**;
+HSPLandroidx/coordinatorlayout/**->**(**)**
+Landroidx/coordinatorlayout/**;
+HSPLandroidx/drawerlayout/**->**(**)**
+Landroidx/drawerlayout/**;
+HSPLandroidx/swiperefreshlayout/**->**(**)**
+Landroidx/swiperefreshlayout/**;
+HSPLcom/leinardi/android/speeddial/**->**(**)**
+Lcom/leinardi/android/speeddial/**;
+HSPLme/zhanghai/android/fastscroll/**->**(**)**
+Lme/zhanghai/android/fastscroll/**;
+HSPLme/zhanghai/android/foregroundcompat/**->**(**)**
+Lme/zhanghai/android/foregroundcompat/**;

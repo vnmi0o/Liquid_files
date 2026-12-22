@@ -32,7 +32,9 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="@string/category_files_empty"
-            android:textColor="?android:textColorSecondary"
+            android:textAppearance="@style/TextAppearance.LiquidFiles.EmptyState"
+            android:gravity="center_horizontal"
+            android:padding="32dp"
             android:visibility="gone" />
     </me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout>
 

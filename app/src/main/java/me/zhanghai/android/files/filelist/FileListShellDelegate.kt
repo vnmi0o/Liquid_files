@@ -446,7 +446,7 @@ class FileListShellDelegate(
         )
         val MORE_IDS = listOf(
             R.id.action_extract, R.id.action_archive, R.id.action_pin_selected,
-            R.id.action_favorite_selected
+            R.id.action_favorite_selected, R.id.action_folder_color_selected
         )
     }
 

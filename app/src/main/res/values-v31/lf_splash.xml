@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!-- Android 12+ always shows a splash window: make it the app's empty page, with no icon. -->
+<resources>
+    <style name="Platform.V31.Theme.MaterialFiles" parent="Platform.V30.Theme.MaterialFiles">
+        <item name="android:windowSplashScreenBackground">@color/color_surface</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <style name="Platform.Theme.MaterialFiles" parent="Platform.V31.Theme.MaterialFiles" />
+</resources>

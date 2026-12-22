@@ -12,7 +12,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
+import com.google.android.material.color.MaterialColors
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.AboutFragmentBinding
+import me.zhanghai.android.files.ui.GlassScreen
+import me.zhanghai.android.files.ui.LargeTitleHeader
 import me.zhanghai.android.files.ui.LicensesDialogFragment
 import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.startActivitySafe
@@ -35,6 +39,17 @@ class AboutFragment : Fragment() {
         val activity = requireActivity() as AppCompatActivity
         activity.setSupportActionBar(binding.toolbar)
         activity.supportActionBar!!.setDisplayHomeAsUpEnabled(true)
+        activity.supportActionBar!!.setDisplayShowTitleEnabled(false)
+        LargeTitleHeader(
+            binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
+            binding.largeSubtitle, binding.breadcrumbPlaceholder
+        ).setTitle(getString(R.string.about_title))
+        GlassScreen.attach(
+            binding.toolbar, binding.appBarLayout, binding.aboutContent, binding.scrollView,
+            MaterialColors.getColor(
+                binding.aboutContent, com.google.android.material.R.attr.colorSurface
+            )
+        )
         binding.gitHubLayout.setOnClickListener { startActivitySafe(GITHUB_URI.createViewIntent()) }
         binding.licensesLayout.setOnClickListener { LicensesDialogFragment.show(this) }
         binding.authorGitHubLayout.setOnClickListener {

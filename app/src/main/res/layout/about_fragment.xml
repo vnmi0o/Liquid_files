@@ -12,22 +12,9 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
-    <me.zhanghai.android.files.ui.CoordinatorAppBarLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?colorAppBarSurface"
-        android:theme="?actionBarTheme"
-        app:liftOnScroll="true"
-        app:liftOnScrollTargetViewId="@id/scrollView">
-
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?actionBarSize"
-            app:popupTheme="?actionBarPopupTheme" />
-    </me.zhanghai.android.files.ui.CoordinatorAppBarLayout>
-
+    <!-- Before the app bar so that the glass layer lands between the page and the buttons. -->
     <me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
+        android:id="@+id/aboutContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -273,4 +260,70 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
     </me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout>
+
+    <me.zhanghai.android.files.ui.CoordinatorAppBarLayout
+        android:id="@+id/appBarLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:elevation="2dp"
+        android:outlineProvider="none"
+        android:theme="?actionBarTheme"
+        android:stateListAnimator="@null"
+        app:liftOnScroll="false">
+
+        <!-- Same structure as the Settings screen; LargeTitleHeader drives it. -->
+        <FrameLayout
+            android:id="@+id/largeHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="?actionBarSize"
+            app:layout_scrollFlags="scroll|exitUntilCollapsed|snap">
+
+            <LinearLayout
+                android:id="@+id/titleBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="?actionBarSize">
+
+                <TextView
+                    android:id="@+id/largeTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/screen_edge_margin"
+                    android:paddingEnd="@dimen/screen_edge_margin"
+                    android:paddingBottom="8dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="?android:textColorPrimary"
+                    android:textSize="34sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/largeSubtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <View
+                    android:id="@+id/breadcrumbPlaceholder"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/toolbarFrame"
+                android:layout_width="match_parent"
+                android:layout_height="?actionBarSize">
+
+                <androidx.appcompat.widget.Toolbar
+                    android:id="@+id/toolbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="?actionBarSize"
+                    app:popupTheme="?actionBarPopupTheme" />
+            </FrameLayout>
+        </FrameLayout>
+    </me.zhanghai.android.files.ui.CoordinatorAppBarLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

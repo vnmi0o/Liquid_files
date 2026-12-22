@@ -44,6 +44,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -51,7 +52,10 @@ import com.leinardi.android.speeddial.SpeedDialView
 import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlinx.parcelize.Parcelize
+import me.zhanghai.android.files.folderstyle.FolderColorDialogFragment
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.FavoriteFolders
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
@@ -77,6 +81,9 @@ import me.zhanghai.android.files.fileproperties.FilePropertiesDialogFragment
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
+import me.zhanghai.android.files.preview.PreviewDialogFragment
+import me.zhanghai.android.files.preview.PreviewPane
+import me.zhanghai.android.files.preview.PreviewPaneViewModel
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
@@ -136,6 +143,7 @@ import me.zhanghai.android.files.viewer.image.ImageViewerActivity
 
 class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.Listener,
     ConfirmReplaceFileDialogFragment.Listener, OpenApkDialogFragment.Listener,
+    PreviewDialogFragment.Listener,
     ConfirmDeleteFilesDialogFragment.Listener, CreateArchiveDialogFragment.Listener,
     RenameFileDialogFragment.Listener, CreateFileDialogFragment.Listener,
     CreateDirectoryDialogFragment.Listener, NavigateToPathDialogFragment.Listener,
@@ -168,8 +176,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val argsPath by lazy { args.intent.extraPath }
 
     private val viewModel by viewModels { { FileListViewModel() } }
+    private val previewViewModel by viewModels { { PreviewPaneViewModel() } }
 
     private lateinit var binding: Binding
+
+    private lateinit var previewPane: PreviewPane
 
     private val shell = FileListShellDelegate(this, { viewModel }, { updateSpanCount() })
 
@@ -177,6 +188,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var overlayActionMode: ToolbarActionMode
     private lateinit var dragSelect: DragSelect
+    private lateinit var columns: FileListColumns
 
     private var pasteBubble: PasteBubble? = null
 
@@ -244,13 +256,34 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.recyclerView.layoutManager = layoutManager
         adapter = FileListAdapter(this)
         binding.recyclerView.adapter = adapter
+        binding.recyclerView.addItemDecoration(
+            FileGridDecoration { viewModel.viewType == FileViewType.GRID }
+        )
+        previewPane = PreviewPane(
+            binding.root as FrameLayout, binding.persistentBarLayout,
+            viewLifecycleOwner.lifecycleScope, this
+        ) { onPreviewPaneShownChanged() }
         dragSelect = DragSelect(
             binding.recyclerView, binding.swipeRefreshLayout, adapter::isPositionSelected,
             adapter::applyDragSelection
         )
+        PinchGrid(
+            binding.recyclerView, layoutManager,
+            { viewModel.viewType == FileViewType.GRID && !dragSelect.isActive },
+            { FileGridSize.columnRange(shell.listWidthDp(), resources) }
+        ) {
+            FileGridSize.setColumns(it, shell.listWidthDp(), resources)
+            updateSpanCount()
+        }
+        columns = FileListColumns(
+            binding.recyclerView, adapter, binding.root.findViewById(R.id.titleBlock),
+            binding.appBarLayout, { viewModel.sortOptions }, viewModel::setSort
+        )
         val fastScroller = ThemedFastScroller.create(binding.recyclerView)
         binding.recyclerView.setOnApplyWindowInsetsListener(
-            ScrollingViewOnApplyWindowInsetsListener(binding.recyclerView, fastScroller)
+            ScrollingViewOnApplyWindowInsetsListener(
+                binding.recyclerView, fastScroller, ScrollEdgeBlur::bandHeight
+            )
         )
         pasteBubble = null
         binding.speedDialView.inflate(R.menu.file_list_speed_dial)
@@ -380,7 +413,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             onViewSortPathSpecificChanged(it)
         }
         viewModel.pickOptionsLiveData.observe(viewLifecycleOwner) { onPickOptionsChanged(it) }
+        PreviewPane.setting.observe(viewLifecycleOwner) { updatePreviewPane() }
         viewModel.selectedFilesLiveData.observe(viewLifecycleOwner) { onSelectedFilesChanged(it) }
+        FolderStyles.liveData.observe(viewLifecycleOwner) { adapter.refreshFolderColors() }
         viewModel.pasteStateLiveData.observe(viewLifecycleOwner) { onPasteStateChanged(it) }
         Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
         viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
@@ -461,6 +496,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateViewSortMenuItems()
         updateSelectAllMenuItem()
         updateShowHiddenFilesMenuItem()
+        updateShowPreviewMenuItem()
         // Sharing a whole folder sends nothing useful, and there is no terminal to open.
         menu.findItem(R.id.action_share)?.isVisible = false
         menu.findItem(R.id.action_open_in_terminal)?.isVisible = false
@@ -538,6 +574,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 setShowHiddenFiles(!menuBinding.showHiddenFilesItem.isChecked)
                 true
             }
+            R.id.action_show_preview -> {
+                PreviewPane.setting.putValue(!PreviewPane.setting.valueCompat)
+                true
+            }
             R.id.action_share -> {
                 share()
                 true
@@ -591,12 +631,16 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun onCurrentPathChanged(path: Path) {
         shell.onPathChanged(path)
+        if (previewViewModel.file?.path?.parent != path && !viewModel.searchState.isSearching) {
+            setPreviewedFile(null)
+        }
         updateOverlayToolbar()
         updateBottomToolbar()
     }
 
     private fun onSearchViewExpandedChanged(expanded: Boolean) {
         updateViewSortMenuItems()
+        columns.isSearching = expanded
         shell.onSearchExpandedChanged(expanded)
     }
 
@@ -642,6 +686,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             adapter.clear()
         }
         if (stateful is Success) {
+            // The previewed file may have been changed, renamed or deleted.
+            previewViewModel.file?.let { file ->
+                setPreviewedFile(stateful.value.find { it.path == file.path })
+            }
             viewModel.pendingState?.let { layoutManager.onRestoreInstanceState(it) }
         }
     }
@@ -676,20 +724,23 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun onViewTypeChanged(viewType: FileViewType) {
         updateSpanCount()
         adapter.viewType = viewType
+        columns.isList = viewType == FileViewType.LIST
         updateViewSortMenuItems()
     }
 
     private fun updateSpanCount() {
         layoutManager.spanCount = when (viewModel.viewType) {
             FileViewType.LIST -> 1
-            FileViewType.GRID -> {
-                (shell.listWidthDp() / 180).coerceAtLeast(2)
-            }
+            FileViewType.GRID -> FileGridSize.columns(shell.listWidthDp(), resources)
+        }
+        if (!binding.recyclerView.isComputingLayout) {
+            binding.recyclerView.invalidateItemDecorations()
         }
     }
 
     private fun onSortOptionsChanged(sortOptions: FileSortOptions) {
         adapter.sortOptions = sortOptions
+        columns.onSortChanged()
         updateViewSortMenuItems()
     }
 
@@ -777,6 +828,33 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         menuBinding.showHiddenFilesItem.isChecked = showHiddenFiles
     }
 
+    private fun updatePreviewPane() {
+        previewPane.isAllowed = viewModel.pickOptions == null
+        updateShowPreviewMenuItem()
+    }
+
+    private fun updateShowPreviewMenuItem() {
+        if (!this::menuBinding.isInitialized || !this::previewPane.isInitialized) {
+            return
+        }
+        menuBinding.menu.findItem(R.id.action_show_preview)?.apply {
+            isVisible = previewPane.isAvailable
+            isChecked = PreviewPane.setting.valueCompat
+        }
+    }
+
+    private fun onPreviewPaneShownChanged() {
+        updateShowPreviewMenuItem()
+        setPreviewedFile(previewViewModel.file)
+    }
+
+    private fun setPreviewedFile(file: FileItem?) {
+        previewViewModel.file = file
+        val shownFile = file.takeIf { previewPane.isShown }
+        previewPane.file = shownFile
+        adapter.previewedPath = shownFile?.path
+    }
+
     private fun share() {
         shareFile(currentPath, MimeType.DIRECTORY)
     }
@@ -816,6 +894,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateOverlayToolbar()
         updateBottomToolbar()
         adapter.pickOptions = pickOptions
+        updatePreviewPane()
     }
 
     private fun updateSelectAllMenuItem() {
@@ -927,6 +1006,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 )
                 .isVisible = areAllFilesDirectories
             menu.findItem(R.id.action_favorite_selected).isVisible = areAllFilesDirectories
+            menu.findItem(R.id.action_folder_color_selected).isVisible = areAllFilesDirectories
         }
         shell.onSelectionChanged(
             overlayActionMode, files.size, useBar = pickOptions == null && !bottomActionMode.isActive,
@@ -988,6 +1068,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     BookmarkDirectories.add(BookmarkDirectory(null, it.path))
                 }
                 showToast(R.string.file_add_bookmark_success)
+                viewModel.clearSelectedFiles()
+                true
+            }
+            R.id.action_folder_color_selected -> {
+                FolderColorDialogFragment.show(viewModel.selectedFiles.map { it.path }, this)
                 viewModel.clearSelectedFiles()
                 true
             }
@@ -1268,6 +1353,32 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     override fun selectFiles(files: FileItemSet, selected: Boolean) {
         viewModel.selectFiles(files, selected)
+    }
+
+    override fun tapFile(file: FileItem) {
+        if (previewPane.isShown && !file.attributes.isDirectory &&
+            previewViewModel.file?.path != file.path) {
+            setPreviewedFile(file)
+        } else {
+            openFile(file)
+        }
+    }
+
+    override fun previewFile(file: FileItem) {
+        PreviewDialogFragment.show(file, viewModel.pickOptions == null, this)
+    }
+
+    // From the adapter, which has them in the order they are shown.
+    override val previewFiles: List<FileItem>
+        get() = if (this::adapter.isInitialized) {
+            (0..<adapter.itemCount).map { adapter.getItem(it) }
+                .filterNot { it.attributes.isDirectory }
+        } else {
+            emptyList()
+        }
+
+    override fun showFolderColorDialog(file: FileItem) {
+        FolderColorDialogFragment.show(listOf(file.path), this)
     }
 
     override fun openFile(file: FileItem) {

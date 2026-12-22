@@ -25,6 +25,7 @@ import me.zhanghai.android.files.home.CategoryDividerDecoration
 import me.zhanghai.android.files.home.CategoryGridMath
 import me.zhanghai.android.files.storage.StorageVolumeListLiveData
 import me.zhanghai.android.files.ui.BounceOverscroll
+import me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.GlassToolbarMenu
@@ -61,13 +62,13 @@ class TrashActivity : AppActivity() {
             findViewById(R.id.largeSubtitle), findViewById(R.id.breadcrumbPlaceholder)
         )
         header.setTitle(getString(R.string.lf_trash_title))
-        val content = findViewById<View>(R.id.trashContent)
+        val content = findViewById<CoordinatorScrollingFrameLayout>(R.id.trashContent)
+        val list = findViewById<RecyclerView>(R.id.trashList)
         GlassScreen.attach(
-            toolbar, appBar, content,
+            toolbar, appBar, content, list,
             MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
         )
         emptyText = findViewById(R.id.trashEmpty)
-        val list = findViewById<RecyclerView>(R.id.trashList)
         list.layoutManager = LinearLayoutManager(this)
         list.addItemDecoration(CategoryDividerDecoration(this))
         list.adapter = adapter

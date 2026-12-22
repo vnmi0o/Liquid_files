@@ -11,7 +11,6 @@ import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -19,18 +18,19 @@ import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.appcompat.content.res.AppCompatResources
-import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 
 /**
  * Collapses the bottom pill into one glass circle (the selected tab) while the user scrolls down,
- * and brings it back when they scroll up or tap the circle. In between, [DockMorphView] draws
- * the dock as liquid blobs ([DockMorph]) and the glass views stay hidden.
+ * with a search circle left beside it ([DockCircles]), and brings it back when they scroll up or
+ * tap the circle. In between, [DockMorphView] draws the dock as liquid blobs ([DockMorph]) and the
+ * glass views stay hidden.
  */
 class DockCollapse(
     private val root: ViewGroup,
     private val pill: ShellPill,
-    backdrop: View
+    backdrop: View,
+    onSearch: () -> Unit
 ) {
     private val context = root.context
     private val density = context.resources.displayMetrics.density
@@ -72,43 +72,24 @@ class DockCollapse(
         set(value) {
             field = value
             tabs.firstOrNull { it.id == value }?.let {
-                icon.setImageDrawable(AppCompatResources.getDrawable(context, it.icon))
+                circles.icon.setImageDrawable(AppCompatResources.getDrawable(context, it.icon))
             }
         }
 
-    private val icon = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
+    private val circles = DockCircles(
+        root, backdrop, size, context.resources.getDimensionPixelSize(R.dimen.pill_margin),
+        onExpand = { setCollapsed(false) }, onSearch = onSearch
+    )
+    private val circle: View
+        get() = circles.circle
 
-    private val circle = LiquidGlassView(context).apply {
-        cornerRadius = size / 2f
-        GlassStyle.applyNav(this, backdrop)
-        GlassStyle.lift(this)
-        val padding = size / 4
-        addView(icon, FrameLayout.LayoutParams(size, size).apply {
-            setMargins(0, 0, 0, 0)
-        })
-        icon.setPadding(padding, padding, padding, padding)
-        icon.setColorFilter(GlassStyle.glyphColor(this))
-        contentDescription = context.getString(R.string.shell_dock_expand)
-        isClickable = true
-        isFocusable = true
-        visibility = View.INVISIBLE
-        alpha = 0f
-        setOnClickListener { setCollapsed(false) }
-    }
+    private val searchIcon =
+        AppCompatResources.getDrawable(context, R.drawable.search_icon_control_normal_24dp)
+            ?.mutate()?.apply { setTint(GlassStyle.glyphColor(root)) }
 
     private val morph = DockMorphView(context, backdrop).apply { visibility = View.GONE }
 
     init {
-        val margin = context.resources.getDimensionPixelSize(R.dimen.pill_margin)
-        root.addView(
-            circle,
-            FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.START).apply {
-                marginStart = margin
-            }
-        )
         root.addView(
             morph,
             FrameLayout.LayoutParams(
@@ -141,16 +122,21 @@ class DockCollapse(
             MotionEvent.ACTION_DOWN -> {
                 if (collapsed && hostVisible && contains(circle, event)) {
                     holding = true
+                    circles.setPressed(circle)
                     lastRawX = event.rawX
                     lastRawY = event.rawY
                     circle.postDelayed(holdRunnable, HOLD_MS)
                     return
                 }
+                val onSearch = collapsed && hostVisible && contains(circles.search, event)
+                if (onSearch) {
+                    circles.setPressed(circles.search)
+                }
                 val onPill = hostVisible && !collapsed && contains(pill.view, event)
                 if (onPill) {
                     pill.setLensActive(true)
                 }
-                tracking = hostVisible && !onPill && !contains(circle, event)
+                tracking = hostVisible && !onPill && !onSearch && !contains(circle, event)
                 if (tracking) {
                     tracker.onDown(event.rawY)
                 }
@@ -164,6 +150,7 @@ class DockCollapse(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 tracking = false
+                circles.setPressed(null)
                 pill.setLensActive(false)
             }
         }
@@ -186,6 +173,7 @@ class DockCollapse(
                 }
                 forwarding = false
                 holding = false
+                circles.setPressed(null)
                 // The finger left before the pill finished opening: nothing to hand over.
                 wantForward = false
                 pill.setLensActive(false)
@@ -297,12 +285,9 @@ class DockCollapse(
 
     private fun render() {
         val pillView = pill.view
-        val circleLp = circle.layoutParams as ViewGroup.MarginLayoutParams
-        val pillBottom = (pillView.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-        if (circleLp.bottomMargin != pillBottom) {
-            circleLp.bottomMargin = pillBottom
-            circle.layoutParams = circleLp
-        }
+        circles.setBottomMargin(
+            (pillView.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        )
         val running = animator != null
         val pillAlpha: Float
         val circleAlpha: Float
@@ -319,15 +304,11 @@ class DockCollapse(
         }
         pillView.scaleX = 1f
         pillView.alpha = pillAlpha
-        circle.scaleX = 1f
-        circle.scaleY = 1f
-        circle.alpha = circleAlpha
         // INVISIBLE, not GONE, so the screens behind keep the same bottom inset.
         if (hostVisible) {
             pillView.visibility = if (pillAlpha > 0f) View.VISIBLE else View.INVISIBLE
         }
-        circle.visibility =
-            if (hostVisible && circleAlpha > 0f) View.VISIBLE else View.INVISIBLE
+        circles.setAlpha(if (hostVisible) circleAlpha else 0f)
         val showMorph = hostVisible && running && overlay > 0f && pillView.width > 0
         morph.visibility = if (showMorph) View.VISIBLE else View.GONE
         if (showMorph) {
@@ -346,17 +327,20 @@ class DockCollapse(
 
     private fun updateMorph() {
         val pillView = pill.view
-        val left = pillView.left.toFloat()
+        // The maths runs left to right; the view mirrors the result for right to left layouts.
+        val mirrored = isMirrored
+        morph.mirrored = mirrored
+        val left = (if (mirrored) root.width - pillView.right else pillView.left).toFloat()
         val width = pillView.width.toFloat()
         val radius = size / 2f
         val centerY = pillView.top + pillView.height / 2f
-        val targetX = circle.left + radius
+        val targetX = startOf(circle) + radius
         val count = tabs.size.coerceAtLeast(1)
         val blobs = DockMorph.blobs(progress, left, width, centerY, radius, targetX, count)
         val selected = tabs.indexOfFirst { it.id == selectedTabId }
         val starts = iconStarts
         val endSize = ICON_DP * density
-        val icons = ArrayList<Pair<Drawable, DockMorph.Icon>>(tabIcons.size)
+        val icons = ArrayList<Pair<Drawable, DockMorph.Icon>>(tabIcons.size + 1)
         for ((i, drawable) in tabIcons.withIndex()) {
             if (drawable == null || i >= blobs.size) {
                 continue
@@ -368,8 +352,23 @@ class DockCollapse(
                 progress, i, count, selected, blobs[i], radius, startX, startY, startSize, endSize
             )
         }
-        morph.update(blobs, icons, overlay)
+        val search =
+            DockMorph.searchBlob(progress, startOf(circles.search) + radius, centerY, radius)
+        searchIcon?.let {
+            icons += it to DockMorph.Icon(
+                search.cx, search.cy, endSize * search.radius / radius,
+                DockMorph.searchIconAlpha(progress)
+            )
+        }
+        morph.update(blobs, icons, search, DockMorph.searchTether(progress), overlay)
     }
+
+    private val isMirrored: Boolean
+        get() = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    /** The distance from the edge the tabs start at. */
+    private fun startOf(view: View): Int =
+        if (isMirrored) root.width - view.right else view.left
 
     /** Where the bar draws each tab's icon, so the liquid ones start exactly on top of them. */
     private fun captureIconStarts() {
@@ -385,13 +384,14 @@ class DockCollapse(
         }
         found.sortBy { view ->
             view.getLocationInWindow(iconLocation)
-            iconLocation[0]
+            if (isMirrored) -iconLocation[0] else iconLocation[0]
         }
         root.getLocationInWindow(rootLocation)
         val starts = FloatArray(3 * found.size)
         for ((i, view) in found.withIndex()) {
             view.getLocationInWindow(iconLocation)
-            starts[3 * i] = iconLocation[0] - rootLocation[0] + view.width / 2f
+            val x = iconLocation[0] - rootLocation[0] + view.width / 2f
+            starts[3 * i] = if (isMirrored) root.width - x else x
             starts[3 * i + 1] = iconLocation[1] - rootLocation[1] + view.height / 2f
             val inner = minOf(
                 view.width - view.paddingLeft - view.paddingRight,

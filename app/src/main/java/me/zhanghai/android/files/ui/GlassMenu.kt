@@ -22,6 +22,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -29,6 +30,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
@@ -52,6 +54,7 @@ import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.DebugFlags
 import me.zhanghai.android.files.adaptive.GlassStyle
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -59,10 +62,13 @@ import kotlin.math.roundToInt
 /**
  * A menu of liquid glass, drawn inside the activity window so the glass refracts the screen
  * behind it like the dock does. It grows out of a bubble on the anchor into its rounded shape and
- * shrinks back into it when closed.
+ * shrinks back into it when closed. A finger can slide across its rows, see [GlassMenuSlide].
  */
 object GlassMenu {
     private var current: Session? = null
+
+    val isOpen: Boolean
+        get() = current != null
 
     fun show(anchor: View, menu: Menu, onItemClick: (MenuItem) -> Unit) {
         current?.dismiss(animate = true)
@@ -85,6 +91,23 @@ object GlassMenu {
     fun dismiss() {
         current?.dismiss(animate = true)
         current = null
+    }
+
+    /**
+     * Lets a finger that stays on [button] open its menu and slide straight onto a row. The menu
+     * is opened with the button's own click listener, so set that as usual; it must call [show]
+     * with [button] as the anchor. Replaces the button's touch listener. [canOpen] is asked on
+     * every touch, for buttons that only sometimes open a menu.
+     */
+    fun enablePressAndSlide(button: View, canOpen: () -> Boolean = { true }) {
+        button.setOnTouchListener(GlassMenuPress(button, canOpen))
+    }
+
+    /** Clicks [button] and returns the menu this opened on it, if any. */
+    internal fun openByPress(button: View): Session? {
+        val before = current
+        button.performClick()
+        return current?.takeIf { it !== before && it.isAnchoredTo(button) }
     }
 
     internal fun onSessionEnded(session: Session) {
@@ -160,6 +183,17 @@ object GlassMenu {
         private val lensPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
         private val overlay = object : FrameLayout(activity) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+                onOverlayTouch(event) || super.dispatchTouchEvent(event)
+
+            /** Takes the gesture away from the row or scroller that has it. */
+            fun cancelChildren() {
+                val now = SystemClock.uptimeMillis()
+                val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                super.dispatchTouchEvent(cancel)
+                cancel.recycle()
+            }
+
             @SuppressLint("ClickableViewAccessibility")
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -172,10 +206,16 @@ object GlassMenu {
         private val glass = LiquidGlassView(activity)
         private val list = LinearLayout(activity)
         private val scroll = ScrollView(activity)
+        private val rows = mutableListOf<View>()
+        private val slide = GlassMenuSlide(
+            scroll, list, rows, glyph, night, { areRowsReadable() }, { applyCardTransform() }
+        )
         private val shapeRect = RectF()
 
         private var cardWidth = 0
         private var cardHeight = 0
+        private var cardLeft = 0
+        private var cardTop = 0
         private var finalRadius = 0f
         private var circle = 0f
         private var circleX = 0f
@@ -184,7 +224,22 @@ object GlassMenu {
         private var offsetY = 0f
         private var progress = 0f
 
+        // The card's own motion; the slide's stretch is added on top of it.
+        private var baseScale = 1f
+        private var baseX = 0f
+        private var baseY = 0f
+
+        private val touchSlop = ViewConfiguration.get(activity).scaledTouchSlop
+        private var pointerId = MotionEvent.INVALID_POINTER_ID
+        private var downX = 0f
+        private var downY = 0f
+        private var pressed = false
+        private var sliding = false
+        private var forwarding = false
+        private val hold = Runnable { onHold() }
+
         private var animator: ValueAnimator? = null
+        private var backAnimator: ValueAnimator? = null
         private var closing = false
         private var ended = false
         private var observer: ViewTreeObserver? = null
@@ -196,14 +251,22 @@ object GlassMenu {
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
                 if (!closing && animator == null) {
-                    val scale = 1f - 0.06f * backEvent.progress
-                    card.scaleX = scale
-                    card.scaleY = scale
+                    backAnimator?.cancel()
+                    baseScale = 1f - 0.06f * backEvent.progress
+                    applyCardTransform()
                 }
             }
 
             override fun handleOnBackCancelled() {
-                card.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                backAnimator?.cancel()
+                backAnimator = ValueAnimator.ofFloat(baseScale, 1f).apply {
+                    duration = 120
+                    addUpdateListener {
+                        baseScale = it.animatedValue as Float
+                        applyCardTransform()
+                    }
+                    start()
+                }
             }
         }
 
@@ -289,21 +352,21 @@ object GlassMenu {
             removePreDraw()
             animator?.cancel()
             animator = null
+            stopSlide()
             if (!animate || !overlay.isAttachedToWindow) {
                 end()
                 return
             }
             val fromProgress = progress.coerceIn(0f, 1f)
             val fromItems = list.alpha
-            val fromScale = card.scaleX
+            val fromScale = baseScale
             animator = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = (CLOSE_MS * slow).toLong()
                 interpolator = LinearInterpolator()
                 addUpdateListener {
                     val u = it.animatedValue as Float
-                    val scale = GlassMenuMath.lerp(fromScale, 1f, u)
-                    card.scaleX = scale
-                    card.scaleY = scale
+                    baseScale = GlassMenuMath.lerp(fromScale, 1f, u)
+                    slide.stretchFraction = 1f - u
                     card.alpha = 1f - GlassMenuMath.window(u, 0.7f, 1f)
                     render(
                         fromProgress * (1f - GlassMenuMath.accelerate(u)),
@@ -326,6 +389,7 @@ object GlassMenu {
             }
             ended = true
             closing = true
+            stopSlide()
             GlassMenu.onSessionEnded(this)
             backCallback.remove()
             anchor.removeOnAttachStateChangeListener(attachListener)
@@ -356,13 +420,15 @@ object GlassMenu {
                     list.addView(divider())
                 }
                 lastGroup = item.groupId
-                list.addView(row(item, anyCheckable))
+                val row = row(item, anyCheckable)
+                list.addView(row)
+                rows += row
             }
             scroll.isVerticalScrollBarEnabled = false
             scroll.isVerticalFadingEdgeEnabled = false
             scroll.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             scroll.addView(
-                list, ViewGroup.LayoutParams(
+                slide.content, ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             )
@@ -523,6 +589,8 @@ object GlassMenu {
             }
             cardWidth = rect.width
             cardHeight = rect.height
+            cardLeft = rect.left
+            cardTop = rect.top
             finalRadius = min(dp(CORNER_DP).toFloat(), cardHeight / 2f)
             circle = min(anchor.width, anchor.height).toFloat()
                 .coerceIn(dp(32).toFloat(), dp(56).toFloat())
@@ -535,7 +603,7 @@ object GlassMenu {
             offsetY = anchorCenterY - (rect.top + circleY)
 
             glass.apply {
-                GlassStyle.applyNav(this, content)
+                GlassStyle.applyNav(this, content, live = false)
                 // The screen behind an open menu does not move; draw the glass only when asked.
                 enableDynamicBackground = false
                 if (night) {
@@ -603,13 +671,13 @@ object GlassMenu {
                 .coerceAtMost(min(shapeRect.width(), shapeRect.height()) / 2)
             card.setShape(shapeRect, radius, rimAlpha)
             if (!closing) {
-                val scale = 1f + over * OVERSHOOT_SCALE
-                card.scaleX = scale
-                card.scaleY = scale
+                baseScale = 1f + over * OVERSHOOT_SCALE
             }
-            card.translationX = offsetX * (1f - p)
-            card.translationY = offsetY * (1f - p)
+            baseX = offsetX * (1f - p)
+            baseY = offsetY * (1f - p)
+            applyCardTransform()
             list.alpha = itemsAlpha
+            slide.onRowsAlpha(itemsAlpha)
             if (lensPath) {
                 // Below API 33 the glass renders on the CPU, so it is only clipped, not reshaped.
                 val small = min(shapeRect.width(), shapeRect.height())
@@ -621,6 +689,141 @@ object GlassMenu {
                     glass.setPrimaryShape(shapeRect, radius)
                 }
             }
+        }
+
+        /** Only view properties change here, so the glass is moved and stretched, not redrawn. */
+        private fun applyCardTransform() {
+            val width = cardWidth.toFloat()
+            val height = cardHeight.toFloat()
+            val pullX = slide.stretchX
+            val pullY = slide.stretchY
+            val longerX = GlassMenuMath.stretchScale(pullX, width)
+            val longerY = GlassMenuMath.stretchScale(pullY, height)
+            // Pulled one way, the card gets a little narrower the other way.
+            val squeezeX = 1f - (longerY - 1f) * SQUEEZE
+            val squeezeY = 1f - (longerX - 1f) * SQUEEZE
+            card.scaleX = baseScale * longerX * squeezeX
+            card.scaleY = baseScale * longerY * squeezeY
+            card.translationX = baseX +
+                GlassMenuMath.stretchTranslation(pullX, width, circleX, longerX) +
+                (width / 2 - circleX) * (1f - squeezeX)
+            card.translationY = baseY +
+                GlassMenuMath.stretchTranslation(pullY, height, circleY, longerY) +
+                (height / 2 - circleY) * (1f - squeezeY)
+        }
+
+        private fun areRowsReadable(): Boolean = !closing && list.alpha >= 0.5f
+
+        fun isAnchoredTo(view: View): Boolean = anchor === view
+
+        /** The finger is still on the anchor, which passes its touches on in screen pixels. */
+        fun beginForwarded(startX: Float, startY: Float, rawX: Float, rawY: Float) {
+            if (closing) {
+                return
+            }
+            forwarding = true
+            val location = IntArray(2).also { content.getLocationOnScreen(it) }
+            slide.beginFrom(startX - location[0] - cardLeft, startY - location[1] - cardTop)
+            moveForwarded(rawX, rawY)
+        }
+
+        fun moveForwarded(rawX: Float, rawY: Float) {
+            if (closing || !forwarding) {
+                return
+            }
+            val location = IntArray(2).also { content.getLocationOnScreen(it) }
+            slide.moveTo(rawX - location[0] - cardLeft, rawY - location[1] - cardTop)
+        }
+
+        fun endForwarded(released: Boolean) {
+            if (forwarding) {
+                forwarding = false
+                if (!closing) {
+                    slide.end(released)
+                }
+            }
+        }
+
+        /**
+         * Watches a gesture that starts on the open menu and takes it over once it is a slide: as
+         * soon as the finger moves, or, where that has to scroll a long menu, after a short hold.
+         * Until then the rows and the scroller handle it as always.
+         */
+        private fun onOverlayTouch(event: MotionEvent): Boolean {
+            if (closing) {
+                return false
+            }
+            if (forwarding) {
+                return true
+            }
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    releasePress()
+                    sliding = false
+                    pointerId = event.getPointerId(0)
+                    downX = event.x
+                    downY = event.y
+                    pressed = downX >= cardLeft && downX < cardLeft + cardWidth &&
+                        downY >= cardTop && downY < cardTop + cardHeight &&
+                        !GlassMenuPress.isExploringByTouch(activity)
+                    if (pressed) {
+                        overlay.postDelayed(hold, GlassMenuPress.HOLD_MS)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val index = event.findPointerIndex(pointerId)
+                    if (index >= 0) {
+                        val x = event.getX(index)
+                        val y = event.getY(index)
+                        if (sliding) {
+                            slide.moveTo(x - cardLeft, y - cardTop)
+                        } else if (pressed && hypot(x - downX, y - downY) > touchSlop) {
+                            if (slide.canScroll) {
+                                releasePress()
+                            } else {
+                                beginSlide(x, y)
+                            }
+                        }
+                    }
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> releasePress()
+                MotionEvent.ACTION_POINTER_UP ->
+                    if (sliding && event.getPointerId(event.actionIndex) == pointerId) {
+                        slide.end(true)
+                    }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    releasePress()
+                    if (sliding) {
+                        slide.end(event.actionMasked == MotionEvent.ACTION_UP)
+                    }
+                }
+            }
+            // A slide keeps the rest of its gesture; the next one starts with a new ACTION_DOWN.
+            return sliding
+        }
+
+        private fun onHold() {
+            if (pressed && !closing) {
+                beginSlide(downX, downY)
+            }
+        }
+
+        private fun beginSlide(x: Float, y: Float) {
+            releasePress()
+            overlay.cancelChildren()
+            sliding = true
+            slide.begin(x - cardLeft, y - cardTop)
+        }
+
+        private fun releasePress() {
+            pressed = false
+            overlay.removeCallbacks(hold)
+        }
+
+        private fun stopSlide() {
+            backAnimator?.cancel()
+            releasePress()
+            slide.stop()
         }
 
         /** The card moved while it grew; sample the screen once more where it came to rest. */
@@ -703,4 +906,5 @@ object GlassMenu {
     private const val BEVEL_DP = 22f
     private const val REFRACTION_DP = 30f
     private const val OVERSHOOT_SCALE = 0.6f
+    private const val SQUEEZE = 0.3f
 }

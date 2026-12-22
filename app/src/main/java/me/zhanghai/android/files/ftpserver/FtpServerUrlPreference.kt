@@ -7,19 +7,18 @@ package me.zhanghai.android.files.ftpserver
 
 import android.content.Context
 import android.util.AttributeSet
-import android.view.ContextMenu
-import android.view.ContextMenu.ContextMenuInfo
 import android.view.Menu
 import android.view.View
-import android.view.View.OnCreateContextMenuListener
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
+import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.Observer
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.util.copyText
 import me.zhanghai.android.files.util.valueCompat
 
@@ -75,34 +74,33 @@ class FtpServerUrlPreference : Preference {
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
 
-        holder.itemView.setOnCreateContextMenuListener(object : OnCreateContextMenuListener {
-            override fun onCreateContextMenu(
-                menu: ContextMenu,
-                view: View,
-                menuInfo: ContextMenuInfo?
-            ) {
-                val url = url ?: return
-                menu.apply {
-                    setHeaderTitle(url)
-                    add(Menu.NONE, Menu.NONE, Menu.NONE, R.string.ftp_server_url_menu_copy_url)
-                        .setOnMenuItemClickListener {
-                            clipboardManager.copyText(url, context)
-                            true
-                        }
-                    if (!Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat) {
-                        val password = Settings.FTP_SERVER_PASSWORD.valueCompat
-                        if (password.isNotEmpty()) {
-                            add(
-                                Menu.NONE, Menu.NONE, Menu.NONE,
-                                R.string.ftp_server_url_menu_copy_password
-                            ).setOnMenuItemClickListener {
-                                clipboardManager.copyText(password, context)
-                                true
-                            }
-                        }
-                    }
-                }
-            }
-        })
+        holder.itemView.setOnLongClickListener {
+            showMenu(it)
+            true
+        }
+    }
+
+    private fun showMenu(anchor: View) {
+        val url = url ?: return
+        val menu = PopupMenu(anchor.context, anchor).menu
+        menu.add(Menu.NONE, MENU_COPY_URL, Menu.NONE, R.string.ftp_server_url_menu_copy_url)
+        val password = if (Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat) {
+            ""
+        } else {
+            Settings.FTP_SERVER_PASSWORD.valueCompat
+        }
+        if (password.isNotEmpty()) {
+            menu.add(
+                Menu.NONE, MENU_COPY_PASSWORD, Menu.NONE, R.string.ftp_server_url_menu_copy_password
+            )
+        }
+        GlassMenu.show(anchor, menu) {
+            clipboardManager.copyText(if (it.itemId == MENU_COPY_URL) url else password, context)
+        }
+    }
+
+    private companion object {
+        const val MENU_COPY_URL = 1
+        const val MENU_COPY_PASSWORD = 2
     }
 }

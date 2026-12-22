@@ -33,6 +33,10 @@ class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<F
         putValue(valueCompat.copy(by = by))
     }
 
+    fun putByAndOrder(by: By, order: Order) {
+        putValue(valueCompat.copy(by = by, order = order))
+    }
+
     fun putOrder(order: Order) {
         putValue(valueCompat.copy(order = order))
     }

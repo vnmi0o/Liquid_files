@@ -63,6 +63,11 @@
         android:orderInCategory="100"
         android:title="@string/file_list_select_action_favorite"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_folder_color_selected"
+        android:orderInCategory="100"
+        android:title="@string/lf_folder_color"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_select_all"

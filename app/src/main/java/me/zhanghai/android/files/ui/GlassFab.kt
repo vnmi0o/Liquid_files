@@ -30,6 +30,7 @@ object GlassFab {
         val fab = speedDial.mainFab
         // Replaces the speed dial's own listener, so it never opens.
         fab.setOnClickListener { onClick(it) }
+        GlassMenu.enablePressAndSlide(fab)
         val parent = speedDial.parent as? FrameLayout ?: return
         if (DebugFlags.on("opaquebubbles")) {
             return
@@ -61,6 +62,11 @@ object GlassFab {
                 View(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
+                        // The bright rim the toolbar buttons and menus have.
+                        setStroke(
+                            density.toInt().coerceAtLeast(1),
+                            if (GlassStyle.isNight(speedDial)) 0x40FFFFFF else 0x80FFFFFF.toInt()
+                        )
                         setColor(
                             if (GlassStyle.isEnabled) {
                                 ColorUtils.setAlphaComponent(primary, FILL_ALPHA)

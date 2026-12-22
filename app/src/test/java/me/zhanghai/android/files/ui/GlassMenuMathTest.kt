@@ -85,4 +85,61 @@ class GlassMenuMathTest {
         assertEquals(0.5f, GlassMenuMath.window(0.55f, 0.35f, 0.75f), 0.0001f)
         assertEquals(1f, GlassMenuMath.window(0.9f, 0.35f, 0.75f), 0f)
     }
+
+    private val tops = intArrayOf(12, 60, 124)
+    private val bottoms = intArrayOf(60, 108, 172)
+
+    @Test
+    fun rowAtFindsTheRowAndSplitsDividers() {
+        assertEquals(0, GlassMenuMath.rowAt(30f, tops, bottoms, 8f))
+        assertEquals(1, GlassMenuMath.rowAt(60f, tops, bottoms, 8f))
+        // The gap from 108 to 124 is split in the middle.
+        assertEquals(1, GlassMenuMath.rowAt(115f, tops, bottoms, 8f))
+        assertEquals(2, GlassMenuMath.rowAt(117f, tops, bottoms, 8f))
+    }
+
+    @Test
+    fun rowAtIsNothingOutside() {
+        assertEquals(0, GlassMenuMath.rowAt(5f, tops, bottoms, 8f))
+        assertEquals(-1, GlassMenuMath.rowAt(3f, tops, bottoms, 8f))
+        assertEquals(2, GlassMenuMath.rowAt(180f, tops, bottoms, 8f))
+        assertEquals(-1, GlassMenuMath.rowAt(181f, tops, bottoms, 8f))
+        assertEquals(-1, GlassMenuMath.rowAt(0f, IntArray(0), IntArray(0), 8f))
+    }
+
+    @Test
+    fun past() {
+        assertEquals(-5f, GlassMenuMath.past(-5f, 100f), 0f)
+        assertEquals(0f, GlassMenuMath.past(50f, 100f), 0f)
+        assertEquals(20f, GlassMenuMath.past(120f, 100f), 0f)
+    }
+
+    @Test
+    fun stretchMovesOnlyTheEdgeTowardsTheFinger() {
+        val size = 400f
+        val pivot = 350f
+        for (stretch in floatArrayOf(20f, -20f)) {
+            val scale = GlassMenuMath.stretchScale(stretch, size)
+            val move = GlassMenuMath.stretchTranslation(stretch, size, pivot, scale)
+            val start = pivot + (0f - pivot) * scale + move
+            val end = pivot + (size - pivot) * scale + move
+            assertEquals(if (stretch < 0f) -20f else 0f, start, 0.01f)
+            assertEquals(if (stretch < 0f) size else size + 20f, end, 0.01f)
+        }
+    }
+
+    @Test
+    fun autoScrollGrowsTowardsTheEdges() {
+        assertEquals(0f, GlassMenuMath.autoScroll(200f, 400f, 40f), 0f)
+        assertEquals(-0.5f, GlassMenuMath.autoScroll(20f, 400f, 40f), 0.001f)
+        assertEquals(0.5f, GlassMenuMath.autoScroll(380f, 400f, 40f), 0.001f)
+        assertEquals(1f, GlassMenuMath.autoScroll(900f, 400f, 40f), 0f)
+        assertEquals(-1f, GlassMenuMath.autoScroll(-500f, 400f, 40f), 0f)
+    }
+
+    @Test
+    fun speedStretchIsCapped() {
+        assertEquals(0f, GlassMenuMath.speedStretch(0f, 144f), 0f)
+        assertEquals(0.22f, GlassMenuMath.speedStretch(-1_000_000f, 144f), 0f)
+    }
 }

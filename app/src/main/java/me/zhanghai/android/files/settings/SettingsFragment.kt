@@ -17,7 +17,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
-import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.databinding.SettingsFragmentBinding
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.GroupedCardDecoration
@@ -68,8 +67,11 @@ class SettingsFragment : Fragment() {
             binding.appBarLayout, binding.toolbarFrame, binding.titleBlock, binding.largeTitle,
             binding.largeSubtitle, binding.breadcrumbPlaceholder
         ).setTitle(getString(R.string.settings_title))
+        val preferenceFragment = childFragmentManager.findFragmentById(R.id.preferenceFragment)
+            as SettingsPreferenceFragment
         GlassScreen.attach(
             binding.toolbar, binding.appBarLayout, binding.settingsContent,
+            preferenceFragment.listView,
             ContextCompat.getColor(activity, R.color.ios_background_grouped)
         )
         // The title starts where the cards do, also when they are a centred column.
@@ -80,12 +82,6 @@ class SettingsFragment : Fragment() {
                 view.post { alignTitle(right - left) }
             }
         }
-        // The same progressive blur as the Files screen where rows pass under the buttons.
-        val list = (childFragmentManager.findFragmentById(R.id.preferenceFragment)
-            as? SettingsPreferenceFragment)?.listView ?: return
-        val band = ScrollEdgeBlur.attachTop(binding.settingsContent, list)
-        list.post { band.refreshFromRootInsets() }
-        list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> band.refreshFromRootInsets() }
     }
 
     private fun alignTitle(width: Int) {

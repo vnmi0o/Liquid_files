@@ -7,6 +7,7 @@ package me.zhanghai.android.files.viewer.image
 
 import android.app.Dialog
 import android.os.Bundle
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -28,17 +29,35 @@ class ConfirmDeleteDialogFragment : AppCompatDialogFragment() {
         get() = requireParentFragment() as Listener
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val canTrash = TrashManager.canTrash(args.path)
+        val message = if (canTrash) {
+            val question =
+                getString(R.string.lf_trash_move_message_format, args.path.fileName.toString())
+            "$question\n\n${getString(R.string.lf_trash_move_detail)}"
+        } else {
+            val question =
+                getString(R.string.image_viewer_delete_message_format, args.path.fileName)
+            if (TrashManager.isEnabled) {
+                "$question\n\n${getString(R.string.lf_trash_delete_unavailable)}"
+            } else {
+                question
+            }
+        }
         return MaterialAlertDialogBuilder(requireContext(), theme)
-            .setMessage(
-                if (TrashManager.canTrash(args.path)) {
-                    getString(R.string.lf_trash_move_message_format, args.path.fileName.toString())
-                } else {
-                    getString(R.string.image_viewer_delete_message_format, args.path.fileName)
-                }
-            )
-            .setPositiveButton(android.R.string.ok) { _, _ -> listener.delete(args.path) }
+            .setMessage(message)
+            .setPositiveButton(if (canTrash) R.string.lf_trash_move else R.string.delete) { _, _ ->
+                listener.delete(args.path)
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
+            .apply {
+                if (!canTrash) {
+                    setOnShowListener {
+                        getButton(AlertDialog.BUTTON_POSITIVE)
+                            ?.setTextColor(context.getColor(R.color.lf_viewer_destructive))
+                    }
+                }
+            }
     }
 
     companion object {

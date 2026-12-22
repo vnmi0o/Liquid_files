@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="pref_key_preview_pane" translatable="false">key_preview_pane</string>
+    <bool name="pref_default_value_preview_pane">false</bool>
+
+    <string name="lf_preview">Preview</string>
+    <string name="lf_preview_show_pane">Show preview</string>
+    <string name="lf_preview_pane_empty">Select a file to see its preview</string>
+    <string name="lf_preview_open">Open</string>
+    <string name="lf_preview_play">Play</string>
+    <string name="lf_preview_expand">Show larger preview</string>
+    <string name="lf_preview_failed">This file could not be previewed</string>
+    <string name="lf_preview_protected">This PDF is protected with a password</string>
+    <string name="lf_preview_empty_file">This file is empty</string>
+    <string name="lf_preview_not_local">This file is not on this device, so it is only read when you open it</string>
+    <string name="lf_preview_in_archive">This file is inside an archive, so it is only read when you open it</string>
+    <string name="lf_preview_text_truncated">Only the beginning is shown. Open the file to read all of it.</string>
+    <string name="lf_preview_page_format">Page %1$d of %2$d</string>
+    <string name="lf_preview_info_dimensions">Dimensions</string>
+    <string name="lf_preview_info_duration">Duration</string>
+    <string name="lf_preview_info_artist">Artist</string>
+    <string name="lf_preview_info_pages">Pages</string>
+    <string name="lf_preview_info_added">Added</string>
+    <string name="lf_preview_info_source">Source app</string>
+    <string name="lf_preview_info_where">Where</string>
+    <string name="lf_preview_dimensions_format">%1$d \u00D7 %2$d</string>
+
+    <dimen name="lf_grid_cell_padding">6dp</dimen>
+    <dimen name="lf_grid_gap">16dp</dimen>
+    <dimen name="lf_grid_icon_size">52dp</dimen>
+    <dimen name="lf_grid_folder_size">76dp</dimen>
+    <dimen name="lf_list_thumbnail_size">40dp</dimen>
+    <dimen name="lf_list_thumbnail_padding">4dp</dimen>
+    <dimen name="lf_large_app_icon_size">96dp</dimen>
+
+    <style name="ShapeAppearanceOverlay.LiquidFiles" parent="" />
+
+    <style name="ShapeAppearanceOverlay.LiquidFiles.GridThumbnail">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.LiquidFiles.ListThumbnail">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <!-- Applied over the activity's theme, so the chosen accent colour stays. -->
+    <style name="ThemeOverlay.LiquidFiles.Preview" parent="">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionBar">false</item>
+    </style>
+</resources>

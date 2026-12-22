@@ -7,6 +7,7 @@ package me.zhanghai.android.files.navigation
 
 import androidx.lifecycle.MediatorLiveData
 import me.zhanghai.android.files.adaptive.FavoriteFolders
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.storage.StorageVolumeListLiveData
 import me.zhanghai.android.files.trash.TrashManager
@@ -20,6 +21,7 @@ object NavigationItemListLiveData : MediatorLiveData<List<NavigationItem?>>() {
         addSource(StandardDirectoriesLiveData) { loadValue() }
         addSource(Settings.BOOKMARK_DIRECTORIES) { loadValue() }
         addSource(FavoriteFolders.liveData) { loadValue() }
+        addSource(FolderStyles.liveData) { loadValue() }
         addSource(TrashManager.setting) { loadValue() }
         addSource(TrashManager.changes) { loadValue() }
     }

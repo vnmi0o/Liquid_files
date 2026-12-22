@@ -8,6 +8,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
+        android:id="@+id/action_preview"
+        android:title="@string/lf_preview" />
+
+    <item
         android:id="@+id/action_open_with"
         android:title="@string/file_item_action_open_with" />
 
@@ -50,6 +54,9 @@
     <item
         android:id="@+id/action_add_favorite"
         android:title="@string/file_item_action_add_favorite" />
+    <item
+        android:id="@+id/action_folder_color"
+        android:title="@string/lf_folder_color" />
 
     <item
         android:id="@+id/action_create_shortcut"

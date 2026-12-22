@@ -14,6 +14,7 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
     callback: DiffUtil.ItemCallback<T>
 ) : ListAdapter<T, VH>(callback) {
     private var isAnimating = false
+    private var hasShownContents = false
 
     private val stopAnimationHandler = Handler(Looper.getMainLooper())
     private val stopAnimationRunnable = Runnable { stopAnimation() }
@@ -66,7 +67,8 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
             // The whole list moves as one, so rows and the dividers between them stay together.
             stopAnimation()
             recyclerView?.let {
-                ListEnterMotion.startPending(it)
+                ListEnterMotion.startPending(it, !hasShownContents)
+                hasShownContents = true
                 it.post { restoreItemAnimator() }
             }
         }

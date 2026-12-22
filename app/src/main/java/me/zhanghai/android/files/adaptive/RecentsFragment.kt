@@ -5,7 +5,6 @@
 
 package me.zhanghai.android.files.adaptive
 
-import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.DateUtils
@@ -24,6 +23,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.BounceOverscroll
 import java8.nio.file.Path
@@ -38,7 +38,6 @@ import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.home.CategoryDividerDecoration
-import me.zhanghai.android.files.ui.FolderTint
 import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.navigation.NavigationFragment
@@ -75,6 +74,10 @@ class RecentsFragment : Fragment() {
         list.addItemDecoration(CategoryDividerDecoration(requireContext()))
         BounceOverscroll.attach(list, followers = listOf(emptyText))
         viewModel.mode.observe(viewLifecycleOwner) { adapter.setMode(it) }
+        // The rows' data is the same after a folder changes colour, so the diff would skip them.
+        FolderStyles.liveData.observe(viewLifecycleOwner) {
+            adapter.notifyItemRangeChanged(0, adapter.itemCount)
+        }
         viewModel.entries.observe(viewLifecycleOwner) {
             adapter.submit(it)
             emptyText.isVisible = it.isEmpty()
@@ -240,11 +243,7 @@ internal class RecentsAdapter(
             icon.setImageResource(mimeType.iconRes)
             // The same icons and colours as the Files list.
             val color = if (entry.isDirectory) {
-                FolderTint.soften(
-                    MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorPrimary),
-                    (context.resources.configuration.uiMode and
-                        Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                )
+                FolderStyles.iconColor(icon, entry.path)
             } else {
                 CategoryColors.colorForMime(context, mimeType.value)
             }

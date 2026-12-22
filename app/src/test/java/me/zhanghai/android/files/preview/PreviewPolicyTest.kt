@@ -1,0 +1,49 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.preview
+
+import me.zhanghai.android.files.file.asMimeType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PreviewPolicyTest {
+    @Test
+    fun kinds() {
+        assertEquals(PreviewKind.IMAGE, PreviewPolicy.kind("image/jpeg".asMimeType()))
+        assertEquals(PreviewKind.PDF, PreviewPolicy.kind("application/pdf".asMimeType()))
+        assertEquals(PreviewKind.VIDEO, PreviewPolicy.kind("video/mp4".asMimeType()))
+        assertEquals(PreviewKind.TEXT, PreviewPolicy.kind("text/plain".asMimeType()))
+        assertEquals(PreviewKind.INFO, PreviewPolicy.kind("audio/mpeg".asMimeType()))
+        assertEquals(PreviewKind.INFO, PreviewPolicy.kind("application/zip".asMimeType()))
+    }
+
+    @Test
+    fun localFilesLoadAtOnce() {
+        assertEquals(PreviewLoad.NOW, PreviewPolicy.load(PreviewKind.PDF, true, Long.MAX_VALUE))
+        assertEquals(PreviewLoad.NEVER, PreviewPolicy.load(PreviewKind.INFO, true, 1))
+    }
+
+    @Test
+    fun remoteFilesAreNeverFetchedWholeWhenLarge() {
+        val limit = PreviewPolicy.MAX_REMOTE_BYTES
+        assertEquals(PreviewLoad.WHEN_SETTLED, PreviewPolicy.load(PreviewKind.IMAGE, false, limit))
+        assertEquals(PreviewLoad.NEVER, PreviewPolicy.load(PreviewKind.IMAGE, false, limit + 1))
+        assertEquals(PreviewLoad.NEVER, PreviewPolicy.load(PreviewKind.PDF, false, 1))
+        assertEquals(PreviewLoad.NEVER, PreviewPolicy.load(PreviewKind.VIDEO, false, 1))
+        assertEquals(
+            PreviewLoad.WHEN_SETTLED, PreviewPolicy.load(PreviewKind.TEXT, false, Long.MAX_VALUE)
+        )
+    }
+
+    @Test
+    fun longImages() {
+        assertTrue(PreviewPolicy.isLongImage(1000, 2500))
+        assertFalse(PreviewPolicy.isLongImage(1080, 2400))
+        assertFalse(PreviewPolicy.isLongImage(0, 0))
+    }
+}

@@ -3,8 +3,6 @@
 <resources>
     <dimen name="lf_search_row_padding">6dp</dimen>
 
-    <dimen name="lf_home_category_row_height">56dp</dimen>
-    <color name="lf_category_downloads">#FF007AFF</color>
     <color name="lf_category_installers">#FF5856D6</color>
     <string name="home_category_installers">Installation files</string>
 </resources>

@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -46,9 +47,15 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
     private val piece = Path()
     private val rect = RectF()
     private val neck = FloatArray(16)
+    private val mirror = Matrix()
+
+    /** Right to left: positions count from the right edge, as the tabs do. */
+    var mirrored = false
 
     private var blobs = emptyList<DockMorph.Blob>()
     private var icons = emptyList<Pair<Drawable, DockMorph.Icon>>()
+    private var search: DockMorph.Blob? = null
+    private var tether = 0f
     private var strength = 0f
 
     // Frosted glass under the drops (Android 12+): the content is re-referenced, not re-rendered,
@@ -73,18 +80,50 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
         elevation = 10 * density
     }
 
+    /** [search] is the search drop, tied to the last of [blobs] by a thread of [tether] strength. */
     fun update(
         blobs: List<DockMorph.Blob>,
         icons: List<Pair<Drawable, DockMorph.Icon>>,
+        search: DockMorph.Blob,
+        tether: Float,
         strength: Float
     ) {
         this.blobs = blobs
         this.icons = icons
+        this.search = search
+        this.tether = tether
         this.strength = strength
         invalidate()
     }
 
     override fun hasOverlappingRendering(): Boolean = false
+
+    private fun addBlob(blob: DockMorph.Blob) {
+        rect.set(
+            blob.cx - blob.halfWidth, blob.cy - blob.radius, blob.cx + blob.halfWidth,
+            blob.cy + blob.radius
+        )
+        piece.reset()
+        piece.addRoundRect(rect, blob.radius, blob.radius, Path.Direction.CW)
+        if (!path.op(piece, Path.Op.UNION)) {
+            path.addPath(piece)
+        }
+    }
+
+    private fun addNeck(a: DockMorph.Blob, b: DockMorph.Blob, strength: Float) {
+        if (!DockMorph.neck(a, b, neck, strength)) {
+            return
+        }
+        piece.reset()
+        piece.moveTo(neck[0], neck[1])
+        piece.cubicTo(neck[2], neck[3], neck[4], neck[5], neck[6], neck[7])
+        piece.lineTo(neck[8], neck[9])
+        piece.cubicTo(neck[10], neck[11], neck[12], neck[13], neck[14], neck[15])
+        piece.close()
+        if (!path.op(piece, Path.Op.UNION)) {
+            path.addPath(piece)
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (blobs.isEmpty() || strength <= 0f) {
@@ -92,29 +131,18 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
         }
         path.reset()
         for (blob in blobs) {
-            rect.set(
-                blob.cx - blob.halfWidth, blob.cy - blob.radius, blob.cx + blob.halfWidth,
-                blob.cy + blob.radius
-            )
-            piece.reset()
-            piece.addRoundRect(rect, blob.radius, blob.radius, Path.Direction.CW)
-            if (!path.op(piece, Path.Op.UNION)) {
-                path.addPath(piece)
-            }
+            addBlob(blob)
         }
         for (i in 0 until blobs.size - 1) {
-            if (!DockMorph.neck(blobs[i], blobs[i + 1], neck)) {
-                continue
-            }
-            piece.reset()
-            piece.moveTo(neck[0], neck[1])
-            piece.cubicTo(neck[2], neck[3], neck[4], neck[5], neck[6], neck[7])
-            piece.lineTo(neck[8], neck[9])
-            piece.cubicTo(neck[10], neck[11], neck[12], neck[13], neck[14], neck[15])
-            piece.close()
-            if (!path.op(piece, Path.Op.UNION)) {
-                path.addPath(piece)
-            }
+            addNeck(blobs[i], blobs[i + 1], 1f)
+        }
+        search?.let {
+            addBlob(it)
+            addNeck(blobs.last(), it, tether)
+        }
+        if (mirrored) {
+            mirror.setScale(-1f, 1f, width / 2f, 0f)
+            path.transform(mirror)
         }
         fill.alpha = (Color.alpha(fillColor) * strength).roundToInt()
         if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -135,9 +163,10 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
                 continue
             }
             val half = icon.size / 2
+            val x = if (mirrored) width - icon.x else icon.x
             drawable.setBounds(
-                (icon.x - half).roundToInt(), (icon.y - half).roundToInt(),
-                (icon.x + half).roundToInt(), (icon.y + half).roundToInt()
+                (x - half).roundToInt(), (icon.y - half).roundToInt(),
+                (x + half).roundToInt(), (icon.y + half).roundToInt()
             )
             drawable.alpha = alpha
             drawable.draw(canvas)

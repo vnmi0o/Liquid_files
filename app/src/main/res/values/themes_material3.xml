@@ -41,6 +41,11 @@
         <item name="minTouchTargetSize">0dp</item>
 
         <item name="colorAppBarSurface">?colorSurface</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.LiquidFiles.AppCompatDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LiquidFiles.BottomSheet</item>
+        <item name="popupMenuStyle">@style/Widget.LiquidFiles.PopupMenu</item>
+        <item name="listPopupWindowStyle">@style/Widget.LiquidFiles.PopupMenu.ListPopupWindow</item>
         <item name="actionOverflowMenuStyle">@style/Widget.LiquidFiles.PopupMenu.Overflow</item>
     </style>
     <style name="Theme.MaterialFiles.Material3" parent="Base.Theme.MaterialFiles.Material3" />
@@ -70,7 +75,7 @@
     <style name="Base.Theme.MaterialFiles.Material3.Immersive" parent="Platform.Theme.MaterialFiles.Material3.Immersive">
 
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
-        <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
+        <item name="actionBarPopupTheme">@style/ThemeOverlay.LiquidFiles.ViewerPopup</item>
         <item name="android:colorBackground">?colorSurface</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
@@ -97,6 +102,9 @@
         <item name="minTouchTargetSize">0dp</item>
 
         <item name="colorAppBarSurface">@color/dark_50_percent</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog.Viewer</item>
+        <item name="popupMenuStyle">@style/Widget.LiquidFiles.PopupMenu.Viewer</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.LiquidFiles.PopupMenu.Overflow.Viewer</item>
     </style>
     <style name="Theme.MaterialFiles.Material3.Immersive" parent="Base.Theme.MaterialFiles.Material3.Immersive" />
 

@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.navigation
 
 import android.content.Context
+import java8.nio.file.Path
 import java8.nio.file.Paths
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.FavoriteFolder
@@ -23,6 +24,9 @@ private class FavoriteFolderItem(private val favorite: FavoriteFolder) : Navigat
 
     override val iconRes: Int
         get() = R.drawable.directory_icon_white_24dp
+
+    override val folderPath: Path
+        get() = path
 
     override fun getTitle(context: Context): String =
         path.fileName?.toString() ?: favorite.path

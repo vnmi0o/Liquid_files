@@ -13,6 +13,12 @@
         <item name="android:backgroundDimAmount">0.3</item>
     </style>
 
+    <style name="ThemeOverlay.LiquidFiles.AppCompatDialog" parent="ThemeOverlay.LiquidFiles.AppCompatDialog.Base">
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">28dp</item>
+        <item name="android:backgroundDimAmount">0.3</item>
+    </style>
+
     <style name="ThemeOverlay.LiquidFiles.BottomSheet" parent="ThemeOverlay.LiquidFiles.BottomSheet.Base">
         <item name="android:windowBlurBehindEnabled">true</item>
         <item name="android:windowBlurBehindRadius">28dp</item>

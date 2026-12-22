@@ -53,6 +53,7 @@
             android:id="@+id/recentName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
             android:ellipsize="middle"
             android:singleLine="true"
             android:textAppearance="?textAppearanceListItem" />
@@ -61,6 +62,7 @@
             android:id="@+id/recentSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAppearance="?textAppearanceListItemSecondary"

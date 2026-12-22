@@ -36,8 +36,11 @@ object ListEnterMotion {
         list.setTag(R.id.lf_list_enter_motion, Pending(direction, SystemClock.uptimeMillis()))
     }
 
-    /** Plays the motion remembered for [list], or a plain fade when there is none. */
-    fun startPending(list: View) {
+    /**
+     * Plays the motion remembered for [list], or a plain fade when there is none. A new list's
+     * first contents skip the plain fade, so that opening the app shows them at once.
+     */
+    fun startPending(list: View, isFirstContents: Boolean) {
         val pending = list.getTag(R.id.lf_list_enter_motion) as? Pending
         list.setTag(R.id.lf_list_enter_motion, null)
         val direction = if (
@@ -46,6 +49,9 @@ object ListEnterMotion {
             pending.direction
         } else {
             FADE
+        }
+        if (isFirstContents && direction == FADE) {
+            return
         }
         play(list, direction)
     }

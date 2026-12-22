@@ -48,15 +48,18 @@
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.MaterialFiles.SmallComponent</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialFiles.MediumComponent</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.MaterialFiles.LargeComponent</item>
-        <item name="buttonBarButtonStyle">@style/Widget.MaterialComponents.Button.TextButton.Dialog</item>
+        <item name="buttonBarButtonStyle">@style/Widget.LiquidFiles.DialogButton</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.NavigationView</item>
         <item name="switchPreferenceCompatStyle">@style/Preference.MaterialFiles.SwitchPreferenceCompat</item>
         <item name="textInputStyle">?textInputOutlinedStyle</item>
+        <item name="tabStyle">@style/Widget.LiquidFiles.TabLayout</item>
+        <item name="actionMenuTextAppearance">@style/TextAppearance.LiquidFiles.ActionMenu</item>
         <item name="minTouchTargetSize">0dp</item>
 
         <item name="colorAppBarSurface">?colorSurface</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.LiquidFiles.AppCompatDialog</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LiquidFiles.BottomSheet</item>
         <item name="preferenceCategoryStyle">@style/Preference.LiquidFiles.Category</item>
         <item name="popupMenuStyle">@style/Widget.LiquidFiles.PopupMenu</item>
@@ -89,9 +92,21 @@
     <style name="Platform.Theme.MaterialFiles.Immersive" parent="Platform.V23.Theme.MaterialFiles.Immersive" />
     <style name="Base.Theme.MaterialFiles.Immersive" parent="Platform.Theme.MaterialFiles.Immersive">
 
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LiquidFiles.Dialog.Viewer</item>
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
-        <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
+        <item name="actionBarPopupTheme">@style/ThemeOverlay.LiquidFiles.ViewerPopup</item>
+        <item name="popupMenuStyle">@style/Widget.LiquidFiles.PopupMenu.Viewer</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.LiquidFiles.PopupMenu.Overflow.Viewer</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="textAppearanceHeadline6">@style/TextAppearance.LiquidFiles.Title</item>
+        <item name="textAppearanceSubtitle1">@style/TextAppearance.LiquidFiles.Body</item>
+        <item name="textAppearanceSubtitle2">@style/TextAppearance.LiquidFiles.Headline</item>
+        <item name="textAppearanceBody1">@style/TextAppearance.LiquidFiles.Body</item>
+        <item name="textAppearanceBody2">@style/TextAppearance.LiquidFiles.Subhead</item>
+        <item name="textAppearanceCaption">@style/TextAppearance.LiquidFiles.Caption</item>
+        <item name="textAppearanceButton">@style/TextAppearance.LiquidFiles.Button</item>
+        <item name="actionMenuTextAppearance">@style/TextAppearance.LiquidFiles.ActionMenu</item>
+        <item name="elevationOverlayEnabled">false</item>
         <item name="android:colorBackground">?colorSurface</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->

@@ -12,6 +12,7 @@ import androidx.annotation.DrawableRes
 import java8.nio.file.Path
 import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.compat.getDrawableCompat
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.ui.IconTileDrawable
 
 abstract class NavigationItem {
@@ -25,9 +26,14 @@ abstract class NavigationItem {
         val iconRes = iconRes!!
         return IconTileDrawable(
             context, context.getDrawableCompat(iconRes),
-            context.getColorCompat(NavigationIconColors.colorRes(iconRes))
+            folderPath?.let { FolderStyles.colorOf(it) }?.argb
+                ?: context.getColorCompat(NavigationIconColors.colorRes(iconRes))
         )
     }
+
+    /** The folder this row stands for, so that it can take the colour chosen for it. */
+    open val folderPath: Path?
+        get() = null
 
     /** Identifies a header whose section can be folded, across app versions. */
     open val sectionKey: String?

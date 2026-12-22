@@ -133,6 +133,28 @@ class DockMorphTest {
         }
     }
 
+    @Test
+    fun searchDropHidesInTheOpenPillAndRestsBesideTheCircle() {
+        val endX = targetX + 2.3f * radius
+        val hidden = DockMorph.searchBlob(0f, endX, centerY, radius)
+        assertTrue(hidden.radius < radius)
+        assertTrue(hidden.cx - hidden.radius > left && hidden.cx + hidden.radius < left + width)
+        assertEquals(0f, DockMorph.searchIconAlpha(0f), EPS)
+        val rest = DockMorph.searchBlob(1f, endX, centerY, radius)
+        assertEquals(endX, rest.cx, EPS)
+        assertEquals(radius, rest.radius, EPS)
+        assertEquals(1f, DockMorph.searchIconAlpha(1f), EPS)
+    }
+
+    @Test
+    fun threadToTheSearchDropIsGoneAtRest() {
+        val out = FloatArray(16)
+        val circle = blobs(1f).last()
+        val search = DockMorph.searchBlob(1f, targetX + 2.3f * radius, centerY, radius)
+        assertTrue(DockMorph.neck(circle, search, out, DockMorph.searchTether(0.9f)))
+        assertFalse(DockMorph.neck(circle, search, out, DockMorph.searchTether(1f)))
+    }
+
     private companion object {
         const val EPS = 0.01f
     }

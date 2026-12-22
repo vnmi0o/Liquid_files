@@ -40,7 +40,7 @@ object GlassToolbarMenu {
                     isOverflow -> hookOnce(child) {
                         // OverflowMenuButton opens its popup only when no click listener handled
                         // the click; its touch listener would still open it on press and drag.
-                        child.setOnTouchListener(null)
+                        GlassMenu.enablePressAndSlide(child)
                         child.setOnClickListener { button ->
                             GlassMenu.show(button, toolbar.menu) {
                                 toolbar.menu.performIdentifierAction(it.itemId, 0)
@@ -52,6 +52,9 @@ object GlassToolbarMenu {
                         // invoker, which the presenter sets again on every menu update.
                         child.setItemInvoker(null)
                         hookOnce(child) {
+                            GlassMenu.enablePressAndSlide(child) {
+                                child.itemData?.hasSubMenu() == true
+                            }
                             child.setOnClickListener { button ->
                                 val itemView = button as ActionMenuItemView
                                 val subMenu = itemView.itemData?.subMenu

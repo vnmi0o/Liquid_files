@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <dimen name="lf_grid_cell_padding">8dp</dimen>
+    <dimen name="lf_grid_gap">24dp</dimen>
+    <dimen name="lf_grid_icon_size">60dp</dimen>
+    <dimen name="lf_grid_folder_size">88dp</dimen>
+    <!-- Fills the touch target, so names start where they did. -->
+    <dimen name="lf_list_thumbnail_size">48dp</dimen>
+    <dimen name="lf_list_thumbnail_padding">0dp</dimen>
+</resources>

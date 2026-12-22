@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.annotation.ColorRes
-import androidx.core.view.updatePadding
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
@@ -24,7 +23,6 @@ import me.zhanghai.android.files.theme.custom.ThemeColorPreference
 import me.zhanghai.android.files.theme.night.NightMode
 import me.zhanghai.android.files.theme.night.NightModeHelper
 import me.zhanghai.android.files.trash.TrashActivity
-import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.IconTileDrawable
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
@@ -103,11 +101,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         super.onViewCreated(view, savedInstanceState)
 
         BounceOverscroll.attach(listView)
-        // The list reaches up under the transparent app bar, where the glass buttons sample it.
+        // The list reaches up under the app bar and the status bar; GlassScreen pads its top.
         listView.clipToPadding = false
-        listView.updatePadding(top = GlassScreen.actionBarSize(listView))
         // No fading edges: drawn at the padding line they cut a dark band through the rows; the
-        // blur band from SettingsFragment softens the top edge instead.
+        // blur band from GlassScreen softens the top edge instead.
         listView.isVerticalFadingEdgeEnabled = false
         listView.addOnChildAttachStateChangeListener(
             object : RecyclerView.OnChildAttachStateChangeListener {

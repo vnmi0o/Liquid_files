@@ -12,10 +12,8 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
-import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.Toolbar
-import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +36,7 @@ import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.ui.BounceOverscroll
+import me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.LargeTitleHeader
@@ -65,17 +64,12 @@ class CategoryFilesActivity : AppActivity() {
             findViewById(R.id.breadcrumbPlaceholder)
         )
         header.setTitle(intent.getStringExtra(EXTRA_TITLE) ?: category.name)
-        val content = findViewById<View>(R.id.categoryContent)
+        val content = findViewById<CoordinatorScrollingFrameLayout>(R.id.categoryContent)
+        val list = findViewById<RecyclerView>(R.id.categoryList)
         GlassScreen.attach(
-            toolbar, appBar, content,
+            toolbar, appBar, content, list,
             MaterialColors.getColor(content, com.google.android.material.R.attr.colorSurface)
         )
-        // This screen has no menu, and the empty menu view would still get a glass circle of its
-        // own at the edge. Posted so that it runs after GlassScreen has set the toolbar up.
-        toolbar.post {
-            toolbar.children.filterIsInstance<ActionMenuView>().forEach { it.isVisible = false }
-        }
-        val list = findViewById<RecyclerView>(R.id.categoryList)
         val empty = findViewById<TextView>(R.id.categoryEmpty)
         val isGrid = category == StorageCategory.IMAGES || category == StorageCategory.VIDEOS
         val adapter = CategoryFilesAdapter(

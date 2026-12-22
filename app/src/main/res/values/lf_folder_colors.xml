@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="pref_key_folder_styles" translatable="false">key_folder_styles</string>
+
+    <string name="lf_folder_color">Folder color</string>
+    <string name="lf_folder_color_default">Default</string>
+    <string name="lf_folder_color_red">Red</string>
+    <string name="lf_folder_color_orange">Orange</string>
+    <string name="lf_folder_color_yellow">Yellow</string>
+    <string name="lf_folder_color_green">Green</string>
+    <string name="lf_folder_color_teal">Teal</string>
+    <string name="lf_folder_color_blue">Blue</string>
+    <string name="lf_folder_color_purple">Purple</string>
+    <string name="lf_folder_color_grey">Grey</string>
+</resources>

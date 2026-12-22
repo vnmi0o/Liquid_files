@@ -88,6 +88,7 @@ class PasteBubble(
         bevelWidth = 14 * density
         refractionHeight = 18 * density
         GlassStyle.lift(this)
+        GlassStyle.applyLightBubble(this, dp(28).toFloat())
         addView(row, FrameLayout.LayoutParams(-2, -1))
         visibility = View.GONE
     }

@@ -14,5 +14,6 @@
     <me.zhanghai.android.files.ui.ReadOnlyTextInputEditText
         android:id="@+id/text"
         android:layout_width="match_parent"
+        android:textAlignment="viewStart"
         android:layout_height="wrap_content" />
 </me.zhanghai.android.files.ui.ReadOnlyTextInputLayout>

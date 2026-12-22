@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.DateUtils
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +16,7 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -47,8 +47,13 @@ import me.zhanghai.android.files.home.StorageRingView
 import me.zhanghai.android.files.home.StorageSnapshot
 import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.navigation.NavigationFragment
+import me.zhanghai.android.files.navigation.NavigationIconColors
 import me.zhanghai.android.files.navigation.NavigationItem
 import me.zhanghai.android.files.navigation.NavigationItemListLiveData
+import me.zhanghai.android.files.trash.TrashActivity
+import me.zhanghai.android.files.trash.TrashManager
+import me.zhanghai.android.files.ui.IconTileDrawable
+import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.startActivitySafe
 
 class HomeFragment : Fragment() {
@@ -59,6 +64,7 @@ class HomeFragment : Fragment() {
     private lateinit var totalText: TextView
     private lateinit var updatedText: TextView
     private lateinit var categories: ViewGroup
+    private lateinit var trash: LinearLayout
     private var segments: SegmentedBarView? = null
     private var locations: LinearLayout? = null
     private var largestList: LinearLayout? = null
@@ -113,6 +119,7 @@ class HomeFragment : Fragment() {
         totalText = view.findViewById(R.id.homeTotal)
         updatedText = view.findViewById(R.id.homeUpdated)
         categories = view.findViewById(R.id.homeCategories)
+        trash = view.findViewById(R.id.homeTrash)
         segments = view.findViewById(R.id.homeSegments)
         locations = view.findViewById(R.id.homeLocations)
         largestList = view.findViewById(R.id.homeLargest)
@@ -130,6 +137,12 @@ class HomeFragment : Fragment() {
             refreshing = it
             bindUpdated()
         }
+        TrashManager.setting.observe(viewLifecycleOwner) {
+            bindTrash()
+            viewModel.refreshTrashSize()
+        }
+        TrashManager.changes.observe(viewLifecycleOwner) { viewModel.refreshTrashSize() }
+        viewModel.trashSize.observe(viewLifecycleOwner) { bindTrash() }
         // Wide windows list the locations in the sidebar instead.
         if (locations != null) {
             NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
@@ -145,6 +158,7 @@ class HomeFragment : Fragment() {
         super.onResume()
 
         viewModel.refresh()
+        viewModel.refreshTrashSize()
     }
 
     private fun bindStorage() {
@@ -181,10 +195,6 @@ class HomeFragment : Fragment() {
         val largest = bytes.maxOrNull() ?: 0L
         val inflater = LayoutInflater.from(context)
         order.forEachIndexed { index, category ->
-            if (category == StorageCategory.INSTALLERS) {
-                // Beside Documents, as in other file managers.
-                addDownloads(inflater)
-            }
             if (category == StorageCategory.OTHER && bytes[index] == 0L) {
                 return@forEachIndexed
             }
@@ -211,34 +221,32 @@ class HomeFragment : Fragment() {
         bindUpdated()
     }
 
-    /**
-     * The Downloads folder. It has no size or bar: its files are already counted under their own
-     * kinds.
-     */
-    private fun addDownloads(inflater: LayoutInflater) {
-        val row = inflater.inflate(R.layout.home_category_item, categories, false) as LinearLayout
-        row.findViewById<ImageView>(R.id.categoryIcon).apply {
-            setImageResource(R.drawable.download_icon_white_24dp)
-            setColorFilter(ContextCompat.getColor(context, R.color.lf_category_downloads))
+    /** The way into the Trash, with what it holds; only while the Trash is turned on. */
+    private fun bindTrash() {
+        trash.isVisible = TrashManager.isEnabled
+        if (!TrashManager.isEnabled) {
+            return
         }
-        row.findViewById<TextView>(R.id.categoryName)
-            .setText(R.string.navigation_standard_directory_downloads)
-        row.findViewById<View>(R.id.categorySize).isVisible = false
-        row.findViewById<View>(R.id.categoryBar).isVisible = false
-        if (categories !is GridLayout) {
-            // Without its bar the phone row would be shorter than a finger.
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.minimumHeight =
-                resources.getDimensionPixelSize(R.dimen.lf_home_category_row_height)
-        }
-        row.setOnClickListener {
-            @Suppress("DEPRECATION")
-            val downloads = Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_DOWNLOADS
+        val context = requireContext()
+        if (trash.childCount == 0) {
+            val row = LayoutInflater.from(context)
+                .inflate(R.layout.home_location_item, trash, false)
+            val iconRes = R.drawable.delete_icon_control_normal_24dp
+            row.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(
+                IconTileDrawable(
+                    context, AppCompatResources.getDrawable(context, iconRes)!!,
+                    ContextCompat.getColor(context, NavigationIconColors.colorRes(iconRes))
+                )
             )
-            host.navigateTo(Paths.get(downloads.path))
+            row.findViewById<TextView>(R.id.locationName).setText(R.string.lf_trash_title)
+            row.setOnClickListener { startActivitySafe(TrashActivity::class.createIntent()) }
+            trash.addView(row)
         }
-        categories.addView(row)
+        trash.findViewById<TextView>(R.id.locationSubtitle).apply {
+            val size = viewModel.trashSize.value
+            text = size?.asFileSize()?.formatHumanReadable(context)
+            isVisible = size != null
+        }
     }
 
     private fun bindUpdated() {
@@ -273,6 +281,10 @@ class HomeFragment : Fragment() {
         for (item in items) {
             if (item == null) {
                 break
+            }
+            // Home has its own Trash row, with the size, while the Trash is on.
+            if (item.id == R.string.lf_trash_title.toLong() && TrashManager.isEnabled) {
+                continue
             }
             if (item.isHeader) {
                 inflater.inflate(R.layout.home_section_label, locations, false)
@@ -389,15 +401,15 @@ class HomeFragment : Fragment() {
 
     private fun iconOf(category: StorageCategory): Int =
         when (category) {
-            StorageCategory.IMAGES -> MimeTypeIcon.IMAGE
-            StorageCategory.VIDEOS -> MimeTypeIcon.VIDEO
-            StorageCategory.AUDIO -> MimeTypeIcon.AUDIO
-            StorageCategory.DOCUMENTS -> MimeTypeIcon.DOCUMENT
-            StorageCategory.INSTALLERS -> MimeTypeIcon.APK
-            StorageCategory.ARCHIVES -> MimeTypeIcon.ARCHIVE
-            StorageCategory.APPS -> MimeTypeIcon.APK
-            StorageCategory.OTHER -> MimeTypeIcon.GENERIC
-        }.resourceId
+            StorageCategory.IMAGES -> MimeTypeIcon.IMAGE.resourceId
+            StorageCategory.VIDEOS -> MimeTypeIcon.VIDEO.resourceId
+            StorageCategory.AUDIO -> MimeTypeIcon.AUDIO.resourceId
+            StorageCategory.DOCUMENTS -> MimeTypeIcon.DOCUMENT.resourceId
+            StorageCategory.INSTALLERS -> R.drawable.lf_category_installers
+            StorageCategory.ARCHIVES -> MimeTypeIcon.ARCHIVE.resourceId
+            StorageCategory.APPS -> R.drawable.lf_category_apps
+            StorageCategory.OTHER -> R.drawable.lf_category_apps
+        }
 
     private fun nameOf(category: StorageCategory): Int =
         when (category) {
@@ -412,6 +424,6 @@ class HomeFragment : Fragment() {
         }
 
     private companion object {
-        const val LARGE_FONT_SCALE = 1.5f
+        const val LARGE_FONT_SCALE = 1.3f
     }
 }

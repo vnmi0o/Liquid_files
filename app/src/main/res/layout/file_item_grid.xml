@@ -11,23 +11,27 @@
     android:id="@+id/itemLayout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:foreground="?selectableItemBackground"
-    android:gravity="center_vertical"
-    android:orientation="vertical">
+    android:foreground="@drawable/lf_grid_cell_foreground"
+    android:orientation="vertical"
+    android:padding="@dimen/lf_grid_cell_padding">
 
     <me.zhanghai.android.files.ui.AspectRatioFrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/screen_edge_margin"
-        android:layout_marginEnd="@dimen/screen_edge_margin"
-        android:layout_marginTop="@dimen/screen_edge_margin"
         android:duplicateParentState="true"
-        app:aspectRatio="1.78">
+        app:aspectRatio="1.2">
+
+        <View
+            android:id="@+id/thumbnailTile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/lf_grid_tile"
+            android:duplicateParentState="true" />
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/directoryThumbnailImage"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
+            android:layout_width="@dimen/lf_grid_folder_size"
+            android:layout_height="@dimen/lf_grid_folder_size"
             android:layout_gravity="center"
             android:duplicateParentState="true"
             android:scaleType="fitCenter"
@@ -35,8 +39,8 @@
 
         <me.zhanghai.android.files.ui.DisabledAlphaImageView
             android:id="@+id/thumbnailIconImage"
-            android:layout_width="@dimen/large_icon_size"
-            android:layout_height="@dimen/large_icon_size"
+            android:layout_width="@dimen/lf_grid_icon_size"
+            android:layout_height="@dimen/lf_grid_icon_size"
             android:layout_gravity="center"
             android:duplicateParentState="true"
             android:scaleType="centerCrop" />
@@ -51,14 +55,43 @@
             android:layout_height="match_parent"
             android:duplicateParentState="true"
             android:scaleType="centerCrop"
-            app:shapeAppearance="?shapeAppearanceSmallComponent" />
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.LiquidFiles.GridThumbnail" />
 
         <View
             android:id="@+id/thumbnailOutlineView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/file_item_grid_thumbnail_outline"
+            android:background="@drawable/lf_grid_tile_outline"
             android:duplicateParentState="true" />
+
+        <TextView
+            android:id="@+id/extensionText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="4dp"
+            android:duplicateParentState="true"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:textAppearance="?textAppearanceCaption"
+            android:textColor="?android:textColorSecondary" />
+
+        <TextView
+            android:id="@+id/durationText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="8dp"
+            android:background="@drawable/category_media_badge"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:paddingStart="6dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="1dp"
+            android:textColor="@android:color/white"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
         <FrameLayout
             android:id="@+id/iconLayout"
@@ -124,18 +157,25 @@
         android:id="@+id/nameText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/screen_edge_margin_minus_8dp"
         android:breakStrategy="balanced"
         android:duplicateParentState="true"
         android:ellipsize="end"
         android:gravity="center_horizontal"
         android:hyphenationFrequency="normal"
         android:maxLines="2"
-        android:minHeight="40dp"
-        android:paddingStart="@dimen/screen_edge_margin"
         android:paddingTop="6dp"
-        android:paddingEnd="@dimen/screen_edge_margin"
         android:textAppearance="?textAppearanceListItemSecondary" />
+
+    <TextView
+        android:id="@+id/gridDescriptionText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:maxLines="1"
+        android:textAppearance="?textAppearanceCaption"
+        android:textColor="?android:textColorSecondary" />
 
     <!-- Search results only: the folder the result is in. -->
     <TextView
@@ -143,13 +183,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="-4dp"
-        android:layout_marginBottom="@dimen/screen_edge_margin_minus_8dp"
         android:drawablePadding="4dp"
         android:duplicateParentState="true"
         android:ellipsize="middle"
-        android:paddingStart="@dimen/screen_edge_margin_minus_8dp"
-        android:paddingEnd="@dimen/screen_edge_margin_minus_8dp"
         android:singleLine="true"
         android:textAppearance="?textAppearanceListItemSecondary"
         android:textColor="?android:textColorSecondary"
