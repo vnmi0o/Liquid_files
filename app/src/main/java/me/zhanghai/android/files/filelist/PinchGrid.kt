@@ -57,7 +57,13 @@ class PinchGrid(
     private val setColumns: (Int) -> Unit
 ) : RecyclerView.SimpleOnItemTouchListener(), ScaleGestureDetector.OnScaleGestureListener {
     /** Where a cell was, with its width as [scale]; after [glide], how far it is from home. */
-    private class Pose(val x: Float, val y: Float, val scale: Float)
+    private class Pose(
+        val x: Float,
+        val y: Float,
+        val scale: Float,
+        /** Crosses other cells on its way to another row. */
+        val crosses: Boolean = false
+    )
 
     private val detector = ScaleGestureDetector(list.context, this).apply {
         // Double tap and drag, and the stylus button, already mean other things in a file list.
@@ -283,12 +289,10 @@ class PinchGrid(
             if (child.width == 0) {
                 continue
             }
-            from.put(
-                position,
-                Pose(
-                    pose.x - homeX(child), pose.y - homeY(child), pose.scale / child.width - scale
-                )
-            )
+            val x = pose.x - homeX(child)
+            val y = pose.y - homeY(child)
+            val crosses = abs(x) > child.width * 1.5f && abs(y) > child.height * 0.5f
+            from.put(position, Pose(x, y, pose.scale / child.width - scale, crosses))
         }
         spring.cancel()
         if (from.size == 0) {
@@ -322,8 +326,20 @@ class PinchGrid(
             child.scaleX = childScale
             child.scaleY = childScale
             // Cells that were not on screen before the step have nowhere to come from.
-            child.alpha = if (pose == null) 1f - abs(progress).coerceAtMost(1f) else 1f
+            child.alpha = when {
+                pose == null -> 1f - abs(progress).coerceAtMost(1f)
+                // Faint half way, so that its label does not run under the cells it passes.
+                pose.crosses -> {
+                    val along = progress.coerceIn(0f, 1f)
+                    1f - CROSSING_FADE * 4f * along * (1f - along)
+                }
+                else -> 1f
+            }
         }
+    }
+
+    private companion object {
+        const val CROSSING_FADE = 0.85f
     }
 
     private fun centerX(child: View): Float = (child.left + child.right) / 2f

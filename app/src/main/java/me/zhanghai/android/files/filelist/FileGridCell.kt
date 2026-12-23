@@ -68,8 +68,14 @@ class FileGridCell(
             if (detail == GridDetail.SIZE) {
                 size
             } else {
-                attributes.lastModifiedTime().toInstant().formatShort(context) +
-                    context.getString(R.string.file_item_description_separator) + size
+                val date = attributes.lastModifiedTime().toInstant().formatShort(context)
+                val both = date + context.getString(R.string.file_item_description_separator) + size
+                // The date alone, rather than a size cut off half way.
+                if (tileWidth > 0 && descriptionText.paint.measureText(both) > tileWidth) {
+                    date
+                } else {
+                    both
+                }
             }
         }
         descriptionText.isVisible = text != null
@@ -100,6 +106,9 @@ class FileGridCell(
             columnTileWidth() / metrics.density, resources.configuration.fontScale
         )
         if (newDetail == detail) {
+            if (detail == GridDetail.DATE_AND_SIZE) {
+                updateDescription()
+            }
             return
         }
         detail = newDetail

@@ -27,7 +27,7 @@ object FileGridMath {
     private const val CELL_DP = 140f
     private const val MAX_CELL_DP = 340f
     private const val MIN_SIZE_TILE_DP = 76f
-    private const val MIN_DATE_TILE_DP = 160f
+    private const val MIN_DATE_TILE_DP = 128f
     private val THUMBNAIL_WIDTHS = intArrayOf(192, 288, 432, 648, 972)
 
     /** Larger text gets wider cells, so names stay readable. */
