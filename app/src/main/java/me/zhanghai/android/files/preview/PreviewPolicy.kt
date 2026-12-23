@@ -9,11 +9,12 @@ import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.MimeTypeIcon
 import me.zhanghai.android.files.file.icon
+import me.zhanghai.android.files.file.isAudio
 import me.zhanghai.android.files.file.isPdf
 import me.zhanghai.android.files.file.isVideo
 
 /** What a preview shows for a file. [INFO] is the icon or cover with the file's facts. */
-enum class PreviewKind { IMAGE, PDF, TEXT, VIDEO, INFO }
+enum class PreviewKind { IMAGE, PDF, TEXT, VIDEO, AUDIO, INFO }
 
 /** When the contents of a file may be read for its preview. */
 enum class PreviewLoad { NOW, WHEN_SETTLED, NEVER }
@@ -31,6 +32,7 @@ object PreviewPolicy {
             mimeType.type == "image" -> PreviewKind.IMAGE
             mimeType.isPdf -> PreviewKind.PDF
             mimeType.isVideo -> PreviewKind.VIDEO
+            mimeType.isAudio -> PreviewKind.AUDIO
             mimeType.icon == MimeTypeIcon.CODE || mimeType.icon == MimeTypeIcon.TEXT ->
                 PreviewKind.TEXT
             mimeType.type == "text" && mimeType.icon != MimeTypeIcon.DOCUMENT -> PreviewKind.TEXT

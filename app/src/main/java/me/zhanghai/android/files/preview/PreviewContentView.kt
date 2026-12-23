@@ -102,6 +102,7 @@ class PreviewContentView @JvmOverloads constructor(
             }
             field = value
             photo?.let { keepClear(it) }
+            audio?.bottomRoom = value
             requestLayout()
         }
 
@@ -113,6 +114,7 @@ class PreviewContentView @JvmOverloads constructor(
                 return
             }
             current.value = value
+            audio?.isCurrent = value
             if (!value) {
                 photo?.let { it.setScale(it.minimumScale, false) }
                 zoomLayout?.reset()
@@ -126,6 +128,7 @@ class PreviewContentView @JvmOverloads constructor(
     private var photo: PhotoView? = null
     private var list: RecyclerView? = null
     private var zoomLayout: ZoomListLayout? = null
+    private var audio: AudioPreviewView? = null
     private var boundFile: FileItem? = null
     private var scope: CoroutineScope? = null
     private var packageDetails: List<Pair<Int, String>>? = null
@@ -159,6 +162,14 @@ class PreviewContentView @JvmOverloads constructor(
                 }
             }
             kind == PreviewKind.VIDEO -> showVideo(file, load)
+            // Elsewhere nothing is read until the play button asks for it; an archive cannot
+            // be read at any position.
+            kind == PreviewKind.AUDIO && !file.path.isArchivePath -> {
+                val player = showAudio(file)
+                if (load == PreviewLoad.NOW) {
+                    job = scope.launch { player.loadTags() }
+                }
+            }
             kind == PreviewKind.PDF && !PdfDocument.isSupported -> showInfo(file)
             load == PreviewLoad.NEVER -> showInfo(
                 file, if (file.path.isArchivePath) {
@@ -208,6 +219,7 @@ class PreviewContentView @JvmOverloads constructor(
         list?.adapter = null
         list = null
         zoomLayout = null
+        audio = null
         isStill = false
         disposeImages(this)
         removeAllViews()
@@ -229,7 +241,7 @@ class PreviewContentView @JvmOverloads constructor(
                 PreviewKind.IMAGE -> showImage(file)
                 PreviewKind.PDF -> showPdf(file)
                 PreviewKind.TEXT -> showText(file)
-                PreviewKind.VIDEO, PreviewKind.INFO -> showInfo(file)
+                PreviewKind.VIDEO, PreviewKind.AUDIO, PreviewKind.INFO -> showInfo(file)
             }
         } catch (e: CancellationException) {
             throw e
@@ -536,26 +548,7 @@ class PreviewContentView @JvmOverloads constructor(
         column.orientation = LinearLayout.VERTICAL
         column.gravity = Gravity.CENTER
         column.setPadding(dp(24), dp(24), dp(24), dp(24) + scrollPaddingBottom)
-        val artwork = FrameLayout(context)
-        artwork.setBackgroundResource(R.drawable.lf_grid_tile)
-        artwork.clipToOutline = true
-        val icon = newIcon(file)
-        artwork.addView(icon, LayoutParams(dp(72), dp(72), Gravity.CENTER))
-        // Pictures and PDFs that end up here have already failed to load.
-        val hasArtwork = PreviewPolicy.kind(file.mimeType) == PreviewKind.INFO &&
-            file.path.isLocalPath && file.supportsThumbnail
-        if (hasArtwork) {
-            val isApk = file.mimeType.isApk
-            val image = ImageView(context)
-            image.scaleType =
-                if (isApk) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-            image.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            val size = if (isApk) dp(96) else ViewGroup.LayoutParams.MATCH_PARENT
-            artwork.addView(image, LayoutParams(size, size, Gravity.CENTER))
-            image.load(file.path to file.attributes) {
-                listener(onSuccess = { _, _ -> icon.isVisible = false })
-            }
-        }
+        val artwork = newArtwork(file)
         column.addView(artwork, LinearLayout.LayoutParams(dp(152), dp(152)))
         if (showsFacts) {
             val name = newText(com.google.android.material.R.attr.textAppearanceHeadline6, true)
@@ -591,6 +584,43 @@ class PreviewContentView @JvmOverloads constructor(
             )
         )
         addView(scroll, matchParent())
+    }
+
+    private fun showAudio(file: FileItem): AudioPreviewView {
+        removeContents()
+        val player = AudioPreviewView(context, file, newArtwork(file), showsFacts) {
+            onTap?.invoke()
+        }
+        player.bottomRoom = scrollPaddingBottom
+        player.isCurrent = isCurrent
+        audio = player
+        addView(player, matchParent())
+        return player
+    }
+
+    private fun newArtwork(file: FileItem): FrameLayout {
+        val artwork = FrameLayout(context)
+        artwork.setBackgroundResource(R.drawable.lf_grid_tile)
+        artwork.clipToOutline = true
+        val icon = newIcon(file)
+        artwork.addView(icon, LayoutParams(dp(72), dp(72), Gravity.CENTER))
+        // Pictures and PDFs that end up with their facts have already failed to load.
+        val kind = PreviewPolicy.kind(file.mimeType)
+        val hasArtwork = (kind == PreviewKind.INFO || kind == PreviewKind.AUDIO) &&
+            file.path.isLocalPath && file.supportsThumbnail
+        if (hasArtwork) {
+            val isApk = file.mimeType.isApk
+            val image = ImageView(context)
+            image.scaleType =
+                if (isApk) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            image.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            val size = if (isApk) dp(96) else ViewGroup.LayoutParams.MATCH_PARENT
+            artwork.addView(image, LayoutParams(size, size, Gravity.CENTER))
+            image.load(file.path to file.attributes) {
+                listener(onSuccess = { _, _ -> icon.isVisible = false })
+            }
+        }
+        return artwork
     }
 
     private fun showProgress() {

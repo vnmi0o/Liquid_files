@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.SeekBar
 import androidx.activity.ComponentDialog
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatDialogFragment
@@ -135,12 +136,15 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
             override fun onPageSelected(position: Int) {
                 viewModel.position = position
                 adapter.setCurrentPage(position)
+                // The pane behind may be playing the file swiped away from.
+                AudioPreviewPlayer.onFileShown(currentFile.path)
                 bindHeader(binding, currentFile)
                 actionBar?.bind(currentFile)
                 setActionBarShown(true)
             }
         })
         bindHeader(binding, currentFile)
+        AudioPreviewPlayer.onFileShown(currentFile.path)
         if (args.hasActions) {
             addActionBar(binding)
         }
@@ -191,6 +195,11 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
 
     private fun onKey(keyCode: Int, event: KeyEvent): Boolean {
         val pager = binding?.previewPager ?: return false
+        // A focused progress bar takes the arrows itself.
+        if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) &&
+            requireDialog().currentFocus is SeekBar) {
+            return false
+        }
         val isRtl = pager.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val step = when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (isRtl) 1 else -1
