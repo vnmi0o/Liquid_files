@@ -307,14 +307,22 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
     }
 
     private fun confirmMove(folder: JSONObject, check: SyncPlaceCheck) {
-        val sendsOnly = folder.optString("type") == "sendonly"
+        val type = folder.optString("type")
         val texts = listOfNotNull(
             check.path,
             getString(R.string.sync_move_message, folder.optString("path")),
             getString(
-                if (sendsOnly) R.string.sync_move_sends_only else R.string.sync_move_downloads
+                if (type == "sendonly") {
+                    R.string.sync_move_sends_only
+                } else {
+                    R.string.sync_move_downloads
+                }
             ),
-            if (check.hasContent) getString(R.string.sync_move_not_empty) else null,
+            when {
+                !check.hasContent -> null
+                type == "receiveonly" -> getString(R.string.sync_move_not_empty_receive)
+                else -> getString(R.string.sync_move_not_empty)
+            },
             when {
                 check.isOldPlaceMissing -> getString(R.string.sync_move_old_missing)
                 !check.isUpToDate -> getString(R.string.sync_move_not_up_to_date)

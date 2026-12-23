@@ -22,8 +22,9 @@
     <string name="sync_move_confirm">Change location</string>
     <string name="sync_move_message">Nothing is moved or deleted: the files stay in the old place, “%1$s”, and are no longer synced there.</string>
     <string name="sync_move_downloads">The new place is filled with what the other devices have. To save a download, or if some files are only on this device, copy them there first.</string>
-    <string name="sync_move_sends_only">This folder only sends, so nothing is downloaded. Copy the files to the new place yourself.</string>
+    <string name="sync_move_sends_only">This folder only sends, so nothing is downloaded. Copy the files to the new place yourself. Until then, do not use Override Changes in Syncthing: it would delete them on the other devices.</string>
     <string name="sync_move_not_empty">The new place is not empty. Its files will be mixed with the synced ones and sent to the other devices.</string>
+    <string name="sync_move_not_empty_receive">The new place is not empty. Its files will be mixed with the synced ones.</string>
     <string name="sync_move_not_up_to_date">The folder is paused or not up to date, so some changes may exist only on one device.</string>
     <string name="sync_move_old_missing">The old place cannot be read. Its ignored files are only kept if the new place has the .stignore file from there.</string>
     <string name="sync_move_overlaps">That is the synced folder “%1$s”, or inside or around it. Choose another place.</string>
