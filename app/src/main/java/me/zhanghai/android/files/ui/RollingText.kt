@@ -132,6 +132,12 @@ object RollingText {
         return (spring(time) / spring(1f)).toFloat()
     }
 
+    /** For a roll that takes over from another: sets off at full speed and lands softly. */
+    fun easeOut(fraction: Float): Float {
+        val remaining = 1f - fraction.coerceIn(0f, 1f)
+        return 1f - remaining * remaining * remaining
+    }
+
     private fun spring(time: Float): Double =
         1 - (1 + STIFFNESS * time) * exp(-STIFFNESS * time)
 

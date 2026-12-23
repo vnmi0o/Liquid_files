@@ -81,6 +81,13 @@ class RollingTextTest {
     }
 
     @Test
+    fun aRollThatTakesOverDoesNotSlowDown() {
+        assertTrue(RollingText.easeOut(0.2f) > RollingText.ease(0.2f))
+        assertEquals(0f, RollingText.easeOut(0f), 0f)
+        assertEquals(1f, RollingText.easeOut(1f), 0f)
+    }
+
+    @Test
     fun rollStartsAndEndsSoftly() {
         assertEquals(0f, RollingText.ease(0f), 0f)
         assertEquals(1f, RollingText.ease(1f), 0f)

@@ -112,6 +112,8 @@ class RollingTextView @JvmOverloads constructor(
     /** The text or its place has changed since [groups] were last sent somewhere. */
     private var isPending = false
     private var lastRollTime = 0L
+    /** The roll under way took over from one that had not finished. */
+    private var isContinuing = false
     private var hasDrawn = false
 
     private val glyphPaint = TextPaint()
@@ -314,13 +316,17 @@ class RollingTextView @JvmOverloads constructor(
             }
         }
         groups = next
+        isContinuing = animator.isStarted
         moveTo(0f)
         animator.cancel()
+        animator.duration = if (isContinuing) CONTINUED_DURATION_MILLIS else DURATION_MILLIS
         animator.start()
     }
 
     private fun moveTo(fraction: Float) {
-        val progress = RollingText.ease(fraction)
+        // What already moves must not stop to start again.
+        val progress =
+            if (isContinuing) RollingText.easeOut(fraction) else RollingText.ease(fraction)
         for (group in groups) {
             for (glyph in group.glyphs) {
                 glyph.moveTo(progress)
@@ -424,6 +430,7 @@ class RollingTextView @JvmOverloads constructor(
 
     private companion object {
         const val DURATION_MILLIS = 400L
+        const val CONTINUED_DURATION_MILLIS = 320L
         const val MIN_INTERVAL_MILLIS = 80L
         /** Of the text size. */
         const val TRAVEL_FRACTION = 0.6f
