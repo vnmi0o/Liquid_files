@@ -97,7 +97,9 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
         if (savedInstanceState == null) {
             val kind = intent.getStringExtra(EXTRA_CATEGORY)?.let { StorageCategory.valueOf(it) }
             val category =
-                FileCategory(kind, intent.getStringExtra(EXTRA_TITLE).orEmpty(), isSearch)
+                FileCategory(
+                    kind, intent.getStringExtra(EXTRA_TITLE).orEmpty(), isSearch = isSearch
+                )
             filesFragment =
                 FileListFragment().putArgs(FileListFragment.Args(Intent(), category))
             fragmentManager.commit { add(R.id.categoryContent, filesFragment) }
