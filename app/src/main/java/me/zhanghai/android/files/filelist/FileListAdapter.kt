@@ -864,5 +864,6 @@ class FileListAdapter(
         fun showPropertiesDialog(file: FileItem)
         val canSyncFolders: Boolean
         fun syncFolder(file: FileItem)
+        fun openFileTool(itemId: Int, file: FileItem)
     }
 }

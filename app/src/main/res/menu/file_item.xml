@@ -40,6 +40,14 @@
         android:title="@string/file_item_action_archive" />
 
     <item
+        android:id="@+id/action_images_to_pdf"
+        android:title="@string/file_tool_images_to_pdf" />
+
+    <item
+        android:id="@+id/action_merge_pdfs"
+        android:title="@string/file_tool_merge_pdfs" />
+
+    <item
         android:id="@+id/action_share"
         android:title="@string/share" />
 

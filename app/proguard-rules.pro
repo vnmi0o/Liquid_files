@@ -48,6 +48,9 @@
 -keep class org.bouncycastle.jcajce.provider.** { *; }
 -keep class org.bouncycastle.jce.provider.** { *; }
 
+# PdfBox-Android: an optional JPEG 2000 decoder
+-dontwarn com.gemalto.jp2.**
+
 # SMBJ
 -dontwarn javax.el.**
 -dontwarn org.ietf.jgss.**

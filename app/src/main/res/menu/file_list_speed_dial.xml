@@ -16,4 +16,9 @@
         android:id="@+id/action_create_file"
         android:icon="@drawable/lf_new_file_24dp"
         android:title="@string/file_list_action_create_file" />
+
+    <item
+        android:id="@+id/action_scan_to_pdf"
+        android:icon="@drawable/lf_scan_24dp"
+        android:title="@string/file_tool_scan_to_pdf" />
 </menu>

@@ -9,6 +9,7 @@ import android.view.Menu
 import android.view.MenuItem
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.filetools.FileTools
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 
@@ -56,7 +57,7 @@ object FileItemMenu {
         ids(
             file.attributes.isDirectory, file.path.fileSystem.isReadOnly, file.path.isArchivePath,
             file.isArchiveFile, isPicking, canSync && file.path.isLinuxPath
-        )
+        ) + if (isPicking) emptySet<Int>() else FileTools.ids(listOf(file))
 
     /** For [menu] inflated from R.menu.file_item. */
     fun prepare(menu: Menu, file: FileItem, isPicking: Boolean, canSync: Boolean) {
@@ -95,6 +96,7 @@ object FileItemMenu {
             R.id.action_sync_folder -> listener.syncFolder(file)
             R.id.action_create_shortcut -> listener.createShortcut(file)
             R.id.action_properties -> listener.showPropertiesDialog(file)
+            in FileTools.ITEMS -> listener.openFileTool(itemId, file)
             else -> return false
         }
         return true
