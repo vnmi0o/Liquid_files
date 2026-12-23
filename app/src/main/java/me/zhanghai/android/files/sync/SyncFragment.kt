@@ -518,15 +518,9 @@ class SyncFragment : Fragment() {
         val name = SyncPaths.folderName(label, id)
         return listOf("Sync", "Syncthing").firstNotNullOfOrNull { parent ->
             SyncPaths.suggest("$storage/$parent", name) { path ->
-                synced.none { SyncPaths.overlaps(path, it.path) } && !hasContent(path)
+                synced.none { SyncPaths.overlaps(path, it.path) } && !SyncPlaces.hasContent(path)
             }
         }
-    }
-
-    /** Also true if it cannot be told. */
-    private fun hasContent(path: String): Boolean {
-        val file = File(path)
-        return file.exists() && file.list()?.isEmpty() != true
     }
 
     private fun confirmIgnoreDevice(id: String, name: String) {
@@ -667,7 +661,7 @@ class SyncFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             // Files of one's own are what a new folder is for; an offered one would mix with them.
             val hasFiles = offerId != null &&
-                withContext(Dispatchers.IO) { hasContent(path) }
+                withContext(Dispatchers.IO) { SyncPlaces.hasContent(path) }
             val warnings = listOfNotNull(
                 overlapping?.let { getString(R.string.sync_folder_overlaps, it.name) },
                 if (hasFiles) getString(R.string.sync_folder_not_empty) else null

@@ -67,6 +67,15 @@ class SyncSettingsViewModel(
         }
     }
 
+    /** Null if it could not be read, which [error] then says. */
+    suspend fun <T : Any> query(action: SyncClient.() -> T): T? =
+        try {
+            withContext(Dispatchers.IO) { client.action() }
+        } catch (e: Exception) {
+            error.value = failure(e)
+            null
+        }
+
     private suspend fun reload() {
         val newState: SyncSettingsState = try {
             SyncSettingsState.Loaded(

@@ -71,11 +71,11 @@ private fun SyncClient.self() = SyncSettingsTarget(
 )
 
 private fun SyncClient.ignoresPath(folderId: String): String =
-    "db/ignores?folder=${encode(folderId)}"
+    "db/ignores?folder=${SyncClient.encode(folderId)}"
 
 private fun SyncClient.settingsPath(target: SyncSettingsTarget): String =
     when (target.kind) {
-        SyncSettingsTarget.Kind.FOLDER -> "config/folders/${encode(target.id)}"
-        SyncSettingsTarget.Kind.DEVICE -> "config/devices/${encode(target.id)}"
+        SyncSettingsTarget.Kind.FOLDER -> "config/folders/${SyncClient.encode(target.id)}"
+        SyncSettingsTarget.Kind.DEVICE -> "config/devices/${SyncClient.encode(target.id)}"
         SyncSettingsTarget.Kind.OPTIONS -> "config/options"
     }
