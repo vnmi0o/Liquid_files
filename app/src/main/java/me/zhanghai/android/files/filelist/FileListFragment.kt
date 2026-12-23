@@ -830,12 +830,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 if (!canChange || isPicking) {
                     return false
                 }
+                // A clipboard holds what was cut or copied last, not everything so far.
+                viewModel.clearPasteState()
                 cutFiles(targets)
             }
             FileKeyAction.COPY -> {
                 if (!hasTargets || isPicking) {
                     return false
                 }
+                viewModel.clearPasteState()
                 copyFiles(targets)
             }
             FileKeyAction.COPY_PATH ->
@@ -931,6 +934,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 if (category != null || path == null) {
                     return false
                 }
+                // Nothing in the folder left behind may stay selected, for Delete to act on.
+                viewModel.clearSelectedFiles()
                 navigateTo(path)
             }
             FileKeyAction.UP -> {
@@ -2371,6 +2376,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
+
+        private const val CURSOR_PREVIEW_DELAY_MS = 120L
 
         // The picker's own actions; the rest of its menu is about the one selected file.
         private val PICK_IDS =
