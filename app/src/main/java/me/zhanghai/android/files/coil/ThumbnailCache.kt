@@ -60,6 +60,10 @@ object ThumbnailCache {
     private val generating =
         Semaphore((Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 6))
 
+    // A fling would otherwise decode as many stored pictures at once as there are IO threads.
+    private val reading =
+        Semaphore((Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
+
     // A tile often asks again while its picture is still being made; it then waits for that one.
     private val locks = Array(64) { Mutex() }
 
@@ -82,7 +86,8 @@ object ThumbnailCache {
         isWithoutPicture: () -> Boolean
     ): FetchResult? {
         val fileKey = fileKey(path, attributes)
-        val key = "$fileKey:${attributes.size()}:${options.size}:${options.scale}"
+        // The number is raised when stored pictures have to be made again.
+        val key = "$fileKey:${attributes.size()}:${options.size}:${options.scale}:2"
         read(key, path, attributes, options)?.let { return it.toResult(options) }
         val lock = locks[(key.hashCode() and Int.MAX_VALUE) % locks.size]
         return lock.withLock {
@@ -143,7 +148,14 @@ object ThumbnailCache {
         }
     }
 
-    private fun read(
+    private suspend fun read(
+        key: String,
+        path: Path,
+        attributes: BasicFileAttributes,
+        options: Options
+    ): Entry? = reading.withPermit { readNow(key, path, attributes, options) }
+
+    private fun readNow(
         key: String,
         path: Path,
         attributes: BasicFileAttributes,
