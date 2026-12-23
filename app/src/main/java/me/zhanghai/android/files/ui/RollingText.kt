@@ -5,6 +5,8 @@
 
 package me.zhanghai.android.files.ui
 
+import kotlin.math.exp
+
 /** Which parts of a text stay and which change when it is replaced by another. Pure logic. */
 object RollingText {
     /** A number with its separators, or a run of other characters without white space. */
@@ -81,6 +83,65 @@ object RollingText {
             old[0].isDigit() && new[0].isDigit() -> 2
             else -> 0
         }
+
+    /**
+     * For each of [new], the characters of a number, the index in [old] of the one it stays as, or
+     * -1 when it has to roll in. Numbers line up at their last digits.
+     */
+    fun kept(old: List<String>, new: List<String>): IntArray {
+        val offset = old.size - new.size
+        return IntArray(new.size) {
+            if (old.getOrNull(it + offset) == new[it]) it + offset else -1
+        }
+    }
+
+    /**
+     * For each of [new] 1 to roll up or -1 to roll down, given the [match]es. The parts of a time
+     * roll the way the whole time goes, also where its seconds wrap around.
+     */
+    fun directions(old: List<String>, new: List<String>, matches: IntArray): IntArray =
+        IntArray(new.size) {
+            val previous = matches[it]
+            if (previous >= 0 && new[it][0].isDigit() &&
+                clockValueOf(new, it) < clockValueOf(old, previous)) -1 else 1
+        }
+
+    /** The value of the number at [index] together with those that colons join to it. */
+    private fun clockValueOf(texts: List<String>, index: Int): Double {
+        fun isJoined(colon: Int) =
+            texts.getOrNull(colon) == ":" && texts.getOrNull(colon - 1)?.get(0)?.isDigit() == true &&
+                texts.getOrNull(colon + 1)?.get(0)?.isDigit() == true
+        var part = index
+        while (isJoined(part - 1)) {
+            part -= 2
+        }
+        var value = valueOf(texts[part])
+        while (isJoined(part + 1)) {
+            part += 2
+            value = value * 60 + valueOf(texts[part])
+        }
+        return value
+    }
+
+    /**
+     * How far along a roll is: a critically damped spring, which starts from rest and settles
+     * without overshooting.
+     */
+    fun ease(fraction: Float): Float {
+        val time = fraction.coerceIn(0f, 1f)
+        return (spring(time) / spring(1f)).toFloat()
+    }
+
+    /** For a roll that takes over from another: sets off at full speed and lands softly. */
+    fun easeOut(fraction: Float): Float {
+        val remaining = 1f - fraction.coerceIn(0f, 1f)
+        return 1f - remaining * remaining * remaining
+    }
+
+    private fun spring(time: Float): Double =
+        1 - (1 + STIFFNESS * time) * exp(-STIFFNESS * time)
+
+    private const val STIFFNESS = 8.0
 
     /** Approximate, as it only picks the direction to roll in. */
     fun valueOf(number: String): Double {

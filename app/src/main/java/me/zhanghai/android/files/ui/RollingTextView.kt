@@ -18,6 +18,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.text.Layout
 import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
@@ -27,6 +29,7 @@ import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.AppCompatTextView
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -42,14 +45,31 @@ class RollingTextView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = android.R.attr.textViewStyle
 ) : AppCompatTextView(context, attrs, defStyleAttr) {
-    /** A digit or a word. Across it is placed in the parent, as the view may resize or move. */
-    private class Glyph(val text: String, val isRtl: Boolean, var toX: Float, var toY: Float) {
+    /**
+     * A digit or a word: a window on its whole [line], so that it is shaped and placed exactly as at
+     * rest. Across it is placed in the parent, as the view may resize or move.
+     */
+    private class Glyph(
+        val text: String,
+        val line: StaticLayout,
+        val lineOffset: Float,
+        val clipLeft: Float,
+        val clipRight: Float,
+        var toX: Float,
+        var toY: Float
+    ) {
         var fromX = toX
         var fromY = toY
         var fromShift = 0f
         var toShift = 0f
         var fromAlpha = 1f
         var toAlpha = 1f
+
+        /** A RenderNode, once it has rolled. */
+        var node: Any? = null
+
+        val isRolling: Boolean
+            get() = fromShift != 0f || toShift != 0f
 
         var x = toX
         var y = toY
@@ -92,12 +112,13 @@ class RollingTextView @JvmOverloads constructor(
     /** The text or its place has changed since [groups] were last sent somewhere. */
     private var isPending = false
     private var lastRollTime = 0L
+    /** The roll under way took over from one that had not finished. */
+    private var isContinuing = false
     private var hasDrawn = false
 
     private val glyphPaint = TextPaint()
     private val path = Path()
     private val bounds = RectF()
-    private var blur: Any? = null
 
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = DURATION_MILLIS
@@ -193,15 +214,25 @@ class RollingTextView @JvmOverloads constructor(
         val text = layout.text.toString()
         val x = left + totalPaddingLeft - scrollX
         val y = totalPaddingTop - scrollY
+        glyphPaint.set(paint)
+        val lines = arrayOfNulls<StaticLayout>(layout.lineCount)
         fun glyph(start: Int, end: Int): Glyph {
+            val line = layout.getLineForOffset(start)
+            val lineStart = layout.getLineStart(line)
+            val snapshot = lines[line]
+                ?: snapshotOf(layout, text, line).also { lines[line] = it }
             // The selection knows where text is on screen in any direction.
             path.rewind()
             layout.getSelectionPath(start, end, path)
             path.computeBounds(bounds, true)
-            val baseline = layout.getLineBaseline(layout.getLineForOffset(start))
+            val origin = layout.getPrimaryHorizontal(lineStart) - snapshot.getPrimaryHorizontal(0)
+            // Ink may reach out of its advance, which only the ends of a line have room for.
+            val clipLeft = if (bounds.left <= layout.getLineLeft(line) + 1.5f) -textSize else 0f
+            val clipRight = bounds.width() +
+                if (bounds.right >= layout.getLineRight(line) - 1.5f) textSize else 0f
             return Glyph(
-                text.substring(start, end), layout.isRtlCharAt(start), x + bounds.left,
-                (y + baseline).toFloat()
+                text.substring(start, end), snapshot, origin - bounds.left, clipLeft, clipRight,
+                x + bounds.left, (y + layout.getLineBaseline(line)).toFloat()
             )
         }
         return RollingText.tokens(text) {
@@ -219,8 +250,27 @@ class RollingTextView @JvmOverloads constructor(
         }
     }
 
+    private fun snapshotOf(layout: Layout, text: String, line: Int): StaticLayout {
+        val lineText = text.substring(layout.getLineStart(line), layout.getLineVisibleEnd(line))
+        val width = ceil(Layout.getDesiredWidth(lineText, glyphPaint) + textSize).toInt()
+        return StaticLayout.Builder
+            .obtain(lineText, 0, lineText.length, glyphPaint, width)
+            .setIncludePad(false)
+            .setTextDirection(
+                if (layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) {
+                    TextDirectionHeuristics.RTL
+                } else {
+                    TextDirectionHeuristics.LTR
+                }
+            )
+            .build()
+    }
+
     private fun rollTo(next: List<Group>) {
-        val matches = RollingText.match(groups.map { it.text }, next.map { it.text })
+        val oldTexts = groups.map { it.text }
+        val newTexts = next.map { it.text }
+        val matches = RollingText.match(oldTexts, newTexts)
+        val directions = RollingText.directions(oldTexts, newTexts, matches)
         leaving.removeAll { it.alpha < MIN_ALPHA }
         for (glyph in leaving) {
             glyph.continueFrom(glyph)
@@ -231,15 +281,17 @@ class RollingTextView @JvmOverloads constructor(
                 group.glyphs.forEach { it.enter(if (group.isNumber) 1f else 0f) }
                 continue
             }
-            val direction = if (group.isNumber &&
-                RollingText.valueOf(group.text) < RollingText.valueOf(previous.text)) -1f else 1f
+            val direction = directions[index].toFloat()
             // Numbers line up at their last digits.
             val offset = previous.glyphs.size - group.glyphs.size
+            val kept = RollingText.kept(
+                previous.glyphs.map { it.text }, group.glyphs.map { it.text }
+            )
             for ((glyphIndex, glyph) in group.glyphs.withIndex()) {
                 val before = previous.glyphs.getOrNull(glyphIndex + offset)
                 if (before == null) {
                     glyph.enter(direction)
-                } else if (before.text == glyph.text) {
+                } else if (kept[glyphIndex] >= 0) {
                     glyph.continueFrom(before)
                 } else {
                     glyph.enter(direction)
@@ -264,15 +316,17 @@ class RollingTextView @JvmOverloads constructor(
             }
         }
         groups = next
+        isContinuing = animator.isStarted
         moveTo(0f)
         animator.cancel()
+        animator.duration = if (isContinuing) CONTINUED_DURATION_MILLIS else DURATION_MILLIS
         animator.start()
     }
 
     private fun moveTo(fraction: Float) {
-        // Sets off at full speed and lands softly.
-        val remaining = 1f - fraction
-        val progress = 1f - remaining * remaining * remaining
+        // What already moves must not stop to start again.
+        val progress =
+            if (isContinuing) RollingText.easeOut(fraction) else RollingText.ease(fraction)
         for (group in groups) {
             for (glyph in group.glyphs) {
                 glyph.moveTo(progress)
@@ -286,7 +340,6 @@ class RollingTextView @JvmOverloads constructor(
     private fun finish() {
         animator.cancel()
         isPending = false
-        blur = null
         if (groups.isNotEmpty()) {
             groups = emptyList()
             leaving.clear()
@@ -297,87 +350,92 @@ class RollingTextView @JvmOverloads constructor(
     private fun drawGlyphs(canvas: Canvas) {
         glyphPaint.set(paint)
         glyphPaint.color = currentTextColor
-        val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated
         canvas.save()
         canvas.translate(scrollX.toFloat(), scrollY.toFloat())
-        drawLevel(canvas, if (canBlur) 0 else ALL_LEVELS)
-        if (canBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val layers = (blur as? Blur) ?: Blur(textSize * BLUR_FRACTION).also { blur = it }
-            for (level in 1..BLUR_LEVELS) {
-                layers.draw(canvas, level)
+        for (group in groups) {
+            for (glyph in group.glyphs) {
+                drawGlyph(canvas, glyph)
             }
+        }
+        for (glyph in leaving) {
+            drawGlyph(canvas, glyph)
         }
         canvas.restore()
     }
 
-    private fun drawLevel(canvas: Canvas, level: Int) {
-        for (group in groups) {
-            for (glyph in group.glyphs) {
-                drawGlyph(canvas, glyph, level)
-            }
-        }
-        for (glyph in leaving) {
-            drawGlyph(canvas, glyph, level)
-        }
-    }
-
-    private fun drawGlyph(canvas: Canvas, glyph: Glyph, level: Int) {
-        if (glyph.alpha < MIN_ALPHA || (level != ALL_LEVELS && level != levelOf(glyph))) {
+    private fun drawGlyph(canvas: Canvas, glyph: Glyph) {
+        if (glyph.alpha < MIN_ALPHA) {
             return
         }
-        glyphPaint.alpha = (Color.alpha(currentTextColor) * glyph.alpha).roundToInt()
-        canvas.drawTextRun(
-            glyph.text, 0, glyph.text.length, 0, glyph.text.length, glyph.x - left,
-            glyph.y + glyph.shift * textSize * TRAVEL_FRACTION, glyph.isRtl, glyphPaint
-        )
+        val x = glyph.x - left
+        val y = glyph.y + glyph.shift * textSize * TRAVEL_FRACTION
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glyph.isRolling &&
+            canvas.isHardwareAccelerated) {
+            drawRolling(canvas, glyph, x, y)
+        } else {
+            glyphPaint.alpha = (Color.alpha(currentTextColor) * glyph.alpha).roundToInt()
+            drawWindow(canvas, glyph, x, y)
+        }
     }
 
-    /** Blurrier the further away from its place, in a few steps that share a layer each. */
-    private fun levelOf(glyph: Glyph): Int =
-        ceil(abs(glyph.shift) * BLUR_LEVELS - 0.1f).toInt().coerceIn(0, BLUR_LEVELS)
+    /** [x] is the left of the glyph, [y] its baseline. */
+    private fun drawWindow(canvas: Canvas, glyph: Glyph, x: Float, y: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.clipRect(glyph.clipLeft, -2 * textSize, glyph.clipRight, textSize)
+        canvas.translate(glyph.lineOffset, -glyph.line.getLineBaseline(0).toFloat())
+        glyph.line.draw(canvas)
+        canvas.restore()
+    }
 
-    private fun hasLevel(level: Int): Boolean =
-        groups.any { group -> group.glyphs.any { levelOf(it) == level } } ||
-            leaving.any { levelOf(it) == level }
-
+    /**
+     * A layer of its own moves by fractions of a pixel, where text drawn anew would snap to whole
+     * ones, and takes a blur that follows the distance to its place without steps.
+     */
     @RequiresApi(Build.VERSION_CODES.S)
-    private inner class Blur(radius: Float) {
-        // Mostly along the way of the motion.
-        private val nodes = List(BLUR_LEVELS) {
-            val levelRadius = radius * (it + 1) / BLUR_LEVELS
-            RenderNode("rollingText").apply {
-                setRenderEffect(
-                    RenderEffect.createBlurEffect(
-                        levelRadius / 4, levelRadius, Shader.TileMode.DECAL
-                    )
-                )
-            }
+    private fun drawRolling(canvas: Canvas, glyph: Glyph, x: Float, y: Float) {
+        val node = glyph.node as? RenderNode ?: RenderNode("rollingText").apply {
+            setUseCompositingLayer(true, null)
+            clipToBounds = false
+            glyph.node = this
         }
-
-        fun draw(canvas: Canvas, level: Int) {
-            if (!hasLevel(level)) {
-                return
-            }
-            val node = nodes[level - 1]
-            node.setPosition(0, 0, width, height)
-            val nodeCanvas = node.beginRecording(width, height)
-            try {
-                drawLevel(nodeCanvas, level)
-            } finally {
-                node.endRecording()
-            }
-            canvas.drawRenderNode(node)
+        // The layer sits on whole pixels across, the text within it keeps the fraction.
+        val margin = ceil(textSize).toInt()
+        val baseline = ceil(textSize * 1.6f)
+        val layerX = floor(x) - margin
+        val width = ceil(glyph.clipRight).toInt() + 2 * margin
+        val height = (baseline + ceil(textSize * 0.8f)).toInt()
+        node.setPosition(0, 0, width, height)
+        val nodeCanvas = node.beginRecording(width, height)
+        try {
+            glyphPaint.alpha = Color.alpha(currentTextColor)
+            drawWindow(nodeCanvas, glyph, x - layerX, baseline)
+        } finally {
+            node.endRecording()
         }
+        node.translationX = layerX
+        node.translationY = y - baseline
+        node.alpha = glyph.alpha
+        val radius = textSize * BLUR_FRACTION * abs(glyph.shift).coerceAtMost(1f)
+        node.setRenderEffect(
+            if (radius >= MIN_BLUR_RADIUS) {
+                // Mostly along the way of the motion.
+                RenderEffect.createBlurEffect(radius / 4, radius, Shader.TileMode.DECAL)
+            } else {
+                null
+            }
+        )
+        canvas.drawRenderNode(node)
     }
 
     private companion object {
-        const val DURATION_MILLIS = 320L
+        const val DURATION_MILLIS = 400L
+        const val CONTINUED_DURATION_MILLIS = 320L
         const val MIN_INTERVAL_MILLIS = 80L
         /** Of the text size. */
         const val TRAVEL_FRACTION = 0.6f
-        const val BLUR_FRACTION = 0.16f
-        const val BLUR_LEVELS = 4
-        const val ALL_LEVELS = -1
+        const val BLUR_FRACTION = 0.14f
+        const val MIN_BLUR_RADIUS = 0.5f
         const val MIN_ALPHA = 0.01f
     }
 }

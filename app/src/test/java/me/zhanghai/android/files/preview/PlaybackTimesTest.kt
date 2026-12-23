@@ -41,4 +41,12 @@ class PlaybackTimesTest {
         assertEquals("12:05", PlaybackTimes.format(725, Locale.ROOT))
         assertEquals("1:00:09", PlaybackTimes.format(3609, Locale.ROOT))
     }
+
+    @Test
+    fun ticksJustAfterTheNextSecond() {
+        assertEquals(250L, PlaybackTimes.tickDelayMillis(0, 250))
+        assertEquals(115L, PlaybackTimes.tickDelayMillis(1900, 250))
+        assertEquals(16L, PlaybackTimes.tickDelayMillis(1999, 250))
+        assertEquals(250L, PlaybackTimes.tickDelayMillis(2000, 250))
+    }
 }
