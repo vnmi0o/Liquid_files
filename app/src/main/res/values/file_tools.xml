@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <dimen name="file_tool_thumbnail">56dp</dimen>
+    <dimen name="scan_card_width">320dp</dimen>
+
+    <string name="file_tool_images_to_pdf">Images to PDF</string>
+    <string name="file_tool_scan_to_pdf">Scan to PDF</string>
+    <string name="file_tool_merge_pdfs">Merge PDFs</string>
+    <string name="file_tool_name">Name</string>
+    <string name="file_tool_folder">A new file in “%1$s”. The originals stay as they are.</string>
+    <string name="file_tool_scan_name">Scan %1$s</string>
+    <string name="file_tool_merged_name">%1$s merged</string>
+    <string name="file_tool_page_size">Page size</string>
+    <string name="file_tool_page_size_fit">Fit the picture</string>
+    <string name="file_tool_page_size_a4">A4</string>
+    <string name="file_tool_page_size_letter">Letter</string>
+    <string name="file_tool_picture_size">Picture size</string>
+    <string name="file_tool_picture_size_full">Original</string>
+    <string name="file_tool_picture_size_medium">Medium</string>
+    <string name="file_tool_picture_size_small">Small</string>
+    <string name="file_tool_merge_note">Files with a password ask for it. The merged PDF has none.</string>
+    <string name="file_tool_order_note">Drag to change the order.</string>
+    <string name="file_tool_create">Create PDF</string>
+    <string name="file_tool_merge">Merge</string>
+    <string name="file_tool_add_images">Add images</string>
+    <string name="file_tool_add_pdfs">Add PDFs</string>
+    <string name="file_tool_add_page">Add page</string>
+    <string name="file_tool_page">Page %1$d</string>
+    <string name="file_tool_remove">Remove %1$s</string>
+    <plurals name="file_tool_page_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="file_tool_pdf_count">
+        <item quantity="one">%1$d PDF</item>
+        <item quantity="other">%1$d PDFs</item>
+    </plurals>
+    <string name="file_tool_done_reduced">“%1$s” has been saved to “%2$s”. Some pictures were too large for the memory and are smaller than the originals.</string>
+    <string name="file_tool_failed">Could not finish</string>
+    <string name="file_tool_too_large">These files are too large or damaged.</string>
+    <string name="file_tool_password">Password</string>
+    <string name="file_tool_password_wrong">Wrong password</string>
+    <string name="file_tool_password_message">“%1$s” is protected.</string>
+    <string name="file_tool_discard_message">Discard the scanned pages?</string>
+    <string name="file_tool_discard">Discard</string>
+    <string name="file_tool_look_original">Original</string>
+    <string name="file_tool_look_enhanced">Enhanced color</string>
+    <string name="file_tool_look_grayscale">Grayscale</string>
+    <string name="file_tool_look_black_and_white">Black and white</string>
+
+    <string name="scan_page_title">Adjust page</string>
+    <string name="scan_page_look">Look</string>
+    <string name="scan_page_use_for_all">Use this look for all pages</string>
+    <string name="scan_page_find">Find edges</string>
+    <string name="scan_page_whole">Whole photo</string>
+    <string name="scan_page_rotate">Rotate</string>
+    <string name="scan_page_show_result">Show result</string>
+    <string name="scan_page_show_corners">Show corners</string>
+    <string name="scan_page_done">Done</string>
+    <string name="scan_page_corners">The photo with the corners of the page</string>
+    <string name="scan_page_result">The finished page</string>
+</resources>

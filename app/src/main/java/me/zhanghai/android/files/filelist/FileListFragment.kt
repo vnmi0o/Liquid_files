@@ -79,6 +79,7 @@ import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
 import me.zhanghai.android.files.fileproperties.LfPropertiesDialogFragment
 import me.zhanghai.android.files.fileproperties.FolderProperties
+import me.zhanghai.android.files.filetools.FileTools
 import me.zhanghai.android.files.home.CategoryMenu
 import me.zhanghai.android.files.home.CategoryMonths
 import me.zhanghai.android.files.home.CategoryFilesActivity
@@ -340,6 +341,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             when (it.id) {
                 R.id.action_create_file -> showCreateFileDialog()
                 R.id.action_create_directory -> showCreateDirectoryDialog()
+                R.id.action_scan_to_pdf -> scanToPdf()
             }
             // Returning false causes the speed dial to close without animation.
             //return false
@@ -352,6 +354,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 when (it.itemId) {
                     R.id.action_create_file -> showCreateFileDialog()
                     R.id.action_create_directory -> showCreateDirectoryDialog()
+                    R.id.action_scan_to_pdf -> scanToPdf()
                 }
             }
         }
@@ -1606,6 +1609,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 .isVisible = areAllFilesDirectories
             menu.findItem(R.id.action_favorite_selected).isVisible = areAllFilesDirectories
             menu.findItem(R.id.action_folder_color_selected).isVisible = areAllFilesDirectories
+            val toolIds = FileTools.ids(files)
+            FileTools.ITEMS.keys.forEach { menu.findItem(it).isVisible = it in toolIds }
         }
         shell.onSelectionChanged(
             overlayActionMode, files.size, useBar = pickOptions == null && !bottomActionMode.isActive,
@@ -1682,6 +1687,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             R.id.action_favorite_selected -> {
                 FavoriteFolders.add(viewModel.selectedFiles.map { it.path })
                 showToast(R.string.file_add_favorite_success)
+                viewModel.clearSelectedFiles()
+                true
+            }
+            in FileTools.ITEMS -> {
+                FileTools.open(item.itemId, viewModel.selectedFiles, requireContext())
                 viewModel.clearSelectedFiles()
                 true
             }
@@ -2279,6 +2289,14 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         // As in navigateTo: a search left open would keep the dock hidden on the other tab.
         collapseSearchView()
         (activity as? ShellActivity)?.syncFolder(file.path)
+    }
+
+    override fun openFileTool(itemId: Int, file: FileItem) {
+        FileTools.open(itemId, listOf(file), requireContext())
+    }
+
+    private fun scanToPdf() {
+        FileTools.scan(viewModel.currentPath, requireContext())
     }
 
     override fun addFavorite(file: FileItem) {

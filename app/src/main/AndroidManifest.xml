@@ -267,6 +267,19 @@
             android:theme="@style/Theme.MaterialFiles" />
 
         <activity
+            android:name="me.zhanghai.android.files.filetools.FileToolActivity"
+            android:label="@string/app_name"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="me.zhanghai.android.files.filetools.ScanPageActivity"
+            android:label="@string/scan_page_title"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
             android:name="me.zhanghai.android.files.trash.TrashActivity"
             android:exported="false"
             android:label="@string/lf_trash_title"

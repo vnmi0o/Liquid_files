@@ -251,4 +251,11 @@
         <copyright>Copyright Google LLC</copyright>
         <license>Apache Software License 2.0</license>
     </notice>
+
+    <notice>
+        <name>PdfBox-Android</name>
+        <url>https://github.com/TomRoush/PdfBox-Android</url>
+        <copyright>Copyright 2014 The Apache Software Foundation</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
 </notices>
