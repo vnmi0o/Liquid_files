@@ -540,6 +540,7 @@ class FileListAdapter(
                 if (isIconThumbnail) {
                     iconImage.load(path to attributes) {
                         size(iconImage.context.getDimensionPixelSize(R.dimen.lf_large_app_icon_size))
+                        precision(Precision.INEXACT)
                         placeholder(iconRes)
                         error(iconRes)
                         // The app's own icon keeps its own colours.
@@ -550,8 +551,9 @@ class FileListAdapter(
             holder.durationText?.isVisible = false
             holder.extensionText?.apply {
                 val extension = file.extension
-                isVisible = !isDirectory && extension.length in 1..MAX_EXTENSION_LABEL_LENGTH
-                text = extension.uppercase(Locale.ROOT)
+                val hasLabel = !isDirectory && extension.length in 1..MAX_EXTENSION_LABEL_LENGTH
+                isVisible = hasLabel
+                text = if (hasLabel) extension.uppercase(Locale.ROOT) else ""
             }
         }
         holder.thumbnailImage.apply {
@@ -578,7 +580,17 @@ class FileListAdapter(
                 precision(Precision.INEXACT)
                 placeholder(shownDrawable)
                 error(shownDrawable)
+                // Coil starts over whenever a tile comes back to the screen, by clearing the image.
+                val showIcon = {
+                    if (shownDrawable == null) {
+                        holder.shownThumbnail = null
+                        holder.thumbnailTile.isInvisible = false
+                        iconImage.isInvisible = false
+                        holder.extensionText?.apply { isInvisible = text.isEmpty() }
+                    }
+                }
                 listener(
+                    onStart = { showIcon() },
                     onSuccess = { _, _ ->
                         holder.shownThumbnail = thumbnailKey
                         iconImage.isInvisible = true
@@ -587,12 +599,7 @@ class FileListAdapter(
                         holder.thumbnailTile.isInvisible = isAppIcon
                         bindDuration(holder, file)
                     },
-                    onError = { _, _ ->
-                        if (shownDrawable == null) {
-                            holder.shownThumbnail = null
-                            iconImage.isVisible = true
-                        }
-                    }
+                    onError = { _, _ -> showIcon() }
                 )
             }
         }
