@@ -74,7 +74,7 @@ object FileKeys {
                 KeyEvent.KEYCODE_FORWARD_DEL -> FileKeyAction.DELETE
                 KeyEvent.KEYCODE_DEL -> FileKeyAction.BACK
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> FileKeyAction.OPEN
-                // Left alone, Android turns it into Back, which Escape is not.
+                // Left alone, some versions of Android turn it into Back, which Escape is not.
                 KeyEvent.KEYCODE_ESCAPE -> FileKeyAction.CANCEL
                 else -> null
             }
