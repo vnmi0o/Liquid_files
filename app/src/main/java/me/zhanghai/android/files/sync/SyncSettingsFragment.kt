@@ -9,14 +9,21 @@ import android.animation.AnimatorInflater
 import android.os.Bundle
 import android.view.View
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java8.nio.file.Path
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
 import me.zhanghai.android.files.util.ParcelableArgs
@@ -43,6 +50,17 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
     private val binders = mutableListOf<(SyncSettingsData) -> Unit>()
     private val savers = mutableMapOf<String, (String) -> Unit>()
     private lateinit var retryRow: Preference
+    private var dialog: AlertDialog? = null
+
+    private val pickPlace =
+        registerForActivityResult(FileListActivity.OpenDirectoryContract()) { path ->
+            if (path != null) {
+                onPlacePicked(path)
+            }
+        }
+
+    /** A place picked while the settings were not loaded yet. */
+    private var pickedPlace: String? = null
 
     private val data: SyncSettingsData?
         get() = (viewModel.state.value as? SyncSettingsState.Loaded)?.data
@@ -50,6 +68,7 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        pickedPlace = savedInstanceState?.getString(STATE_PICKED_PLACE)
         childFragmentManager.setFragmentResultListener(
             SyncInputDialogFragment.RESULT, this
         ) { _, result ->
@@ -59,6 +78,18 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
                 savers[key]?.invoke(text)
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+
+        outState.putString(STATE_PICKED_PLACE, pickedPlace)
+    }
+
+    override fun onDestroyView() {
+        dialog?.dismiss()
+        dialog = null
+        super.onDestroyView()
     }
 
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
@@ -103,7 +134,16 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         viewModel.state.observe(viewLifecycleOwner) { bind(it) }
         viewModel.error.observe(viewLifecycleOwner) {
             if (it != null) {
-                showToast(errorText(it))
+                if (it is SyncMoveException) {
+                    // Too long for a toast.
+                    showDialog(
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setMessage(errorText(it))
+                            .setPositiveButton(android.R.string.ok, null)
+                    )
+                } else {
+                    showToast(errorText(it))
+                }
                 viewModel.error.value = null
             }
         }
@@ -136,13 +176,29 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
     }
 
     private fun errorText(error: SyncException): String =
-        when (error.kind) {
+        if (error is SyncMoveException) {
+            moveErrorText(error)
+        } else when (error.kind) {
             SyncException.Kind.UNREACHABLE -> getString(R.string.sync_unreachable)
             SyncException.Kind.BAD_KEY -> getString(R.string.sync_bad_key)
             SyncException.Kind.CERTIFICATE -> getString(R.string.sync_certificate_changed)
             SyncException.Kind.FAILED ->
                 getString(R.string.sync_failed, error.message.orEmpty())
         }
+
+    private fun moveErrorText(error: SyncMoveException): String {
+        val detail = error.message.orEmpty()
+        return when (error.reason) {
+            SyncMoveException.Reason.ENCRYPTED -> getString(R.string.sync_move_encrypted)
+            SyncMoveException.Reason.OVERLAPS -> getString(R.string.sync_move_overlaps, detail)
+            SyncMoveException.Reason.NO_DIRECTORY -> getString(R.string.sync_move_no_directory)
+            SyncMoveException.Reason.BAD_IGNORES ->
+                getString(R.string.sync_move_bad_ignores, detail)
+            SyncMoveException.Reason.RESTORED -> getString(R.string.sync_move_restored, detail)
+            SyncMoveException.Reason.STILL_PAUSED -> getString(R.string.sync_move_still_paused)
+            SyncMoveException.Reason.LOST -> getString(R.string.sync_move_lost)
+        }
+    }
 
     private fun addFolderRows() {
         val general = addSection(R.string.sync_settings_general)
@@ -151,6 +207,7 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             read = { it.values.optString("label") },
             summary = { it.values.optString("label").ifEmpty { args.target.id } }
         ) { text -> changeField("label", text.trim()) }
+        addLocationRow(general)
         general.addChoice(
             "type", R.string.sync_settings_type,
             choices = {
@@ -207,6 +264,78 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             R.string.sync_settings_ignore_permissions_summary,
             isEnabled = { !SyncSettings.isEncrypted(it) }
         )
+    }
+
+    private fun addLocationRow(section: PreferenceGroup) {
+        val row = section.addRow(
+            Preference(requireContext()), "location", R.string.sync_settings_location
+        )
+        row.widgetLayoutResource = R.layout.preference_widget_chevron
+        row.setOnPreferenceClickListener {
+            pickPlace.launch(null)
+            true
+        }
+        onLoaded {
+            row.isVisible = !SyncSettings.isEncrypted(it.values)
+            row.summary = it.values.optString("path")
+            checkPickedPlace()
+        }
+    }
+
+    private fun onPlacePicked(path: Path) {
+        if (!path.isLinuxPath) {
+            showToast(R.string.sync_folder_unsupported)
+            return
+        }
+        pickedPlace = path.toFile().path
+        checkPickedPlace()
+    }
+
+    private fun checkPickedPlace() {
+        val folder = data?.values ?: return
+        val path = pickedPlace ?: return
+        pickedPlace = null
+        val folderId = args.target.id
+        viewLifecycleOwner.lifecycleScope.launch {
+            val check = viewModel.query { checkPlace(folderId, path) } ?: return@launch
+            if (check.overlapping != null) {
+                showToast(getString(R.string.sync_move_overlaps, check.overlapping.name))
+            } else {
+                confirmMove(folder, check)
+            }
+        }
+    }
+
+    private fun confirmMove(folder: JSONObject, check: SyncPlaceCheck) {
+        val sendsOnly = folder.optString("type") == "sendonly"
+        val texts = listOfNotNull(
+            check.path,
+            getString(R.string.sync_move_message, folder.optString("path")),
+            getString(
+                if (sendsOnly) R.string.sync_move_sends_only else R.string.sync_move_downloads
+            ),
+            if (check.hasContent) getString(R.string.sync_move_not_empty) else null,
+            when {
+                check.isOldPlaceMissing -> getString(R.string.sync_move_old_missing)
+                !check.isUpToDate -> getString(R.string.sync_move_not_up_to_date)
+                else -> null
+            }
+        )
+        val folderId = args.target.id
+        showDialog(
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.sync_move_title)
+                .setMessage(texts.joinToString("\n\n"))
+                .setPositiveButton(R.string.sync_move_confirm) { _, _ ->
+                    viewModel.change { moveFolder(folderId, check.path) }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+        )
+    }
+
+    private fun showDialog(builder: MaterialAlertDialogBuilder) {
+        dialog?.dismiss()
+        dialog = builder.show()
     }
 
     private fun addIgnoresRow(section: PreferenceGroup) {
@@ -681,6 +810,7 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
 
     private companion object {
         const val DIALOG_TAG = "sync_input"
+        const val STATE_PICKED_PLACE = "picked_place"
         const val OTHER = "other"
 
         // Syncthing cuts longer intervals to a year.

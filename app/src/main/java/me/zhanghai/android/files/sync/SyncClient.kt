@@ -35,7 +35,7 @@ data class SyncConfig(
     val plain: Boolean = false
 )
 
-class SyncException(val kind: Kind, message: String? = null, cause: Throwable? = null) :
+open class SyncException(val kind: Kind, message: String? = null, cause: Throwable? = null) :
     IOException(message, cause) {
     enum class Kind { UNREACHABLE, BAD_KEY, CERTIFICATE, FAILED }
 }
@@ -153,7 +153,7 @@ class SyncClient(config: SyncConfig) {
         )
     }
 
-    private fun folderStatus(id: String): SyncFolderStatus? =
+    internal fun folderStatus(id: String): SyncFolderStatus? =
         try {
             SyncParser.folderStatus(get("db/status?folder=${encode(id)}"))
         } catch (e: SyncException) {
@@ -359,7 +359,7 @@ class SyncClient(config: SyncConfig) {
         request(method, path, body.toString())
     }
 
-    private fun request(
+    internal fun request(
         method: String,
         path: String,
         body: String? = null,
@@ -419,12 +419,12 @@ class SyncClient(config: SyncConfig) {
         }
     }
 
-    internal fun encode(value: String): String =
-        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    internal companion object {
+        private const val CONNECT_TIMEOUT_MILLIS = 4000
+        private const val READ_TIMEOUT_MILLIS = 10000
+        private const val SCAN_TIMEOUT_MILLIS = 30 * 60 * 1000
 
-    private companion object {
-        const val CONNECT_TIMEOUT_MILLIS = 4000
-        const val READ_TIMEOUT_MILLIS = 10000
-        const val SCAN_TIMEOUT_MILLIS = 30 * 60 * 1000
+        fun encode(value: String): String =
+            URLEncoder.encode(value, "UTF-8").replace("+", "%20")
     }
 }
