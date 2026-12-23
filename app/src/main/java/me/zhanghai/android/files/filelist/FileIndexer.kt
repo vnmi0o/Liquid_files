@@ -227,7 +227,12 @@ object FileIndexer {
                 if (delayMillis > 0) {
                     nextDelayMillis = minOf(delayMillis, nextDelayMillis ?: delayMillis)
                 } else {
-                    rebuild(root) { volumeGeneration != generation || !isAppVisible }
+                    // Stays canceled: the app coming back mid-walk must not leave gaps.
+                    var isCanceled = false
+                    rebuild(root) {
+                        isCanceled = isCanceled || volumeGeneration != generation || !isAppVisible
+                        isCanceled
+                    }
                 }
             }
             nextDelayMillis?.let { requestRefresh(it) }
