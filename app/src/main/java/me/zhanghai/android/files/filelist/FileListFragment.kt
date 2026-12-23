@@ -830,7 +830,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private fun getKeyAction(keyCode: Int, event: KeyEvent): FileKeyAction? =
         FileKeys.actionFor(
             keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed,
-            event.isMetaPressed
+            event.isMetaPressed, KeyBindings.custom
         )
 
     private val isInText: Boolean
@@ -1045,7 +1045,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             return true
         }
         // The menus below would carry out what was refused, as they ignore hidden items.
-        if (!isInText && getKeyAction(keyCode, event) != null) {
+        // Also a default key that was taken from its command, which a menu may still name.
+        if (!isInText && (getKeyAction(keyCode, event) != null ||
+                FileKeys.isDefault(KeyBindings.comboOf(event)))) {
             return true
         }
         if (bottomActionMode.isActive) {

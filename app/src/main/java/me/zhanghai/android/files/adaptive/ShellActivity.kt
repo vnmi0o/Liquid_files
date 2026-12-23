@@ -45,6 +45,8 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.compat.recreateCompat
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filelist.FileKeys
+import me.zhanghai.android.files.filelist.KeyBindings
+import me.zhanghai.android.files.filelist.KeyCommand
 import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.selection.SelectionBar
@@ -633,7 +635,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         get() = listOf(filesFragment, recentsFragment).firstOrNull { it.isResumed }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        if (openTabByKey(keyCode, event)) {
+        if (runShellKey(event)) {
             return true
         }
         if (shownFileList?.onKeyShortcut(keyCode, event) == true) {
@@ -642,23 +644,26 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         return super.onKeyShortcut(keyCode, event)
     }
 
-    /** Ctrl+1 to Ctrl+4 are the tabs in their order, and Ctrl+Comma is Settings as well. */
-    private fun openTabByKey(keyCode: Int, event: KeyEvent): Boolean {
-        if (isPicking || !event.hasModifiers(KeyEvent.META_CTRL_ON)) {
+    /** The keys for the tabs and the sidebar, which belong to no file list. */
+    private fun runShellKey(event: KeyEvent): Boolean {
+        if (isPicking) {
             return false
         }
-        val index = when (keyCode) {
-            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_4 -> keyCode - KeyEvent.KEYCODE_1
-            KeyEvent.KEYCODE_COMMA -> TAB_IDS.indexOf(R.id.shellTabSettings)
+        val tabId = when (KeyBindings.commandOf(event)) {
+            KeyCommand.HOME -> R.id.shellTabHome
+            KeyCommand.FILES -> R.id.shellTabFiles
+            KeyCommand.RECENTS -> R.id.shellTabRecents
+            KeyCommand.SETTINGS -> R.id.shellTabSettings
+            KeyCommand.SWITCH_PANE -> return switchPane()
             else -> return false
         }
         if (event.repeatCount == 0) {
-            openTab(TAB_IDS[index])
+            openTab(tabId)
         }
         return true
     }
 
-    /** F6 moves between the sidebar and the files, which would take many presses of Tab. */
+    /** Moves between the sidebar and the files, which would take many presses of Tab. */
     private fun switchPane(): Boolean {
         val sidebar = sidebar ?: return false
         if (!hasSidebar || !sidebarVisible) {
@@ -673,7 +678,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_F6 && switchPane()) {
+        if (runShellKey(event)) {
             return true
         }
         if (shownFileList?.onKeyDown(keyCode, event) == true) {

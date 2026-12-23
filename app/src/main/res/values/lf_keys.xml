@@ -26,5 +26,11 @@
     <string name="lf_key_switch_pane">Switch between sidebar and files</string>
     <string name="pref_key_keyboard_shortcuts" translatable="false">key_keyboard_shortcuts</string>
     <string name="lf_key_shortcuts_title">Keyboard shortcuts</string>
-    <string name="lf_key_shortcuts_summary">What each key does with a keyboard connected</string>
+    <string name="lf_key_shortcuts_summary">See and change the keys used with a keyboard</string>
+    <string name="lf_key_fixed">Tap a command to change its keys. Arrows, Enter, Space and Esc stay as they are.</string>
+    <string name="lf_key_press">Press the new keys.</string>
+    <string name="lf_key_not_allowed">Those cannot be used. Try them with Ctrl or Alt, or use an F key.</string>
+    <string name="lf_key_default">Default</string>
+    <string name="lf_key_reset_all">Reset all</string>
+    <string name="lf_key_none">None</string>
 </resources>

@@ -83,4 +83,59 @@ class FileKeysTest {
         assertTrue(FileKeys.isAllowedInText(FileKeyAction.COPY, true))
         assertTrue(FileKeys.isAllowedInText(FileKeyAction.REFRESH, false))
     }
+
+    @Test
+    fun aChosenKeyReplacesTheDefaults() {
+        val f7 = KeyCombo(KeyEvent.KEYCODE_F7)
+        val custom = FileKeys.withBinding(emptyMap(), KeyCommand.RENAME, f7)
+        assertEquals(
+            FileKeyAction.RENAME, FileKeys.actionFor(KeyEvent.KEYCODE_F7, custom = custom)
+        )
+        assertNull(FileKeys.actionFor(KeyEvent.KEYCODE_F2, custom = custom))
+        assertEquals(listOf(f7), FileKeys.keysFor(KeyCommand.RENAME, custom))
+    }
+
+    @Test
+    fun aKeyHasOneCommand() {
+        val ctrlC = FileKeys.combo(KeyEvent.KEYCODE_C, ctrl = true)
+        var custom = FileKeys.withBinding(emptyMap(), KeyCommand.CUT, ctrlC)
+        assertEquals(KeyCommand.CUT, FileKeys.commandFor(ctrlC, custom))
+        assertTrue(FileKeys.keysFor(KeyCommand.COPY, custom).isEmpty())
+        custom = FileKeys.withBinding(custom, KeyCommand.PASTE, ctrlC)
+        assertEquals(KeyCommand.PASTE, FileKeys.commandFor(ctrlC, custom))
+        assertFalse(KeyCommand.CUT in custom)
+        custom = FileKeys.withBinding(custom, KeyCommand.PASTE, null)
+        assertEquals(KeyCommand.COPY, FileKeys.commandFor(ctrlC, custom))
+    }
+
+    @Test
+    fun openingAndLeavingKeepTheirKeys() {
+        assertFalse(FileKeys.isAssignable(KeyCombo(KeyEvent.KEYCODE_ENTER)))
+        assertFalse(FileKeys.isAssignable(KeyCombo(KeyEvent.KEYCODE_ESCAPE)))
+        assertFalse(FileKeys.isAssignable(KeyCombo(KeyEvent.KEYCODE_DPAD_DOWN)))
+        assertFalse(FileKeys.isAssignable(KeyCombo(KeyEvent.KEYCODE_A)))
+        assertTrue(FileKeys.isAssignable(FileKeys.combo(KeyEvent.KEYCODE_K, ctrl = true)))
+        assertTrue(FileKeys.isAssignable(KeyCombo(KeyEvent.KEYCODE_F7)))
+    }
+
+    @Test
+    fun theNumberPadMatches() {
+        assertEquals(
+            FileKeyAction.ZOOM_IN, FileKeys.actionFor(KeyEvent.KEYCODE_NUMPAD_ADD, ctrl = true)
+        )
+        assertEquals(
+            FileKeyAction.ZOOM_RESET, FileKeys.actionFor(KeyEvent.KEYCODE_NUMPAD_0, ctrl = true)
+        )
+    }
+
+    @Test
+    fun choicesAreSavedAndRead() {
+        val custom = mapOf(
+            KeyCommand.HOME to FileKeys.combo(KeyEvent.KEYCODE_H, alt = true),
+            KeyCommand.SEARCH to KeyCombo(KeyEvent.KEYCODE_F9)
+        )
+        assertEquals(custom, FileKeys.decode(FileKeys.encode(custom)))
+        assertTrue(FileKeys.decode(null).isEmpty())
+        assertTrue(FileKeys.decode("GONE=1:2;HOME=x").isEmpty())
+    }
 }

@@ -45,6 +45,9 @@ abstract class AppActivity : AppCompatActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
         super.onKeyDown(keyCode, event) || KeyboardBack.onKeyDown(this, keyCode, event)
 
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
+        super.onKeyShortcut(keyCode, event) || KeyboardBack.onKeyDown(this, keyCode, event)
+
     override fun onSupportNavigateUp(): Boolean {
         if (!super.onSupportNavigateUp()) {
             finish()
