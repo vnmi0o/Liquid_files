@@ -32,6 +32,7 @@ class PlaybackTimesTest {
     fun unknownDurationHasNothingRemaining() {
         assertEquals(5L, PlaybackTimes.elapsedSeconds(5000, 0))
         assertEquals(20L, PlaybackTimes.elapsedSeconds(20000, -1))
+        assertEquals(0L, PlaybackTimes.remainingSeconds(5000, 0))
     }
 
     @Test

@@ -19,8 +19,8 @@ object PlaybackTimes {
     }
 
     fun remainingSeconds(positionMillis: Long, durationMillis: Long): Long =
-        durationMillis.coerceAtLeast(0) / 1000 -
-            elapsedSeconds(positionMillis, durationMillis)
+        (durationMillis / 1000 - elapsedSeconds(positionMillis, durationMillis))
+            .coerceAtLeast(0)
 
     fun format(seconds: Long, locale: Locale = Locale.getDefault()): String {
         val hours = seconds / 3600

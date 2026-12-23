@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.app.application
@@ -252,6 +253,8 @@ internal object AudioPreviewPlayer {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A file given up on must not disturb whatever came after it.
+                ensureActive()
                 e.printStackTrace()
                 fail(session)
             } finally {

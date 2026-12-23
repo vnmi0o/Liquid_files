@@ -92,6 +92,9 @@ internal class AudioPreviewView(
         binding.audioColumn.setOnClickListener { onTap() }
         binding.audioTitleText.text = file.name
         binding.audioTitleText.isVisible = showsFacts
+        if (!showsFacts) {
+            binding.audioTitleText.maxLines = 1
+        }
         binding.audioPlayButton.setOnClickListener { AudioPreviewPlayer.toggle(file.path) }
         setUpSeekBar()
         render()
@@ -121,7 +124,8 @@ internal class AudioPreviewView(
             binding.audioTitleText.isVisible = true
         }
         binding.audioArtistText.text = tags.artist.orEmpty()
-        binding.audioArtistText.isVisible = tags.artist != null
+        // The pane lists the artist below.
+        binding.audioArtistText.isVisible = showsFacts && tags.artist != null
         taggedDurationMillis = tags.durationMillis
         render()
     }
@@ -264,8 +268,9 @@ internal class AudioPreviewView(
             binding.audioColumn.updatePadding(left = side, right = side)
         }
         // The cover gets the room that the controls leave, and gives way to them in a low view.
-        val room = MeasureSpec.getSize(heightMeasureSpec) - bottomRoom -
-            (CONTROLS_DP * density * resources.configuration.fontScale).roundToInt()
+        val textDp = if (showsFacts) TEXT_DP else PANE_TEXT_DP
+        val room = MeasureSpec.getSize(heightMeasureSpec) - bottomRoom - dp(CONTROLS_DP) -
+            (textDp * density * resources.configuration.fontScale).roundToInt()
         val size = minOf(room, MeasureSpec.getSize(widthMeasureSpec) - dp(2 * PADDING_DP))
             .coerceAtMost(dp(MAX_ARTWORK_DP))
         val layout = binding.audioArtworkLayout
@@ -284,7 +289,10 @@ internal class AudioPreviewView(
 
     private companion object {
         const val PADDING_DP = 16
-        const val CONTROLS_DP = 232
+        /** The padding, margins, progress bar and play button. */
+        const val CONTROLS_DP = 164
+        const val TEXT_DP = 60
+        const val PANE_TEXT_DP = 40
         const val MIN_ARTWORK_DP = 64
         const val MAX_ARTWORK_DP = 280
         const val MAX_WIDTH_DP = 480
