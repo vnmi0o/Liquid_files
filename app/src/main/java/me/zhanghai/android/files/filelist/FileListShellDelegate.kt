@@ -107,7 +107,10 @@ class FileListShellDelegate(
         // The selection bar lives in the shell, so it has to go when this view does.
         fragment.viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
-                shellHost?.hideSelectionBar()
+                // Without a selection the bar may already belong to the next tab.
+                if (viewModel.selectedFiles.isNotEmpty()) {
+                    shellHost?.hideSelectionBar()
+                }
             }
         })
         overlayToolbar = root.findViewById(R.id.overlayToolbar)
@@ -177,8 +180,11 @@ class FileListShellDelegate(
             toolbar.setNavigationContentDescription(R.string.shell_toggle_sidebar)
         }
         if (viewModel.category != null) {
-            activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
-            toolbar.setNavigationOnClickListener { activity.onSupportNavigateUp() }
+            // Recents is a tab, with the sidebar's button instead.
+            if (viewModel.recents == null) {
+                activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
+                toolbar.setNavigationOnClickListener { activity.onSupportNavigateUp() }
+            }
             root.findViewById<View>(R.id.breadcrumbLayout).visibility = View.GONE
             val titleBlock = root.findViewById<View>(R.id.titleBlock)
             titleBlock.updatePadding(
@@ -229,7 +235,9 @@ class FileListShellDelegate(
             largeTitleHeader.animateTitleIn(direction)
         }
         shellHost?.expandDock()
-        shellHost?.onFilesPathChanged(path)
+        if (viewModel.category == null) {
+            shellHost?.onFilesPathChanged(path)
+        }
     }
 
     /** Back at the top of a folder opened from Home or Recents returns there first. */

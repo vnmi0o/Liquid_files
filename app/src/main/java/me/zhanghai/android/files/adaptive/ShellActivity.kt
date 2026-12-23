@@ -70,7 +70,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private lateinit var filesFragment: FileListFragment
     private lateinit var homeFragment: Fragment
-    private lateinit var recentsFragment: Fragment
+    private lateinit var recentsFragment: RecentsFragment
 
     private var selectedTabId = R.id.shellTabFiles
     private var pillVisible = true
@@ -160,7 +160,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         } else {
             filesFragment = fragmentManager.findFragmentByTag(TAG_FILES) as FileListFragment
             homeFragment = fragmentManager.findFragmentByTag(TAG_HOME) ?: HomeFragment()
-            recentsFragment = fragmentManager.findFragmentByTag(TAG_RECENTS) ?: RecentsFragment()
+            recentsFragment = fragmentManager.findFragmentByTag(TAG_RECENTS)
+                as RecentsFragment? ?: RecentsFragment()
             // The activity may have been created compact (no sidebar container) and recreated
             // wide, for example by rotating a phone; the sidebar then has never been added.
             if (hasSidebar && fragmentManager.findFragmentByTag(TAG_SIDEBAR) == null) {
@@ -307,6 +308,10 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         } else {
             listOf(filesFragment, homeFragment, recentsFragment)
         }
+        // What is selected there must not wait out of sight, while its bar is still its own.
+        if (target !== recentsFragment && recentsFragment.view != null) {
+            recentsFragment.clearSelectedFiles()
+        }
         val animate = lastAppliedTabId != tabId && lastAppliedTabId != View.NO_ID
         supportFragmentManager.commit {
             setReorderingAllowed(true)
@@ -316,11 +321,11 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
                 } else {
                     hide(fragment)
-                    // Hidden screens must not resume. Home and Recents keep a view they already
-                    // have, so showing them again does not inflate it; Files must lose its view,
-                    // which its Back handlers and selection bar go with. Before Android 11 a
+                    // Hidden screens must not resume. Home keeps a view it already has, so showing
+                    // it again does not inflate it; Files and Recents must lose theirs, which
+                    // their toolbar, Back handlers and selection bar go with. Before Android 11 a
                     // hidden view could take the insets from later screens.
-                    val keepsView = fragment !== filesFragment && fragment.view != null &&
+                    val keepsView = fragment === homeFragment && fragment.view != null &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     setMaxLifecycle(
                         fragment,
@@ -593,16 +598,19 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         pillTabBar?.selectedTabId = selectedTabId
     }
 
-    // Only while Files is the open tab; it stays alive behind the others.
+    // Files stays alive behind the other tabs.
+    private val shownFileList: FileListFragment?
+        get() = listOf(filesFragment, recentsFragment).firstOrNull { it.isResumed }
+
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        if (filesFragment.isResumed && filesFragment.onKeyShortcut(keyCode, event)) {
+        if (shownFileList?.onKeyShortcut(keyCode, event) == true) {
             return true
         }
         return super.onKeyShortcut(keyCode, event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (filesFragment.isResumed && filesFragment.onKeyDown(keyCode, event)) {
+        if (shownFileList?.onKeyDown(keyCode, event) == true) {
             return true
         }
         return super.onKeyDown(keyCode, event)

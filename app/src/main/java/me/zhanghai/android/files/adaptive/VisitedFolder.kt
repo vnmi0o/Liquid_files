@@ -39,6 +39,23 @@ object VisitedFolders {
         setting.putValue(updated)
     }
 
+    /**
+     * Call when [path] is about to get [newName]. Both names are kept, as the change can fail and
+     * folders that are not there are never listed.
+     */
+    fun addRenamed(path: Path, newName: String) {
+        val parent = path.parent ?: return
+        if (path.toUri().scheme != "file") {
+            return
+        }
+        setting.putValue(
+            VisitedFolderRename.add(
+                setting.valueCompat, path.toString(), parent.resolve(newName).toString(),
+                MAX_FOLDERS
+            )
+        )
+    }
+
     fun entries(): List<RecentEntry> =
         setting.valueCompat.map { RecentEntry(it.path, true, it.lastVisitedMillis) }
 }

@@ -25,8 +25,8 @@ import me.zhanghai.android.files.ui.GlassBubbles
 import me.zhanghai.android.files.ui.ToolbarBubbles
 
 /**
- * The search button of Home and Recents, placed and dressed like the one of Files. They have no
- * search of their own: it opens the one on the Files screen, which covers all storage.
+ * The search button of Home, placed and dressed like the one of Files. Home and Recents have no
+ * search of their own: theirs opens the one on the Files screen, which covers all storage.
  */
 object TabSearch {
     /**
@@ -57,11 +57,11 @@ object TabSearch {
         return root
     }
 
-    private fun open(fragment: Fragment) {
+    fun open(fragment: Fragment) {
         val activity = fragment.activity ?: return
         val host = activity as NavigationFragment.Listener
         val files = fragment.parentFragmentManager.fragments
-            .filterIsInstance<FileListFragment>().firstOrNull() ?: return
+            .filterIsInstance<FileListFragment>().firstOrNull { it !is RecentsFragment } ?: return
         val viewModel = ViewModelProvider(files)[FileListViewModel::class.java]
         // An older search outlives a tab switch, and would show its results under an empty field.
         viewModel.stopSearching()

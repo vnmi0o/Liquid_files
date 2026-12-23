@@ -44,4 +44,11 @@
     <string name="lf_recents_source_screenshots">Screenshots</string>
     <string name="lf_recents_source_saved">Saved files</string>
     <string name="lf_recents_source_downloads">Downloads</string>
+
+    <!-- Folder name, then the name of the folder it is in. -->
+    <string name="lf_recents_delete_note">This removes the folder “%1$s” itself from %2$s, not just from Recents.</string>
+    <plurals name="lf_recents_delete_note_multiple">
+        <item quantity="one">This removes %1$d folder itself from your storage, not just from Recents.</item>
+        <item quantity="other">This removes %1$d folders themselves from your storage, not just from Recents.</item>
+    </plurals>
 </resources>

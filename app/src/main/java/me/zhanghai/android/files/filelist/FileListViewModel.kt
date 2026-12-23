@@ -12,6 +12,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
 import java8.nio.file.Path
+import me.zhanghai.android.files.adaptive.RecentsFileListLiveData
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
@@ -107,9 +108,13 @@ class FileListViewModel(
         _searchStateLiveData.value = SearchState(false, "")
     }
 
+    /** The list of the Recents screen; null on the others. */
+    val recents: RecentsFileListLiveData? =
+        if (category?.isRecents == true) RecentsFileListLiveData() else null
+
     private val _fileListLiveData =
         FileListSwitchMapLiveData(
-            currentPathLiveData, _searchStateLiveData, fileViewPathLiveData, category
+            currentPathLiveData, _searchStateLiveData, fileViewPathLiveData, category, recents
         ) { sortOptions }
     val fileListLiveData: LiveData<Stateful<List<FileItem>>>
         get() = _fileListLiveData
@@ -303,6 +308,7 @@ class FileListViewModel(
 
     override fun onCleared() {
         _fileListLiveData.close()
+        recents?.close()
     }
 
     companion object {
@@ -314,6 +320,7 @@ class FileListViewModel(
         private val searchStateLiveData: LiveData<SearchState>,
         private val fileViewPathLiveData: LiveData<Path?>,
         private val category: FileCategory?,
+        private val recents: RecentsFileListLiveData?,
         private val sortOptions: () -> FileSortOptions
     ) : MediatorLiveData<Stateful<List<FileItem>>>(), Closeable {
         private var liveData: CloseableLiveData<Stateful<List<FileItem>>>? = null
@@ -331,6 +338,13 @@ class FileListViewModel(
         }
 
         private fun updateSource() {
+            if (recents != null) {
+                if (liveData == null) {
+                    liveData = recents
+                    addSource(recents) { value = it }
+                }
+                return
+            }
             if (category != null) {
                 updateCategorySource(category)
                 return
@@ -370,6 +384,7 @@ class FileListViewModel(
                 is SearchFileListLiveData -> liveData.loadValue()
                 is FileViewLiveData -> liveData.loadValue()
                 is CategoryFileListLiveData -> liveData.loadValue()
+                is RecentsFileListLiveData -> liveData.loadValue()
             }
         }
 
