@@ -6,12 +6,9 @@
 package me.zhanghai.android.files.filelist
 
 import android.Manifest
-import android.app.Activity
-import android.app.Application
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Build
-import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Environment
 import android.os.Handler
@@ -19,6 +16,9 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.MediaStore
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import java8.nio.file.Path
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.powerManager
@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Keeps a [FileNameIndex] per mounted volume up to date while the app is running. It only gives a
+ * Keeps a [FileNameIndex] per mounted volume up to date while the app is visible. It only gives a
  * search its first answer; the walk stays the authority.
  */
 object FileIndexer {
@@ -71,6 +71,10 @@ object FileIndexer {
     @Volatile
     private var volumeGeneration = 0
 
+    // Walking all storage is for while the app is on screen.
+    @Volatile
+    private var isAppVisible = false
+
     // Main thread only.
     private var scheduledAtMillis = Long.MAX_VALUE
 
@@ -80,29 +84,25 @@ object FileIndexer {
     }
 
     /** Costs nothing now; work begins some time after the first screen is up. */
-    fun initialize(application: Application) {
-        application.registerActivityLifecycleCallbacks(
-            object : Application.ActivityLifecycleCallbacks {
-                override fun onActivityResumed(activity: Activity) {
-                    application.unregisterActivityLifecycleCallbacks(this)
-                    activity.window.decorView.post {
-                        handler.postDelayed({ start() }, START_DELAY_MILLIS)
-                    }
+    fun initialize() {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            private var isStartScheduled = false
+
+            override fun onStart(owner: LifecycleOwner) {
+                isAppVisible = true
+                if (!isStartScheduled) {
+                    isStartScheduled = true
+                    handler.postDelayed({ start() }, START_DELAY_MILLIS)
+                } else {
+                    // Whatever became due while in the background.
+                    requestRefresh(START_DELAY_MILLIS)
                 }
-
-                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-
-                override fun onActivityStarted(activity: Activity) {}
-
-                override fun onActivityPaused(activity: Activity) {}
-
-                override fun onActivityStopped(activity: Activity) {}
-
-                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-
-                override fun onActivityDestroyed(activity: Activity) {}
             }
-        )
+
+            override fun onStop(owner: LifecycleOwner) {
+                isAppVisible = false
+            }
+        })
     }
 
     private fun start() {
@@ -206,7 +206,7 @@ object FileIndexer {
 
     private fun refresh() {
         // Whatever asks next, a change or a search, tries again.
-        if (powerManager.isPowerSaveMode || !hasStorageAccess()) {
+        if (!isAppVisible || powerManager.isPowerSaveMode || !hasStorageAccess()) {
             return
         }
         try {
@@ -227,7 +227,7 @@ object FileIndexer {
                 if (delayMillis > 0) {
                     nextDelayMillis = minOf(delayMillis, nextDelayMillis ?: delayMillis)
                 } else {
-                    rebuild(root) { volumeGeneration != generation }
+                    rebuild(root) { volumeGeneration != generation || !isAppVisible }
                 }
             }
             nextDelayMillis?.let { requestRefresh(it) }

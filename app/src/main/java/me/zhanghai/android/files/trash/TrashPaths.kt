@@ -11,6 +11,10 @@ object TrashPaths {
 
     private const val MAX_NAME_BYTES = 255
 
+    /** True for the Trash folder itself and everything in it. */
+    fun isInTrash(path: String): Boolean =
+        path.split('/').any { it.equals(DIRECTORY, ignoreCase = true) }
+
     /** False for anything that could point outside the volume or into the Trash itself. */
     fun isSafe(relativePath: String): Boolean {
         val segments = relativePath.split('/')

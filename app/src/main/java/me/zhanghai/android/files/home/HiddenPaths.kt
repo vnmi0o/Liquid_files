@@ -12,6 +12,15 @@ object HiddenPaths {
     fun isHidden(path: String): Boolean =
         segmentsOf(path).any { it.startsWith(".") } || isOtherAppStorage(path)
 
+    /**
+     * True when [path] has a dot name below [root], whose own dot names don't count. A path outside
+     * of [root] is checked as a whole.
+     */
+    fun isHiddenBelow(path: String, root: String): Boolean {
+        val base = root.trimEnd('/')
+        return path != base && segmentsOf(path.removePrefix("$base/")).any { it.startsWith(".") }
+    }
+
     /** Android/data and Android/obb of a storage volume, which cannot be read without root. */
     fun isOtherAppStorage(path: String): Boolean {
         val segments = segmentsOf(path)

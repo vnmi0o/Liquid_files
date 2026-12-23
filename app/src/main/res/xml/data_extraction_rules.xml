@@ -6,11 +6,13 @@
         <exclude domain="file" path="crash-logs" />
         <exclude domain="sharedpref" path="home_storage_cache.xml" />
         <exclude domain="sharedpref" path="recent_searches.xml" />
+        <exclude domain="sharedpref" path="io.github.vnmi0o.liquidfiles_preferences_visited_folders.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="external" path="crash-logs" />
         <exclude domain="file" path="crash-logs" />
         <exclude domain="sharedpref" path="home_storage_cache.xml" />
         <exclude domain="sharedpref" path="recent_searches.xml" />
+        <exclude domain="sharedpref" path="io.github.vnmi0o.liquidfiles_preferences_visited_folders.xml" />
     </device-transfer>
 </data-extraction-rules>

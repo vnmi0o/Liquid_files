@@ -17,6 +17,19 @@ class HiddenPathsTest {
     }
 
     @Test
+    fun onlyDotNamesBelowTheRootCount() {
+        val root = "/storage/emulated/0/.a"
+        assertFalse(HiddenPaths.isHiddenBelow(root, root))
+        assertFalse(HiddenPaths.isHiddenBelow("$root/b/c.txt", root))
+        assertTrue(HiddenPaths.isHiddenBelow("$root/.b/c.txt", root))
+        assertTrue(HiddenPaths.isHiddenBelow("$root/b/.c", "$root/"))
+        // Elsewhere, the whole path counts.
+        assertTrue(HiddenPaths.isHiddenBelow("/storage/emulated/0/.ab/c.txt", root))
+        assertFalse(HiddenPaths.isHiddenBelow("/storage/emulated/0/b/c.txt", root))
+        assertTrue(HiddenPaths.isHiddenBelow("/.b", "/"))
+    }
+
+    @Test
     fun dotFileAtLeaf_isHidden() {
         assertTrue(HiddenPaths.isHidden("/storage/emulated/0/Pictures/.a"))
     }

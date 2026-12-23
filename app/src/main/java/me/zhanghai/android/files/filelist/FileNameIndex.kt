@@ -10,6 +10,7 @@ import me.zhanghai.android.files.home.PrivatePaths
 import me.zhanghai.android.files.provider.common.NameQuery
 import me.zhanghai.android.files.provider.common.PrioritizedSearch
 import me.zhanghai.android.files.provider.common.SearchBatcher
+import me.zhanghai.android.files.trash.TrashPaths
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -33,8 +34,8 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
 
     /**
      * Paths of the entries below [directory] whose name matches [query], folders first and closer
-     * names before others. Dot files are left out unless [showHidden], so that they can't use up
-     * the [limit].
+     * names before others. The Trash is always left out, and dot files and folders below
+     * [directory] unless [showHidden], so that they can't use up the [limit].
      */
     fun search(
         directory: String,
@@ -56,13 +57,15 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
                 break
             }
             val folderPath = if (folder.path.isEmpty()) root else "$root/${folder.path}"
-            if (folderPath != base && !folderPath.startsWith("$base/")) {
+            if (folderPath != base && !folderPath.startsWith("$base/") ||
+                TrashPaths.isInTrash(folderPath) ||
+                !showHidden && HiddenPaths.isHiddenBelow(folderPath, base)) {
                 continue
             }
             for ((index, name) in folder.names.withIndex()) {
                 val isDirectory = folder.areDirectories[index]
                 if (foldersOnly && !isDirectory || !showHidden && name.startsWith(".") ||
-                    !nameQuery.matches(name)) {
+                    TrashPaths.isInTrash(name) || !nameQuery.matches(name)) {
                     continue
                 }
                 val matches = if (isDirectory) matchedFolders else matchedFiles
@@ -204,7 +207,8 @@ class FileNameIndex(val root: String, val builtAtMillis: Long, val folders: List
         }
 
         private fun isIndexable(path: String): Boolean =
-            !PrivatePaths.isPrivate(path) && !HiddenPaths.isOtherAppStorage(path)
+            !PrivatePaths.isPrivate(path) && !HiddenPaths.isOtherAppStorage(path) &&
+                !TrashPaths.isInTrash(path)
 
         /**
          * How long until an index should be rebuilt: 0 for now, null for not before something

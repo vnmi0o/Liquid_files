@@ -52,6 +52,8 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
 
     private lateinit var paths: MutableList<Path>
 
+    private val trashingPaths = mutableSetOf<Path>()
+
     private lateinit var binding: ImageViewerFragmentBinding
 
     private lateinit var systemUiHelper: SystemUiHelper
@@ -163,7 +165,15 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
 
     override fun delete(path: Path) {
         if (TrashManager.canTrash(path)) {
-            TrashManager.moveToTrash(listOf(path))
+            if (!trashingPaths.add(path)) {
+                return
+            }
+            TrashManager.moveToTrash(listOf(path)) { moved ->
+                trashingPaths.remove(path)
+                if (path in moved && view != null) {
+                    removePath(path)
+                }
+            }
         } else {
             try {
                 path.delete()
@@ -172,8 +182,17 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
                 showToast(e.toString())
                 return
             }
+            removePath(path)
         }
-        paths.removeAll(listOf(path))
+    }
+
+    private fun removePath(path: Path) {
+        // The user may have swiped on while the file was being moved.
+        val currentItem = binding.viewPager.currentItem
+        val removedBefore = paths.take(currentItem).count { it == path }
+        if (!paths.removeAll(listOf(path))) {
+            return
+        }
         if (paths.isEmpty()) {
             finish()
             return
@@ -181,8 +200,9 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
         adapter.replace(paths)
         // ViewPager only asynchronously sets current item to 0, which isn't a desirable behavior
         // for us and will make updateTitle() crash for index out of bounds.
-        if (binding.viewPager.currentItem > paths.lastIndex) {
-            binding.viewPager.currentItem = paths.lastIndex
+        val position = (currentItem - removedBefore).coerceAtMost(paths.lastIndex)
+        if (binding.viewPager.currentItem != position) {
+            binding.viewPager.setCurrentItem(position, false)
         }
         updateTitle()
         // Work around blank screen due to ViewPager2.PageTransformer not being called (and thus the

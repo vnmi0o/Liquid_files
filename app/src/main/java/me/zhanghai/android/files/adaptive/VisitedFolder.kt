@@ -7,9 +7,13 @@ package me.zhanghai.android.files.adaptive
 
 import android.os.Environment
 import android.os.Parcelable
+import androidx.core.content.edit
 import java8.nio.file.Path
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.app.application
+import me.zhanghai.android.files.app.defaultSharedPreferences
+import me.zhanghai.android.files.compat.PreferenceManagerCompat
 import me.zhanghai.android.files.settings.ParcelValueSettingLiveData
 import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.util.valueCompat
@@ -20,9 +24,31 @@ data class VisitedFolder(val path: String, val lastVisitedMillis: Long) : Parcel
 object VisitedFolders {
     private const val MAX_FOLDERS = 50
 
+    // Its own preferences file, which the backup rules exclude by name.
+    private const val PREFERENCES_SUFFIX = "visited_folders"
+
     // Declared here rather than in Settings.kt so upstream edits to that file never touch it.
-    private val setting: SettingLiveData<List<VisitedFolder>> =
-        ParcelValueSettingLiveData(R.string.pref_key_visited_folders, emptyList())
+    private val setting: SettingLiveData<List<VisitedFolder>> = run {
+        // Has to happen before the value is first read.
+        moveFromDefaultPreferences()
+        ParcelValueSettingLiveData(
+            PREFERENCES_SUFFIX, R.string.pref_key_visited_folders, null, emptyList()
+        )
+    }
+
+    private fun moveFromDefaultPreferences() {
+        val key = application.getString(R.string.pref_key_visited_folders)
+        val value = defaultSharedPreferences.getString(key, null) ?: return
+        val preferences = application.getSharedPreferences(
+            "${PreferenceManagerCompat.getDefaultSharedPreferencesName(application)
+            }_$PREFERENCES_SUFFIX", PreferenceManagerCompat.defaultSharedPreferencesMode
+        )
+        // A restored backup can bring the old entry back; what is already here is newer.
+        if (!preferences.contains(key)) {
+            preferences.edit { putString(key, value) }
+        }
+        defaultSharedPreferences.edit { remove(key) }
+    }
 
     fun record(path: Path, nowMillis: Long = System.currentTimeMillis()) {
         if (path.toUri().scheme != "file") {
