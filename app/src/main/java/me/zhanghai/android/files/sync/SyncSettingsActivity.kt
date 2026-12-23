@@ -90,6 +90,10 @@ class SyncSettingsActivity : AppActivity() {
         setTitle(title)
     }
 
+    fun setSubtitle(subtitle: String?) {
+        header.setSubtitle(subtitle)
+    }
+
     @Parcelize
     class Args(val target: SyncSettingsTarget, val title: String) : ParcelableArgs
 }

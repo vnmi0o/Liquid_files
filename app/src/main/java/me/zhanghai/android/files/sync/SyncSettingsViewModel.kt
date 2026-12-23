@@ -68,12 +68,16 @@ class SyncSettingsViewModel(
     }
 
     private suspend fun reload() {
-        _state.value = try {
+        val newState: SyncSettingsState = try {
             SyncSettingsState.Loaded(
                 withContext(Dispatchers.IO) { client.loadSettings(target) }
             )
         } catch (e: Exception) {
             SyncSettingsState.Failed(failure(e))
+        }
+        // A change that is waiting loads again when it is done; until then this is out of date.
+        if (waitingChanges == 0) {
+            _state.value = newState
         }
     }
 

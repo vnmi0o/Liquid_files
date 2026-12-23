@@ -113,14 +113,15 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         val failed = state as? SyncSettingsState.Failed
         retryRow.isVisible = failed != null
         retryRow.summary = failed?.let { errorText(it.error) }
+        val activity = requireActivity() as SyncSettingsActivity
         val data = (state as? SyncSettingsState.Loaded)?.data
         if (data == null) {
+            activity.setSubtitle(if (failed == null) getString(R.string.sync_connecting) else null)
             sections.forEach { it.isVisible = false }
             return
         }
         sections.forEach { it.isVisible = true }
         binders.forEach { it(data) }
-        val activity = requireActivity() as SyncSettingsActivity
         val values = data.values
         when (args.target.kind) {
             SyncSettingsTarget.Kind.FOLDER -> activity.setTitles(
@@ -130,7 +131,7 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
                 val shortId = SyncParser.shortId(args.target.id)
                 activity.setTitles(values.optString("name").ifEmpty { shortId }, shortId)
             }
-            SyncSettingsTarget.Kind.OPTIONS -> {}
+            SyncSettingsTarget.Kind.OPTIONS -> activity.setSubtitle(null)
         }
     }
 
