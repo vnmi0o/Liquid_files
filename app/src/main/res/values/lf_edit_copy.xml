@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="edit_copy_saved_format">Saved %1$s</string>
+
+    <string name="edit_copy_image_title">Resize and convert</string>
+    <string name="edit_copy_image_convert">Convert</string>
+    <string name="edit_copy_image_format">Format</string>
+    <string name="edit_copy_image_format_keep">Same as original</string>
+    <string name="edit_copy_image_format_jpeg" translatable="false">JPEG</string>
+    <string name="edit_copy_image_format_png" translatable="false">PNG</string>
+    <string name="edit_copy_image_format_webp" translatable="false">WEBP</string>
+    <string name="edit_copy_image_size">Longest side, pixels</string>
+    <string name="edit_copy_image_size_original">Original</string>
+    <string name="edit_copy_image_size_4096" translatable="false">4096</string>
+    <string name="edit_copy_image_size_2048" translatable="false">2048</string>
+    <string name="edit_copy_image_size_1280" translatable="false">1280</string>
+    <string name="edit_copy_image_size_640" translatable="false">640</string>
+    <string name="edit_copy_image_quality_format">Quality: %1$d</string>
+    <string name="edit_copy_image_note">New files are saved next to the originals. Dates are kept; location and other details are not.</string>
+    <string name="edit_copy_image_progress_format">Converting %1$d of %2$d</string>
+    <plurals name="edit_copy_image_saved_format">
+        <item quantity="one">Saved %1$d picture</item>
+        <item quantity="other">Saved %1$d pictures</item>
+    </plurals>
+    <string name="edit_copy_image_failed_format">Saved %1$d of %2$d. Could not convert:\n%3$s</string>
+
+    <string name="edit_copy_pdf_title">PDF password</string>
+    <string name="edit_copy_pdf_add">Add password</string>
+    <string name="edit_copy_pdf_remove">Remove</string>
+    <string name="edit_copy_pdf_password">Password</string>
+    <string name="edit_copy_pdf_confirm">Confirm password</string>
+    <string name="edit_copy_pdf_checking">Checking the PDF…</string>
+    <string name="edit_copy_pdf_saving">Saving a copy…</string>
+    <string name="edit_copy_pdf_message_add">Save a copy that needs a password to open. The original stays unprotected.</string>
+    <string name="edit_copy_pdf_message_remove">Enter the password to save an unprotected copy.</string>
+    <string name="edit_copy_pdf_message_restricted">This PDF is restricted. Enter its owner password to save an unrestricted copy.</string>
+    <string name="edit_copy_pdf_message_open">This PDF is encrypted but needs no password. Save an unencrypted copy?</string>
+    <string name="edit_copy_pdf_protected_name_format">%1$s (protected).pdf</string>
+    <string name="edit_copy_pdf_unlocked_name_format">%1$s (unlocked).pdf</string>
+    <string name="edit_copy_pdf_error_empty">Enter a password</string>
+    <string name="edit_copy_pdf_error_mismatch">The passwords don\'t match</string>
+    <string name="edit_copy_pdf_error_wrong_password">Wrong password</string>
+    <string name="edit_copy_pdf_error_not_owner">That is not the owner password</string>
+    <string name="edit_copy_pdf_error_characters">PDF passwords can\'t use some of these characters</string>
+    <string name="edit_copy_pdf_error_failed">Could not save a copy of this PDF.</string>
+</resources>
