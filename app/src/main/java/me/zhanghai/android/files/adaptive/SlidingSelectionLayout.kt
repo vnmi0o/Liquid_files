@@ -5,7 +5,7 @@
 
 package me.zhanghai.android.files.adaptive
 
-import android.animation.ValueAnimator
+import android.animation.TimeAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -15,7 +15,6 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.animation.PathInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.ColorInt
@@ -42,11 +41,26 @@ class SlidingSelectionLayout @JvmOverloads constructor(
     private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var trackPaint: Paint? = null
 
-    private val from = RectF()
     private val thumb = RectF()
     private val track = RectF()
-    private var progress = 1f
-    private var animator: ValueAnimator? = null
+    // How far the highlight's sides still are from the chosen child's, and how much it gives way.
+    private val leftOffset = Spring(SLIDE_STIFFNESS, SLIDE_DAMPING)
+    private val rightOffset = Spring(SLIDE_STIFFNESS, SLIDE_DAMPING)
+    private val press = Spring(PRESS_STIFFNESS, PRESS_DAMPING)
+    private val animator = TimeAnimator().apply {
+        setTimeListener { animation, _, delta ->
+            val seconds = delta / 1000f
+            leftOffset.step(seconds)
+            rightOffset.step(seconds)
+            press.step(seconds)
+            if (leftOffset.isSettled(0.5f) && rightOffset.isSettled(0.5f) &&
+                press.isSettled(0.01f)) {
+                settle()
+                animation.cancel()
+            }
+            invalidate()
+        }
+    }
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
@@ -69,34 +83,49 @@ class SlidingSelectionLayout @JvmOverloads constructor(
 
     /** Forgets the highlight, for a new set of choices. */
     fun reset() {
-        animator?.cancel()
+        animator.cancel()
+        settle()
         selectedIndex = -1
-        progress = 1f
+    }
+
+    private fun settle() {
+        leftOffset.snapTo(0f)
+        rightOffset.snapTo(0f)
+        press.snapTo(press.target)
+    }
+
+    private fun startSprings() {
+        if (LensMotion.animationsEnabled() && isAttachedToWindow) {
+            if (!animator.isStarted) {
+                animator.start()
+            }
+        } else {
+            settle()
+        }
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        settle()
+        super.onDetachedFromWindow()
     }
 
     /** Selecting what is selected already leaves a slide in progress alone. */
     fun select(index: Int) {
         if (index != selectedIndex) {
-            val slides = isLaidOut && currentThumb(thumb)
-            if (slides) {
-                from.set(thumb)
-            }
-            animator?.cancel()
+            val old = getChildAt(selectedIndex)
+            val new = getChildAt(index)
             selectedIndex = index
-            progress = 1f
-            if (slides) {
-                progress = 0f
-                animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = SLIDE_DURATION_MS
-                    interpolator = PathInterpolator(0.25f, 1f, 0.5f, 1f)
-                    addUpdateListener {
-                        progress = it.animatedValue as Float
-                        this@SlidingSelectionLayout.invalidate()
-                    }
-                    start()
-                }
+            press.target = if (new?.isPressed == true) 1f else 0f
+            if (isLaidOut && old != null && old.width > 0 && new != null && new.width > 0) {
+                leftOffset.shift((old.left - new.left).toFloat())
+                rightOffset.shift((old.right - new.right).toFloat())
+                startSprings()
+            } else {
+                settle()
+                invalidate()
             }
-            invalidate()
         }
         children.forEachIndexed { childIndex, child ->
             child.isSelected = childIndex == index
@@ -130,26 +159,22 @@ class SlidingSelectionLayout @JvmOverloads constructor(
         }
         val inset = (if (trackPaint != null) SEGMENT_INSET_DP else CHIP_INSET_DP) * density
         // Gives way a little under the finger.
-        val press = if (child.isPressed) PRESS_INSET_DP * density else 0f
+        val press = press.value * PRESS_INSET_DP * density
         out.set(
-            child.left + press, child.top + inset + press, child.right - press,
-            child.bottom - inset - press
+            child.left + leftOffset.value + press, child.top + inset + press,
+            child.right + rightOffset.value - press, child.bottom - inset - press
         )
-        if (progress < 1f) {
-            out.set(
-                from.left + (out.left - from.left) * progress,
-                from.top + (out.top - from.top) * progress,
-                from.right + (out.right - from.right) * progress,
-                from.bottom + (out.bottom - from.bottom) * progress
-            )
-        }
         return true
     }
 
     override fun childDrawableStateChanged(child: View) {
         super.childDrawableStateChanged(child)
 
-        invalidate()
+        val target = if (getChildAt(selectedIndex)?.isPressed == true) 1f else 0f
+        if (press.target != target) {
+            press.target = target
+            startSprings()
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -208,7 +233,10 @@ class SlidingSelectionLayout @JvmOverloads constructor(
     }
 
     private companion object {
-        const val SLIDE_DURATION_MS = 300L
+        const val SLIDE_STIFFNESS = 420f
+        const val SLIDE_DAMPING = 0.86f
+        const val PRESS_STIFFNESS = 700f
+        const val PRESS_DAMPING = 0.8f
         const val TRACK_INSET_DP = 6
         const val SEGMENT_INSET_DP = 8
         const val CHIP_INSET_DP = 8

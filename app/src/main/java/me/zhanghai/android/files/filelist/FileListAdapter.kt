@@ -675,6 +675,10 @@ class FileListAdapter(
         recyclerView.recycledViewPool.setMaxRecycledViews(
             FileViewType.GRID.ordinal, (gridColumns * 4).coerceAtLeast(5)
         )
+        // Enough for a screen of rows, which a list that is swapped for another needs all at once.
+        for (viewType in intArrayOf(FileViewType.LIST.ordinal, VIEW_TYPE_COLUMNS)) {
+            recyclerView.recycledViewPool.setMaxRecycledViews(viewType, MAX_RECYCLED_ROWS)
+        }
         recyclerView.setItemViewCacheSize((gridColumns * 2).coerceAtLeast(2))
     }
 
@@ -743,6 +747,7 @@ class FileListAdapter(
     companion object {
         private const val MAX_EXTENSION_LABEL_LENGTH = 5
         private const val SHARPEN_DELAY_MILLIS = 400L
+        private const val MAX_RECYCLED_ROWS = 24
 
         private val VIEW_TYPE_COLUMNS = FileViewType.entries.size
 

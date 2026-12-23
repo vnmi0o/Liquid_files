@@ -38,6 +38,11 @@ class Spring(var stiffness: Float, var dampingRatio: Float) {
         velocity = 0f
     }
 
+    /** Moves the origin of what is measured, which leaves the target and the speed alone. */
+    fun shift(delta: Float) {
+        value += delta
+    }
+
     private companion object {
         /** After a dropped frame the spring slows down rather than jumps. */
         const val MAX_FRAME = 0.034f
