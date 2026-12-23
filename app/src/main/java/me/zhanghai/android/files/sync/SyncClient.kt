@@ -295,10 +295,10 @@ class SyncClient(config: SyncConfig) {
 
     fun ignored(failure: String): List<SyncIgnoredRequest> {
         val config = get("config")
-        return parseConfig(failure) { ignored(config) }
+        return parseConfig(failure) { parseIgnored(config) }
     }
 
-    private fun ignored(config: String): List<SyncIgnoredRequest> {
+    private fun parseIgnored(config: String): List<SyncIgnoredRequest> {
         val devices = SyncIgnoreLists.devices(config).map {
             val id = it.getString("deviceID")
             SyncIgnoredRequest(id, null, it.optString("name").ifEmpty { SyncParser.shortId(id) })
