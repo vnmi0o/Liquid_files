@@ -65,9 +65,12 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         val viewLifecycleOwner = viewLifecycleOwner
         NavigationItemListLiveData.observe(viewLifecycleOwner) { onNavigationItemsChanged(it) }
         listener.observeCurrentPath(viewLifecycleOwner) { onCurrentPathChanged(it) }
-        // Rows are bound whole, as the request count is in the subtitle of one.
+        // The request count is in the subtitle of a destination, which are the first rows.
         SyncRequests.count.observe(viewLifecycleOwner) {
-            adapter.notifyItemRangeChanged(0, adapter.itemCount)
+            val destinations = destinationItems.size
+            if (destinations > 0) {
+                adapter.notifyItemRangeChanged(0, minOf(adapter.itemCount, destinations + 1))
+            }
         }
     }
 

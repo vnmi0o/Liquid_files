@@ -348,7 +348,7 @@ class SyncFragment : Fragment() {
             SyncFolderState.SCANNING -> getString(R.string.sync_scanning)
             SyncFolderState.SYNCING -> {
                 val percent = status?.let { SyncParser.percent(it) } ?: 0
-                val left = status?.needBytes ?: 0
+                val left = status?.needBytes ?: 0L
                 if (left > 0) {
                     getString(
                         R.string.sync_syncing_left, percent,
@@ -543,8 +543,9 @@ class SyncFragment : Fragment() {
     }
 
     private fun showIgnored() {
+        val unreadable = getString(R.string.sync_config_not_read)
         viewLifecycleOwner.lifecycleScope.launch {
-            val ignored = viewModel.query { ignored() } ?: return@launch
+            val ignored = viewModel.query { ignored(unreadable) } ?: return@launch
             if (ignored.isEmpty()) {
                 showToast(R.string.sync_nothing_ignored)
                 return@launch
@@ -616,11 +617,16 @@ class SyncFragment : Fragment() {
             anchor,
             R.string.sync_add_folder to { startPicking(null) },
             R.string.sync_add_device to { askNewDevice() },
-            R.string.sync_share_id to { overview?.let { shareText(it.myId) } },
+            R.string.sync_share_id to { shareMyId() },
             R.string.sync_ignored to { showIgnored() },
             R.string.sync_settings_options to { openOptions() },
             R.string.sync_open_app to { openSyncthing() }
         )
+    }
+
+    private fun shareMyId() {
+        val myId = overview?.myId ?: return
+        shareText(myId)
     }
 
     private fun offerPickedFolder() {

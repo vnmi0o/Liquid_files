@@ -21,6 +21,13 @@ import org.json.JSONException
 object SyncRequests {
     val count = MutableLiveData(0)
 
+    /** Only a change is passed on, as observers redraw for each. */
+    fun update(value: Int) {
+        if (count.value != value) {
+            count.value = value
+        }
+    }
+
     suspend fun check(context: Context) {
         val store = SyncStore(context)
         val config = withContext(Dispatchers.IO) { store.load() } ?: return
@@ -33,8 +40,8 @@ object SyncRequests {
             return
         }
         // Unless it was disconnected in the meantime.
-        if (store.load() != null) {
-            count.value = pending
+        if (withContext(Dispatchers.IO) { store.load() } != null) {
+            update(pending)
         }
     }
 }

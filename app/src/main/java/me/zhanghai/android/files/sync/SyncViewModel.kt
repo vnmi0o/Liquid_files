@@ -71,7 +71,7 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         client = null
         unverified = null
         _state.value = SyncState.NotSetUp
-        SyncRequests.count.value = 0
+        SyncRequests.update(0)
         generation.value++
     }
 
@@ -151,10 +151,16 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 throw e
             }
+            if (unverified !== config) {
+                return
+            }
+            withContext(Dispatchers.IO) { store.save(candidate.config) }
             if (unverified === config) {
-                store.save(candidate.config)
                 unverified = null
                 client = candidate
+            } else if (unverified == null) {
+                // Disconnected while it was being saved.
+                store.clear()
             }
         }
     }
@@ -162,8 +168,7 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private fun publish(client: SyncClient, overview: SyncOverview) {
         if (client === this.client) {
             _state.value = SyncState.Connected(overview)
-            SyncRequests.count.value =
-                overview.pendingDevices.size + overview.pendingFolders.size
+            SyncRequests.update(overview.pendingDevices.size + overview.pendingFolders.size)
         }
     }
 

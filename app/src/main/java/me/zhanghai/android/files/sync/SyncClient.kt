@@ -7,6 +7,7 @@ package me.zhanghai.android.files.sync
 
 import android.annotation.SuppressLint
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -284,8 +285,20 @@ class SyncClient(config: SyncConfig) {
         forgetPending("folders?folder=${encode(folderId)}&device=${encode(deviceId)}")
     }
 
-    fun ignored(): List<SyncIgnoredRequest> {
+    /** The configuration holds secrets, and a parser's message can quote all of its input. */
+    private fun <T> parseConfig(failure: String, parse: () -> T): T =
+        try {
+            parse()
+        } catch (e: JSONException) {
+            throw SyncException(SyncException.Kind.FAILED, failure)
+        }
+
+    fun ignored(failure: String): List<SyncIgnoredRequest> {
         val config = get("config")
+        return parseConfig(failure) { ignored(config) }
+    }
+
+    private fun ignored(config: String): List<SyncIgnoredRequest> {
         val devices = SyncIgnoreLists.devices(config).map {
             val id = it.getString("deviceID")
             SyncIgnoredRequest(id, null, it.optString("name").ifEmpty { SyncParser.shortId(id) })
@@ -314,8 +327,9 @@ class SyncClient(config: SyncConfig) {
     }
 
     private fun changeConfig(failure: String, change: (JSONObject) -> Boolean) {
-        val config = JSONObject(get("config"))
-        if (!change(config)) {
+        val text = get("config")
+        val config = parseConfig(failure) { JSONObject(text) }
+        if (!parseConfig(failure) { change(config) }) {
             return
         }
         try {
