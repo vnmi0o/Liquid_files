@@ -111,6 +111,17 @@ class DockMorphTest {
     }
 
     @Test
+    fun travelCarriesTheSpeedOfAnInterruptedRun() {
+        val step = 0.001f
+        val start = (DockMorph.travel(0.5f, 0f, step, 0.1f, 2f) - 0.5f) / step
+        assertEquals(2f, start, 0.1f)
+        assertEquals(0f, DockMorph.travel(0.5f, 0f, 1f, 0.1f, 2f), EPS)
+        assertEquals(
+            DockMorph.travel(0.5f, 0f, 0.5f, 0.1f), DockMorph.travel(0.5f, 0f, 0.5f, 0.1f, 2f), EPS
+        )
+    }
+
+    @Test
     fun travelIsSettledBeforeTheGlassTakesOver() {
         var t = DockMorph.SETTLED
         while (t <= 1f) {

@@ -173,14 +173,22 @@ object DockMorph {
 
     /**
      * Time to progress for one run of [from] to [to]: eases in and out, then overshoots by
-     * [overshoot] of the distance and settles back, like a soft spring, by [SETTLED].
+     * [overshoot] of the distance and settles back, like a soft spring, by [SETTLED]. [speed] is
+     * what is left of an interrupted run, in progress per run; it dies away over the first part.
      */
-    fun travel(from: Float, to: Float, time: Float, overshoot: Float): Float {
+    fun travel(
+        from: Float,
+        to: Float,
+        time: Float,
+        overshoot: Float,
+        speed: Float = 0f
+    ): Float {
         val t = time.coerceIn(0f, 1f)
         val base = ease((t / TRAVEL_END).coerceAtMost(1f))
         val w = ((t - BOUNCE_START) / (SETTLED - BOUNCE_START)).coerceIn(0f, 1f)
         val bounce = sin(PI.toFloat() * w).let { it * it }
-        return from + (to - from) * (base + overshoot * bounce)
+        val left = 1f - (t / CARRY_END).coerceAtMost(1f)
+        return from + (to - from) * (base + overshoot * bounce) + speed * t * left * left
     }
 
     fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
@@ -207,6 +215,7 @@ object DockMorph {
     private const val NECK_SPREAD = 0.5f
     private const val HANDLE_SIZE = 2.4f
     private const val TRAVEL_END = 0.65f
+    private const val CARRY_END = 0.4f
     private const val BOUNCE_START = 0.45f
     /** From here on [travel] is exactly at its end, so the glass can take over without a seam. */
     const val SETTLED = 0.84f
