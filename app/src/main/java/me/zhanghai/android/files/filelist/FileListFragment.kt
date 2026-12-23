@@ -753,7 +753,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
-    private val previewCursorFile = Runnable {
+    private val previewCursorFile: Runnable = Runnable {
         val file = if (view != null && previewPane.isShown) keyboard.file else null
         if (file != null) {
             setPreviewedFile(file.takeUnless { it.attributes.isDirectory })
