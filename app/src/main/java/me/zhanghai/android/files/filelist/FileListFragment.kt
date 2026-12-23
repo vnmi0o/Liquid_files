@@ -39,9 +39,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
-import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
@@ -103,6 +100,7 @@ import me.zhanghai.android.files.selection.OutermostItems
 import me.zhanghai.android.files.selection.PasteBubble
 import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.shortcut.FileShortcuts
 import me.zhanghai.android.files.terminal.Terminal
 import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.ui.CoordinatorAppBarLayout
@@ -2256,33 +2254,10 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     }
 
     private fun createShortcut(path: Path, mimeType: MimeType) {
-        val context = requireContext()
-        val isDirectory = mimeType == MimeType.DIRECTORY
-        val shortcutInfo = ShortcutInfoCompat.Builder(context, path.toString())
-            // The storage root is named "0" on disk.
-            .setShortLabel(NavigationRootMapLiveData.valueCompat[path]?.getName(context) ?: path.name)
-            .setIntent(
-                if (isDirectory) {
-                    FileListActivity.createViewIntent(path)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                } else {
-                    OpenFileActivity.createIntent(path, mimeType)
-                }
-            )
-            .setIcon(
-                IconCompat.createWithResource(
-                    context, if (isDirectory) {
-                        R.mipmap.directory_shortcut_icon
-                    } else {
-                        R.mipmap.file_shortcut_icon
-                    }
-                )
-            )
-            .build()
-        ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            showToast(R.string.shortcut_created)
-        }
+        // The storage root is named "0" on disk.
+        val label = NavigationRootMapLiveData.valueCompat[path]?.getName(requireContext())
+            ?: path.name
+        FileShortcuts.pin(requireContext(), path, mimeType, label)
     }
 
     override fun showPropertiesDialog(file: FileItem) {

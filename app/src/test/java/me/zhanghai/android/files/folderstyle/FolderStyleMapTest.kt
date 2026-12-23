@@ -69,4 +69,11 @@ class FolderStyleMapTest {
         val styles = mapOf("/a" to red, "/a/x" to blue, "/ab" to blue)
         assertEquals(mapOf("/ab" to blue), FolderStyleMap.removed(styles, "/a"))
     }
+
+    @Test
+    fun choosingAnIconKeepsTheColour() {
+        val styles = FolderStyleMap.set(mapOf("/a" to red), listOf("/a"), FolderStyle.ICON, "star")
+        assertEquals("red", styles.getValue("/a").color)
+        assertEquals("star", styles.getValue("/a").icon)
+    }
 }

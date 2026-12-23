@@ -425,9 +425,7 @@ class FileListAdapter(
             }
         }
         if (isDirectory) {
-            holder.directoryThumbnailImage.setColorFilter(
-                FolderStyles.iconColor(holder.directoryThumbnailImage, path)
-            )
+            FolderStyles.applyTo(holder.directoryThumbnailImage, path)
         }
         if (payloads.isNotEmpty()) {
             return
@@ -831,7 +829,7 @@ class FileListAdapter(
         var columnCells: FileColumnCells? = null
     }
 
-    /** A folder was given another colour. */
+    /** A folder was given another colour or icon. */
     fun refreshFolderColors() {
         notifyItemRangeChanged(0, itemCount, PAYLOAD_STATE_CHANGED)
     }

@@ -15,11 +15,14 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
+import java.io.File
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
+import me.zhanghai.android.files.folderstyle.FolderStyles
 
 class TrashAdapter(
     private val onClick: (View, TrashEntry) -> Unit
@@ -37,7 +40,7 @@ class TrashAdapter(
         val context = view.context
         val mimeType =
             if (entry.isDirectory) MimeType.DIRECTORY else MimeType.guessFromPath(entry.name)
-        view.findViewById<ImageView>(R.id.recentIcon).setImageResource(mimeType.iconRes)
+        bindIcon(view.findViewById(R.id.recentIcon), entry, mimeType)
         view.findViewById<View>(R.id.recentThumbnail).isVisible = false
         view.findViewById<TextView>(R.id.recentName).text = entry.name
         val folder = when (val path = entry.originalPath) {
@@ -63,6 +66,21 @@ class TrashAdapter(
         }
         view.findViewById<TextView>(R.id.recentSubtitle).text = parts.joinToString(" \u00B7 ")
         view.setOnClickListener { onClick(it, entry) }
+    }
+
+    /** A trashed folder keeps the icon and colour chosen for it. */
+    private fun bindIcon(view: ImageView, entry: TrashEntry, mimeType: MimeType) {
+        val path = entry.originalPath?.takeIf { entry.isDirectory }
+            ?.let { File(entry.volume, it).path }
+        val icon = path?.let { FolderStyles.iconOf(it) }
+        view.setImageResource(icon?.iconRes ?: mimeType.iconRes)
+        val color = path?.let { FolderStyles.colorOf(it) }?.argb
+            ?: icon?.let { MaterialColors.getColor(view, androidx.appcompat.R.attr.colorPrimary) }
+        if (color != null) {
+            view.setColorFilter(color)
+        } else {
+            view.clearColorFilter()
+        }
     }
 
     private object EntryDiff : DiffUtil.ItemCallback<TrashEntry>() {

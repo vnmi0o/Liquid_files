@@ -7,6 +7,7 @@ package me.zhanghai.android.files.folderstyle
 
 import android.content.res.Configuration
 import android.view.View
+import android.widget.ImageView
 import androidx.annotation.ColorInt
 import androidx.core.content.edit
 import androidx.lifecycle.LiveData
@@ -17,10 +18,11 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.defaultSharedPreferences
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.shortcut.FileShortcuts
 import me.zhanghai.android.files.ui.FolderTint
 
 /**
- * The colours the user gave folders. Read from preferences once and answered from memory after
+ * The colours and icons the user gave folders. Read from preferences once and answered from memory after
  * that, so binding a row never touches the disk. Safe to call from file jobs.
  */
 object FolderStyles {
@@ -59,6 +61,52 @@ object FolderStyles {
     /** By [key]; a local path is its own key. */
     fun colorOf(key: String): FolderColor? = FolderColor.fromKey(styles[key]?.color)
 
+    fun iconOf(path: Path): FolderIcon? {
+        val styles = styles
+        return if (styles.isEmpty()) null else FolderIcon.fromKey(styles[key(path)]?.icon)
+    }
+
+    /** By [key]; a local path is its own key. */
+    fun iconOf(key: String): FolderIcon? = FolderIcon.fromKey(styles[key]?.icon)
+
+    /**
+     * Draws the folder at [path] into [view], which otherwise shows
+     * R.drawable.file_directory_thumbnail.
+     */
+    fun applyTo(view: ImageView, path: Path) {
+        show(view, iconColor(view, path), iconOf(path))
+    }
+
+    /** By [key]; a local path is its own key. */
+    fun applyTo(view: ImageView, key: String) {
+        show(view, iconColor(view, key), iconOf(key))
+    }
+
+    /** The small one-colour folder of plain lists, by [key]. */
+    fun applyGlyph(view: ImageView, key: String) {
+        view.setImageResource(iconOf(key)?.iconRes ?: R.drawable.directory_icon_white_24dp)
+        view.setColorFilter(
+            colorOf(key)?.argb
+                ?: MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlNormal)
+        )
+    }
+
+    private fun show(view: ImageView, @ColorInt color: Int, icon: FolderIcon?) {
+        val current = view.drawable as? FolderIconDrawable
+        if (icon != null) {
+            // The drawable has two colours of its own, which a filter would flatten.
+            view.clearColorFilter()
+            if (current == null || current.icon != icon || current.color != color) {
+                view.setImageDrawable(FolderIconDrawable(view.context, icon, color))
+            }
+        } else {
+            if (current != null) {
+                view.setImageResource(R.drawable.file_directory_thumbnail)
+            }
+            view.setColorFilter(color)
+        }
+    }
+
     /** The colour of the icon of the folder at [path]: the chosen one, or else the theme's. */
     @ColorInt
     fun iconColor(view: View, path: Path): Int = colorOf(path)?.argb ?: themeColor(view)
@@ -78,6 +126,13 @@ object FolderStyles {
     /** Null [color] goes back to the default. */
     fun setColor(keys: Collection<String>, color: FolderColor?) {
         update { FolderStyleMap.set(it, keys, FolderStyle.COLOR, color?.key) }
+        FileShortcuts.restyled(keys)
+    }
+
+    /** Null [icon] is the plain folder. */
+    fun setIcon(keys: Collection<String>, icon: FolderIcon?) {
+        update { FolderStyleMap.set(it, keys, FolderStyle.ICON, icon?.key) }
+        FileShortcuts.restyled(keys)
     }
 
     /** A rename or move to a place that did not exist. */
@@ -85,6 +140,8 @@ object FolderStyles {
         update {
             if (it.isEmpty()) it else FolderStyleMap.moved(it, key(source), key(target), true)
         }
+        // Also called for files, whose pinned shortcuts follow them too.
+        FileShortcuts.moved(key(source), key(target))
     }
 
     /** The contents of [source] went into [target], which keeps its own style if it has one. */
@@ -92,6 +149,7 @@ object FolderStyles {
         update {
             if (it.isEmpty()) it else FolderStyleMap.moved(it, key(source), key(target), false)
         }
+        FileShortcuts.moved(key(source), key(target))
     }
 
     /** A folder was deleted, or a new one made where one may have been before. */

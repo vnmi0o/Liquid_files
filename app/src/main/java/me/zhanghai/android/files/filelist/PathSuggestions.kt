@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -29,6 +30,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
 import java.io.File
@@ -150,6 +152,7 @@ private class SuggestionsAdapter(
         val path = getItem(position)
         val label = holder.itemView.context.getString(R.string.shell_internal_storage)
         val parent = path.substringBeforeLast('/').ifEmpty { "/" }
+        FolderStyles.applyGlyph(holder.icon, path)
         holder.name.text = path.substringAfterLast('/')
         holder.location.text = when {
             parent == storageRoot -> label
@@ -160,6 +163,7 @@ private class SuggestionsAdapter(
     }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.pathSuggestionIcon)
         val name: TextView = view.findViewById(R.id.pathSuggestionName)
         val location: TextView = view.findViewById(R.id.pathSuggestionLocation)
     }

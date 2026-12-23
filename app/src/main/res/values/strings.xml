@@ -303,7 +303,7 @@
     <string name="file_list_action_copy_path">Copy path</string>
     <string name="file_list_action_open_in_terminal">Open in terminal</string>
     <string name="file_list_action_add_bookmark">Pin folder</string>
-    <string name="file_list_action_create_shortcut">Create shortcut</string>
+    <string name="file_list_action_create_shortcut">Add to Home screen</string>
     <string name="file_list_breadcrumb_action_copy_path" translatable="false">@string/file_list_action_copy_path</string>
     <string name="file_list_breadcrumb_action_open_in_new_task">Open in new window</string>
     <string name="file_list_select_title_format">%1$,d</string>
