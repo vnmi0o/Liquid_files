@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -38,7 +40,6 @@ import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.home.CategoryFilesActivity
 import me.zhanghai.android.files.home.HomeViewModel
 import me.zhanghai.android.files.home.SegmentedBarView
-import me.zhanghai.android.files.home.SpringNumber
 import me.zhanghai.android.files.home.StorageCategory
 import me.zhanghai.android.files.home.StorageMath
 import me.zhanghai.android.files.home.StorageRingView
@@ -66,6 +67,7 @@ class HomeFragment : Fragment() {
     private lateinit var updatedText: TextView
     private lateinit var categories: ViewGroup
     private lateinit var manage: LinearLayout
+    private lateinit var legend: TextView
     private var segments: SegmentedBarView? = null
     private var locations: LinearLayout? = null
     private var largestList: LinearLayout? = null
@@ -82,20 +84,6 @@ class HomeFragment : Fragment() {
 
     private var snapshot: StorageSnapshot? = null
     private var refreshing = false
-
-    // Stops once the text can no longer change, instead of redrawing it for seconds afterwards.
-    private val freeSpring = SpringNumber(stiffness = 90f, minimumVisibleChange = 5e6f) { bytes ->
-        if (view != null) {
-            freeText.text = getString(
-                R.string.home_free, bytes.toLong().asFileSize().formatHumanReadable(requireContext())
-            )
-        }
-    }
-    private val percentSpring = SpringNumber(stiffness = 140f, damping = 0.8f) { percent ->
-        if (view != null) {
-            ring.setCenterText("${percent.toInt().coerceIn(0, 100)}%")
-        }
-    }
 
     private val host: NavigationFragment.Listener
         get() = requireActivity() as NavigationFragment.Listener
@@ -134,6 +122,7 @@ class HomeFragment : Fragment() {
         updatedText = view.findViewById(R.id.homeUpdated)
         categories = view.findViewById(R.id.homeCategories)
         manage = view.findViewById(R.id.homeManage)
+        legend = view.findViewById(R.id.homeLegend)
         segments = view.findViewById(R.id.homeSegments)
         locations = view.findViewById(R.id.homeLocations)
         largestList = view.findViewById(R.id.homeLargest)
@@ -191,6 +180,16 @@ class HomeFragment : Fragment() {
         viewModel.refreshTrashSize()
     }
 
+    // Switching to this tab only shows the view again, so the storage fills up anew here.
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+
+        if (!hidden && view != null) {
+            ring.replay()
+            segments?.replay()
+        }
+    }
+
     private fun bindStorage() {
         val snapshot = snapshot
         if (snapshot == null) {
@@ -200,17 +199,16 @@ class HomeFragment : Fragment() {
         val context = requireContext()
         val free = snapshot.freeBytes.asFileSize().formatHumanReadable(context)
         val total = snapshot.totalBytes.asFileSize().formatHumanReadable(context)
-        // The headline numbers glide up to their values on a spring instead of just appearing.
-        freeSpring.animateTo(snapshot.freeBytes.toFloat())
-        percentSpring.animateTo(snapshot.freePercent.toFloat())
+        freeText.text = getString(R.string.home_free, free)
         totalText.text = getString(R.string.home_of_total, total)
         val order = StorageCategory.values()
         val bytes = order.map { snapshot.categoryBytes[it] ?: 0L }
         val fractions =
             bytes.map { if (snapshot.totalBytes > 0) it.toDouble() / snapshot.totalBytes else 0.0 }
         val colors = order.map { colorOf(it) }.toIntArray()
-        ring.setData(fractions, colors, "${snapshot.freePercent}%", getString(R.string.home_ring_free))
+        ring.setData(fractions, colors, snapshot.freePercent, getString(R.string.home_ring_free))
         segments?.setData(fractions, colors)
+        legend.text = legendOf(order.filter { bytes[it.ordinal] > 0 })
         ring.contentDescription =
             getString(R.string.home_ring_description, snapshot.freePercent, free, total)
         val largest = bytes.maxOrNull() ?: 0L
@@ -240,6 +238,19 @@ class HomeFragment : Fragment() {
         }
         bindUpdated()
     }
+
+    /** A dot in each category's colour before its name, wrapping as ordinary text. */
+    private fun legendOf(categories: List<StorageCategory>): CharSequence =
+        buildSpannedString {
+            for (category in categories) {
+                if (isNotEmpty()) {
+                    append("   ")
+                }
+                color(colorOf(category)) { append('\u25CF') }
+                // Non-breaking, so that a dot and its name stay on one line.
+                append('\u00A0').append(getString(nameOf(category)).replace(' ', '\u00A0'))
+            }
+        }
 
     private fun buildCategoryRows(shown: List<StorageCategory>) {
         categories.removeAllViews()
