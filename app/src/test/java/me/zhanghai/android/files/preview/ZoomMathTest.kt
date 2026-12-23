@@ -67,6 +67,26 @@ class ZoomMathTest {
     }
 
     @Test
+    fun aPageThatOnlyJustFillsTheWidthCanBePanned() {
+        for (size in listOf(720, 1080, 1752, 2800)) {
+            for (pageWidth in 100..size - 32) {
+                val zoom = (size - 32f) / pageWidth
+                val inset = (size - pageWidth) / 2f
+                ZoomMath.panAcross(0f, size, zoom, inset, 16f)
+                ZoomMath.panAcross(-5000f, size, zoom * 1.000001f, inset, 16f)
+            }
+        }
+    }
+
+    @Test
+    fun backAtFitAPageIsBroughtWhole() {
+        assertEquals(-180, ZoomMath.scrollToShow(-168, 700, 12, 900))
+        assertEquals(50, ZoomMath.scrollToShow(100, 950, 12, 900))
+        assertEquals(0, ZoomMath.scrollToShow(50, 800, 12, 900))
+        assertEquals(0, ZoomMath.scrollToShow(-100, 1000, 12, 900))
+    }
+
+    @Test
     fun zoomLimitsFollowTheWidthOfThePage() {
         assertEquals(ZoomMath.MIN_ZOOM, ZoomMath.coerceZoom(0.1f, 1f), 0f)
         assertEquals(5f, ZoomMath.coerceZoom(20f, 1f), 0f)

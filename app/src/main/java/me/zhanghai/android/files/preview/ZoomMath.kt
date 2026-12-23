@@ -39,9 +39,24 @@ internal object ZoomMath {
         return if (zoom < 1f || (size - 2 * inset) * zoom <= size - 2 * kept) {
             size * (1 - zoom) / 2
         } else {
-            pan.coerceIn(size - kept - (size - inset) * zoom, kept - inset * zoom)
+            val end = kept - inset * zoom
+            // Where the page only just fills the screen, rounding can put the two out of order.
+            val start = (size - kept - (size - inset) * zoom).coerceAtMost(end)
+            pan.coerceIn(start, end)
         }
     }
+
+    /**
+     * How far to scroll, once a zoom is back at fit, for the page from [top] to [bottom] to be
+     * whole between [start] and [end]; 0 when it is, or when it is too long for that.
+     */
+    fun scrollToShow(top: Int, bottom: Int, start: Int, end: Int): Int =
+        when {
+            bottom - top > end - start -> 0
+            top < start -> top - start
+            bottom > end -> bottom - end
+            else -> 0
+        }
 
     fun panDown(pan: Float, size: Int, zoom: Float): Float =
         if (zoom < 1f) size * (1 - zoom) / 2 else clampPan(pan, size, zoom)

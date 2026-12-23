@@ -349,8 +349,25 @@ internal class ZoomListLayout(
             duration = ZOOM_MILLIS
             interpolator = DecelerateInterpolator()
             addUpdateListener { zoomTo(it.animatedValue as Float, focusX, focusY) }
-            doOnEnd { settle() }
+            doOnEnd {
+                if (target == 1f && zoom == 1f) {
+                    showWholePage()
+                }
+                settle()
+            }
             start()
+        }
+    }
+
+    /** Zooming leaves the list scrolled to anywhere; back at fit, a page is whole again. */
+    private fun showWholePage() {
+        val start = list.paddingTop
+        val end = list.height - list.paddingBottom
+        val page = (0 until list.childCount).map { list.getChildAt(it) }
+            .minByOrNull { abs(it.top + it.bottom - start - end) } ?: return
+        val scroll = ZoomMath.scrollToShow(page.top, page.bottom, start, end)
+        if (scroll != 0) {
+            list.smoothScrollBy(0, scroll)
         }
     }
 
