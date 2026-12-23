@@ -186,6 +186,10 @@ class FileListShellDelegate(
             )
             speedDial.visibility = View.GONE
         }
+        // The search field says what the search page is.
+        if (viewModel.category?.isSearch == true) {
+            root.findViewById<View>(R.id.largeTitle).visibility = View.GONE
+        }
     }
 
     /** The toolbar creates its action menu view lazily, so style the bubbles after it exists. */

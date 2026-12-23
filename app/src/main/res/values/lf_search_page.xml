@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_search_page_hint">Search all your files</string>
+    <string name="lf_search_page_hint_folders">Search for the folder to paste into</string>
+</resources>

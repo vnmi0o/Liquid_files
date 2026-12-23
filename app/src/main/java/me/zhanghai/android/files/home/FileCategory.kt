@@ -18,10 +18,15 @@ import me.zhanghai.android.files.settings.PathSettings
 
 /**
  * What the Files screen lists instead of a folder: the files of one [kind] from all over the
- * storage, or without a kind the biggest files.
+ * storage, or without a kind the biggest files. With [isSearch] it is instead the search page,
+ * which lists what is found anywhere in the storage.
  */
 @Parcelize
-class FileCategory(val kind: StorageCategory?, val title: String) : Parcelable {
+class FileCategory(
+    val kind: StorageCategory?,
+    val title: String,
+    val isSearch: Boolean = false
+) : Parcelable {
     /** Null when there is nothing to list. */
     val selection: String?
         get() =
@@ -52,7 +57,8 @@ class FileCategory(val kind: StorageCategory?, val title: String) : Parcelable {
      * are filled in the first time, because without them changes go to the general settings.
      */
     fun prepareSettingsPath(): Path {
-        val path = Paths.get("/lf-category/${kind?.name ?: "LARGEST"}")
+        val name = if (isSearch) "SEARCH" else kind?.name ?: "LARGEST"
+        val path = Paths.get("/lf-category/$name")
         val viewType = PathSettings.getFileListViewType(path)
         if (viewType.value == null) {
             viewType.putValue(if (isMedia) FileViewType.GRID else FileViewType.LIST)

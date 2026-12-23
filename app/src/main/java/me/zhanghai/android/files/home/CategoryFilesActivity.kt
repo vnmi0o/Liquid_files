@@ -13,8 +13,10 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.commit
 import com.google.android.material.color.MaterialColors
@@ -32,7 +34,7 @@ import me.zhanghai.android.files.util.putArgs
 /**
  * Every file of one Home category on the device, or without a category the biggest files of any
  * kind. It is the Files screen itself, listing a [FileCategory] instead of a folder, so files are
- * selected and handled in the same way.
+ * selected and handled in the same way. The search page of Home and Recents is one too.
  */
 class CategoryFilesActivity : AppActivity(), ShellHost {
     private lateinit var root: FrameLayout
@@ -42,12 +44,24 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
     private var selectionBar: SelectionBar? = null
     private var isSelecting = false
 
+    private val isSearch: Boolean
+        get() = intent.getBooleanExtra(EXTRA_SEARCH, false)
+
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // As in the shell: a request, the system still decides.
         window.attributes = window.attributes.apply { preferredRefreshRate = HIGH_REFRESH_RATE }
+        if (isSearch) {
+            // The search field can ask for the keyboard before the window has focus.
+            val state = if (savedInstanceState == null) {
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+            } else {
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+            }
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or state)
+        }
         setContentView(R.layout.category_files_activity)
         root = findViewById(R.id.categoryRoot)
         content = findViewById(R.id.categoryContent)
@@ -79,7 +93,8 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
         val fragmentManager = supportFragmentManager
         if (savedInstanceState == null) {
             val kind = intent.getStringExtra(EXTRA_CATEGORY)?.let { StorageCategory.valueOf(it) }
-            val category = FileCategory(kind, intent.getStringExtra(EXTRA_TITLE).orEmpty())
+            val category =
+                FileCategory(kind, intent.getStringExtra(EXTRA_TITLE).orEmpty(), isSearch)
             filesFragment =
                 FileListFragment().putArgs(FileListFragment.Args(Intent(), category))
             fragmentManager.commit { add(R.id.categoryContent, filesFragment) }
@@ -113,6 +128,11 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
         bar.bind(actions, onClick)
         if (!isSelecting) {
             isSelecting = true
+            // The bar takes the bottom edge, where the search page has the keyboard.
+            if (isSearch) {
+                WindowCompat.getInsetsController(window, root)
+                    .hide(WindowInsetsCompat.Type.ime())
+            }
             content.requestApplyInsets()
         }
         bar.show()
@@ -174,6 +194,7 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
     companion object {
         private const val EXTRA_CATEGORY = "category"
         private const val EXTRA_TITLE = "title"
+        private const val EXTRA_SEARCH = "search"
         private const val HIGH_REFRESH_RATE = 120f
 
         fun start(context: Context, category: StorageCategory, title: String) {
@@ -181,6 +202,14 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
                 Intent(context, CategoryFilesActivity::class.java)
                     .putExtra(EXTRA_CATEGORY, category.name)
                     .putExtra(EXTRA_TITLE, title)
+            )
+        }
+
+        fun startSearch(context: Context) {
+            context.startActivity(
+                Intent(context, CategoryFilesActivity::class.java)
+                    .putExtra(EXTRA_TITLE, context.getString(R.string.search))
+                    .putExtra(EXTRA_SEARCH, true)
             )
         }
 
