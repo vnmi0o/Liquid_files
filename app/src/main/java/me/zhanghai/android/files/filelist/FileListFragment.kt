@@ -1342,6 +1342,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         val files = viewModel.fileListStateful.value ?: return
         adapter.showsLocation = category != null || viewModel.isFileView
         adapter.replaceListAndIsSearching(shownFiles(files), viewModel.searchState.isSearching)
+        // Grid spacing depends on the column, which changes for files that move.
+        binding.recyclerView.invalidateItemDecorations()
         // Results still arriving must not move the cursor off a file that is yet to come.
         if (viewModel.fileListStateful is Success) {
             keyboard.onListLoaded()

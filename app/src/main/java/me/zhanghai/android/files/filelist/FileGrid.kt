@@ -144,10 +144,13 @@ class FileGridDecoration(
         if (!isGrid() || parent.width == 0) {
             return
         }
-        val column = (view.layoutParams as GridLayoutManager.LayoutParams).spanIndex
-        if (column < 0) {
+        // From the position in the new list: spanIndex is still the old column for a tile that is
+        // about to move, and the insets worked out from it would be kept.
+        val position = parent.getChildAdapterPosition(view)
+        if (position == RecyclerView.NO_POSITION) {
             return
         }
+        val column = position % columns
         val resources = parent.resources
         // The cells have padding of their own, for the selection background around the tile.
         val padding = resources.getDimensionPixelSize(R.dimen.lf_grid_cell_padding)
