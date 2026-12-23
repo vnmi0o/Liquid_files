@@ -40,7 +40,11 @@ import androidx.fragment.app.commit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import java8.nio.file.Path
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import me.zhanghai.android.files.filejob.FileJobProgressCard
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
@@ -54,6 +58,7 @@ import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.settings.SettingsActivity
 import me.zhanghai.android.files.sync.SyncFragment
+import me.zhanghai.android.files.sync.SyncRequests
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.ListEnterMotion
 import me.zhanghai.android.files.util.createIntent
@@ -186,8 +191,24 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         FileJobProgressCard.attach(this, shellRoot, content)
         applySidebarVisibility(animate = false)
         applyTab(selectedTabId)
+        if (!isPicking) {
+            watchSyncRequests()
+        }
         // Not lifecycle bound: this screen is stopped behind Settings when the switch changes.
         GlassStyle.setting.observeForever(glassObserver)
+    }
+
+    /** For the mark on the Sync tab, which has to show while another tab is open. */
+    private fun watchSyncRequests() {
+        SyncRequests.count.observe(this) { pillTabBar?.setSyncMarked(it > 0) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    SyncRequests.check(applicationContext)
+                    delay(SYNC_CHECK_MILLIS)
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -756,6 +777,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private companion object {
         const val HIGH_REFRESH_RATE = 120f
         const val PRELOAD_DELAY_MILLIS = 1500L
+        const val SYNC_CHECK_MILLIS = 60_000L
         val TAB_IDS = listOf(
             R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSync,
             R.id.shellTabSettings

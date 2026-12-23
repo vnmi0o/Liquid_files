@@ -5,15 +5,19 @@
 
 package me.zhanghai.android.files.adaptive
 
+import android.graphics.drawable.Drawable
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import com.example.liquidglass.LiquidGlassTabBar
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.sync.SyncBadgeDrawable
 
 /** The bottom pill of the compact shell. The library draws the droplet that follows the finger. */
 class ShellPill(private val bar: LiquidGlassTabBar, backdrop: View) {
@@ -22,6 +26,7 @@ class ShellPill(private val bar: LiquidGlassTabBar, backdrop: View) {
     private var tabs = emptyList<Tab>()
     private var syncing = false
     private var lens: GlassStyle.Lens? = null
+    private var syncIcon: SyncBadgeDrawable? = null
     private val motion = LensMotion.attach(bar)
 
     val view: View
@@ -82,17 +87,35 @@ class ShellPill(private val bar: LiquidGlassTabBar, backdrop: View) {
         val context = bar.context
         bar.setTabs(
             tabs.map {
-                LiquidGlassTabBar.TabItem(
-                    context.getString(it.label),
-                    AppCompatResources.getDrawable(context, it.icon)?.mutate()?.also { icon ->
-                        icon.setTint(GlassStyle.glyphColor(bar))
-                    }
-                )
+                var icon = AppCompatResources.getDrawable(context, it.icon)?.mutate()?.also { icon ->
+                    icon.setTint(GlassStyle.glyphColor(bar))
+                }
+                if (it.id == R.id.shellTabSync && icon != null) {
+                    icon = SyncBadgeDrawable(icon).also { badge -> syncIcon = badge }
+                }
+                LiquidGlassTabBar.TabItem(context.getString(it.label), icon)
             }
         )
         selectedTabId = selectedTabId
         capLabelSize(bar)
     }
+
+    /** Puts a dot on the Sync tab while something waits to be accepted there. */
+    fun setSyncMarked(marked: Boolean) {
+        val icon = syncIcon ?: return
+        icon.isMarked = marked
+        findImage(bar, icon)?.contentDescription =
+            if (marked) bar.context.getString(R.string.sync_tab_marked) else null
+    }
+
+    private fun findImage(view: View, drawable: Drawable): View? =
+        when {
+            view is ImageView -> view.takeIf { it.drawable === drawable }
+            view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull {
+                findImage(view.getChildAt(it), drawable)
+            }
+            else -> null
+        }
 
     /** The bar has a fixed height, so large font settings may only grow its labels so far. */
     private fun capLabelSize(view: View) {
