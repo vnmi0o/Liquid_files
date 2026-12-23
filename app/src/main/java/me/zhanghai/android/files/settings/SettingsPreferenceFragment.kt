@@ -14,10 +14,12 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.about.AboutActivity
 import me.zhanghai.android.files.adaptive.GlassStyle
 import me.zhanghai.android.files.compat.getColorCompat
+import me.zhanghai.android.files.filelist.FileKeys
 import me.zhanghai.android.files.navigation.SidebarEditDialogFragment
 import me.zhanghai.android.files.openwith.DefaultAppPreference
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
@@ -54,6 +56,12 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 SidebarEditDialogFragment().show(childFragmentManager, null)
                 true
             }
+        preferenceScreen
+            .findPreference<Preference>(getString(R.string.pref_key_keyboard_shortcuts))
+            ?.setOnPreferenceClickListener {
+                showKeyboardShortcuts()
+                true
+            }
         localePreference = preferenceScreen.findPreference(getString(R.string.pref_key_locale))!!
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             localePreference.setApplicationLocalesPre33 = { locales ->
@@ -62,6 +70,18 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             }
         }
         rememberUnavailable(preferenceScreen)
+    }
+
+    private fun showKeyboardShortcuts() {
+        val context = requireContext()
+        val text = FileKeys.helpGroup(context).items.joinToString("\n") {
+            "${FileKeys.describe(it)}  \u2014  ${it.label}"
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.lf_key_shortcuts_title)
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun styleRows(group: PreferenceGroup) {

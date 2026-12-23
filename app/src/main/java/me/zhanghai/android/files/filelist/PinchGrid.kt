@@ -207,6 +207,35 @@ class PinchGrid(
         glide()
     }
 
+    /** For the keyboard: [delta] more columns, gliding as a pinch does. */
+    fun stepBy(delta: Int): Boolean {
+        if (!canStart() || isPinching || isAwaitingLayout) {
+            return false
+        }
+        val current = layoutManager.spanCount
+        val range = columnRange()
+        val columns = (current + delta).coerceIn(range.first, range.last)
+        if (columns == current) {
+            return true
+        }
+        list.itemAnimator?.endAnimations()
+        capture()
+        isActive = true
+        focusX = list.width / 2f
+        focusY = list.height / 2f
+        scale = 1f
+        keepFocusInPlace(current, columns)
+        setColumns(columns)
+        isAwaitingLayout = true
+        list.doOnPreDraw {
+            isAwaitingLayout = false
+            if (isActive) {
+                glide()
+            }
+        }
+        return true
+    }
+
     /** Lays the row under the fingers out under them again; a list at its top stays there. */
     private fun keepFocusInPlace(oldColumns: Int, newColumns: Int) {
         if (!list.canScrollVertically(-1)) {

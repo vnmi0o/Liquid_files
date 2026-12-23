@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lf_properties_card">#0D000000</color>
+
+    <string name="lf_properties_where">Where</string>
+    <string name="lf_properties_more">More</string>
+    <string name="lf_properties_taken">Taken</string>
+</resources>

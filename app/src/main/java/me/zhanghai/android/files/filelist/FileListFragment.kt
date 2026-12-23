@@ -79,10 +79,11 @@ import me.zhanghai.android.files.file.isImage
 import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
-import me.zhanghai.android.files.fileproperties.FilePropertiesDialogFragment
+import me.zhanghai.android.files.fileproperties.LfPropertiesDialogFragment
 import me.zhanghai.android.files.fileproperties.FolderProperties
 import me.zhanghai.android.files.home.CategoryMenu
 import me.zhanghai.android.files.home.CategoryMonths
+import me.zhanghai.android.files.home.CategoryFilesActivity
 import me.zhanghai.android.files.home.FileCategory
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
@@ -220,6 +221,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private lateinit var dragSelect: DragSelect
     private lateinit var columns: FileListColumns
 
+    private lateinit var pinchGrid: PinchGrid
+
     private var pasteBubble: PasteBubble? = null
 
     private var searchPageRecents: SearchPageRecents? = null
@@ -302,7 +305,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             binding.recyclerView, binding.swipeRefreshLayout, adapter::isPositionSelected,
             adapter::applyDragSelection
         )
-        PinchGrid(
+        pinchGrid = PinchGrid(
             binding.recyclerView, layoutManager,
             { viewModel.viewType == FileViewType.GRID && !dragSelect.isActive },
             { FileGridSize.columnRange(shell.listWidthDp(), resources) }
@@ -778,6 +781,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         return !event.isCtrlPressed && event.repeatCount == 0 && performKey(keyCode, event)
     }
 
+    fun focusList() {
+        keyboard.takeFocus(true)
+        keyboard.show()
+    }
+
     private val isInSearchField: Boolean
         get() = this::menuBinding.isInitialized && menuBinding.searchItem.isActionViewExpanded &&
             menuBinding.searchItem.actionView?.hasFocus() == true
@@ -1005,6 +1013,14 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 navigateUp()
             }
             FileKeyAction.CANCEL -> cancelByKey()
+            FileKeyAction.ZOOM_IN -> return pinchGrid.stepBy(-1)
+            FileKeyAction.ZOOM_OUT -> return pinchGrid.stepBy(1)
+            FileKeyAction.ZOOM_RESET -> {
+                val default = FileGridMath.columns(
+                    shell.listWidthDp(), resources.configuration.fontScale
+                )
+                return pinchGrid.stepBy(default - layoutManager.spanCount)
+            }
         }
         return true
     }
@@ -1018,6 +1034,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             viewModel.isSearchViewExpanded -> collapseSearchView()
             viewModel.pickOptions != null -> requireActivity().finish()
             viewModel.pasteState.files.isNotEmpty() -> viewModel.clearPasteState()
+            // The search page and the categories are screens of their own.
+            requireActivity() is CategoryFilesActivity ->
+                requireActivity().onBackPressedDispatcher.onBackPressed()
         }
     }
 
@@ -2265,7 +2284,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     }
 
     override fun showPropertiesDialog(file: FileItem) {
-        FilePropertiesDialogFragment.show(file, this)
+        LfPropertiesDialogFragment.show(file, this)
     }
 
     private fun showCreateFileDialog() {

@@ -263,13 +263,16 @@ object FileViewRules {
     /** Each file takes about a kilobyte of memory. */
     const val MAX_FILES = 50_000
 
+    private const val NO_MEDIA = ".nomedia"
+
     /**
      * Whether the file or folder at [path], met on the way down from [root], belongs in the list.
      * Its parents did, so only its own name matters; [root] itself may well be hidden.
      */
     fun isShown(path: String, root: String, showHidden: Boolean): Boolean {
         val name = path.substringAfterLast('/')
-        return !PrivatePaths.isPrivate(path) && name != TrashPaths.DIRECTORY &&
+        // An empty file that only tells gallery apps to stay out; hundreds of them would be listed.
+        return !PrivatePaths.isPrivate(path) && name != TrashPaths.DIRECTORY && name != NO_MEDIA &&
             (showHidden || !name.startsWith('.')) &&
             (!HiddenPaths.isOtherAppStorage(path) || HiddenPaths.isOtherAppStorage(root))
     }

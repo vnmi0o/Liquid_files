@@ -246,7 +246,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         }
         pill.onTabClickListener = { tab ->
             pill.view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-            selectTab(tab.id)
+            openTab(tab.id)
         }
         // Keep the content clear of the pill whenever the pill's size or visibility changes.
         pill.view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -281,6 +281,32 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                 )
             }
         }
+    }
+
+    /**
+     * A tab that was asked for. Unlike a return to where one came from, Home and Recents then
+     * start at their top. Asking for the open one again takes it back to its start.
+     */
+    private fun openTab(tabId: Int): Boolean {
+        if (tabId != R.id.shellTabSettings && tabId == selectedTabId) {
+            onTabReselected()
+            return true
+        }
+        val selected = selectTab(tabId)
+        val fragment = when (tabId) {
+            R.id.shellTabHome -> homeFragment
+            R.id.shellTabRecents -> recentsFragment
+            else -> null
+        }
+        if (selected && fragment != null) {
+            // After the commit that shows it, and after it restored where it had been.
+            content.post {
+                val view = fragment.view ?: return@post
+                view.findViewById<AppBarLayout>(R.id.appBarLayout)?.setExpanded(true, false)
+                scrollToTop(view, smooth = false)
+            }
+        }
+        return selected
     }
 
     private fun selectTab(tabId: Int): Boolean {
@@ -452,7 +478,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         get() = selectedTabId
 
     override fun selectDestination(id: Int) {
-        selectTab(id)
+        openTab(id)
     }
 
     // endregion
@@ -580,16 +606,17 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         } ?: return
         pillTabBar?.view?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         root.findViewById<AppBarLayout>(R.id.appBarLayout)?.setExpanded(true, true)
-        scrollToTop(root)
+        scrollToTop(root, smooth = true)
     }
 
-    private fun scrollToTop(view: View) {
+    private fun scrollToTop(view: View, smooth: Boolean) {
         when (view) {
-            is RecyclerView -> view.smoothScrollToPosition(0)
-            is NestedScrollView -> view.smoothScrollTo(0, 0)
-            is ScrollView -> view.smoothScrollTo(0, 0)
+            is RecyclerView ->
+                if (smooth) view.smoothScrollToPosition(0) else view.scrollToPosition(0)
+            is NestedScrollView -> if (smooth) view.smoothScrollTo(0, 0) else view.scrollTo(0, 0)
+            is ScrollView -> if (smooth) view.smoothScrollTo(0, 0) else view.scrollTo(0, 0)
             is ViewGroup -> for (child in view.children) {
-                scrollToTop(child)
+                scrollToTop(child, smooth)
             }
         }
     }
@@ -606,13 +633,49 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         get() = listOf(filesFragment, recentsFragment).firstOrNull { it.isResumed }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        if (openTabByKey(keyCode, event)) {
+            return true
+        }
         if (shownFileList?.onKeyShortcut(keyCode, event) == true) {
             return true
         }
         return super.onKeyShortcut(keyCode, event)
     }
 
+    /** Ctrl+1 to Ctrl+4 are the tabs in their order, and Ctrl+Comma is Settings as well. */
+    private fun openTabByKey(keyCode: Int, event: KeyEvent): Boolean {
+        if (isPicking || !event.hasModifiers(KeyEvent.META_CTRL_ON)) {
+            return false
+        }
+        val index = when (keyCode) {
+            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_4 -> keyCode - KeyEvent.KEYCODE_1
+            KeyEvent.KEYCODE_COMMA -> TAB_IDS.indexOf(R.id.shellTabSettings)
+            else -> return false
+        }
+        if (event.repeatCount == 0) {
+            openTab(TAB_IDS[index])
+        }
+        return true
+    }
+
+    /** F6 moves between the sidebar and the files, which would take many presses of Tab. */
+    private fun switchPane(): Boolean {
+        val sidebar = sidebar ?: return false
+        if (!hasSidebar || !sidebarVisible) {
+            return false
+        }
+        if (sidebar.hasFocus()) {
+            shownFileList?.focusList() ?: content.requestFocus(View.FOCUS_DOWN)
+        } else {
+            sidebar.requestFocus(View.FOCUS_DOWN)
+        }
+        return true
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_F6 && switchPane()) {
+            return true
+        }
         if (shownFileList?.onKeyDown(keyCode, event) == true) {
             return true
         }

@@ -171,6 +171,12 @@
         app:layout="@layout/preference_category_ios"
         app:pref_categoryColor="@color/ios_label_secondary">
 
+        <Preference
+            android:key="@string/pref_key_keyboard_shortcuts"
+            android:icon="@drawable/ic_settings_text"
+            android:title="@string/lf_key_shortcuts_title"
+            android:summary="@string/lf_key_shortcuts_summary" />
+
         <ListPreference
             android:key="@string/pref_key_open_apk_default_action"
             android:icon="@drawable/ic_settings_download"

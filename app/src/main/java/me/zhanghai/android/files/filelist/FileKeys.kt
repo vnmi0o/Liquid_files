@@ -14,7 +14,7 @@ import me.zhanghai.android.files.R
 enum class FileKeyAction {
     OPEN, RENAME, CUT, COPY, COPY_PATH, PASTE, SELECT_ALL, DELETE, DELETE_PERMANENTLY, SEARCH,
     NEW_FOLDER, NEW_WINDOW, CLOSE_WINDOW, GO_TO, SHOW_HIDDEN, REFRESH, PROPERTIES, BACK, FORWARD,
-    UP, CANCEL
+    UP, CANCEL, ZOOM_IN, ZOOM_OUT, ZOOM_RESET
 }
 
 /**
@@ -36,6 +36,8 @@ object FileKeys {
             ctrl && shift -> when (keyCode) {
                 KeyEvent.KEYCODE_N -> FileKeyAction.NEW_FOLDER
                 KeyEvent.KEYCODE_C -> FileKeyAction.COPY_PATH
+                // Plus is on the key of Equals.
+                KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS -> FileKeyAction.ZOOM_IN
                 else -> null
             }
             ctrl -> when (keyCode) {
@@ -49,6 +51,10 @@ object FileKeys {
                 KeyEvent.KEYCODE_W -> FileKeyAction.CLOSE_WINDOW
                 KeyEvent.KEYCODE_H -> FileKeyAction.SHOW_HIDDEN
                 KeyEvent.KEYCODE_R -> FileKeyAction.REFRESH
+                KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD ->
+                    FileKeyAction.ZOOM_IN
+                KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> FileKeyAction.ZOOM_OUT
+                KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> FileKeyAction.ZOOM_RESET
                 KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL ->
                     FileKeyAction.DELETE
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> FileKeyAction.RENAME
@@ -88,12 +94,45 @@ object FileKeys {
         when (action) {
             FileKeyAction.RENAME, FileKeyAction.SEARCH, FileKeyAction.NEW_FOLDER,
             FileKeyAction.NEW_WINDOW, FileKeyAction.CLOSE_WINDOW, FileKeyAction.GO_TO,
-            FileKeyAction.SHOW_HIDDEN, FileKeyAction.REFRESH, FileKeyAction.CANCEL -> true
+            FileKeyAction.SHOW_HIDDEN, FileKeyAction.REFRESH, FileKeyAction.CANCEL,
+            FileKeyAction.ZOOM_IN, FileKeyAction.ZOOM_OUT, FileKeyAction.ZOOM_RESET -> true
             FileKeyAction.CUT, FileKeyAction.COPY, FileKeyAction.COPY_PATH, FileKeyAction.DELETE,
             FileKeyAction.DELETE_PERMANENTLY, FileKeyAction.PROPERTIES -> hasSelection
             FileKeyAction.OPEN, FileKeyAction.PASTE, FileKeyAction.SELECT_ALL, FileKeyAction.BACK,
             FileKeyAction.FORWARD, FileKeyAction.UP -> false
         }
+
+    /** The keys of [shortcut] as they are written, such as Ctrl+Shift+N. */
+    fun describe(shortcut: KeyboardShortcutInfo): String {
+        val parts = mutableListOf<String>()
+        if (shortcut.modifiers and KeyEvent.META_CTRL_ON != 0) {
+            parts += "Ctrl"
+        }
+        if (shortcut.modifiers and KeyEvent.META_SHIFT_ON != 0) {
+            parts += "Shift"
+        }
+        if (shortcut.modifiers and KeyEvent.META_ALT_ON != 0) {
+            parts += "Alt"
+        }
+        parts += when (val keyCode = shortcut.keycode) {
+            KeyEvent.KEYCODE_DPAD_UP -> "\u2191"
+            KeyEvent.KEYCODE_DPAD_DOWN -> "\u2193"
+            KeyEvent.KEYCODE_DPAD_LEFT -> "\u2190"
+            KeyEvent.KEYCODE_DPAD_RIGHT -> "\u2192"
+            KeyEvent.KEYCODE_MOVE_HOME -> "Home"
+            KeyEvent.KEYCODE_MOVE_END -> "End"
+            KeyEvent.KEYCODE_PAGE_DOWN -> "Page Down"
+            KeyEvent.KEYCODE_SPACE -> "Space"
+            KeyEvent.KEYCODE_ENTER -> "Enter"
+            KeyEvent.KEYCODE_DEL -> "Backspace"
+            KeyEvent.KEYCODE_FORWARD_DEL -> "Delete"
+            KeyEvent.KEYCODE_ESCAPE -> "Esc"
+            KeyEvent.KEYCODE_EQUALS -> "+"
+            KeyEvent.KEYCODE_MINUS -> "-"
+            else -> KeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_")
+        }
+        return parts.joinToString("+")
+    }
 
     /**
      * For the list of shortcuts that Android shows on Meta+/. A category lists files of many
@@ -144,6 +183,14 @@ object FileKeys {
         add(R.string.refresh, KeyEvent.KEYCODE_F5)
         add(R.string.refresh, KeyEvent.KEYCODE_R, ctrl)
         add(R.string.lf_key_cancel, KeyEvent.KEYCODE_ESCAPE)
+        add(R.string.lf_key_zoom_in, KeyEvent.KEYCODE_EQUALS, ctrl)
+        add(R.string.lf_key_zoom_out, KeyEvent.KEYCODE_MINUS, ctrl)
+        add(R.string.lf_key_zoom_reset, KeyEvent.KEYCODE_0, ctrl)
+        add(R.string.shell_tab_home, KeyEvent.KEYCODE_1, ctrl, false)
+        add(R.string.shell_tab_files, KeyEvent.KEYCODE_2, ctrl, false)
+        add(R.string.shell_tab_recents, KeyEvent.KEYCODE_3, ctrl, false)
+        add(R.string.shell_tab_settings, KeyEvent.KEYCODE_4, ctrl, false)
+        add(R.string.lf_key_switch_pane, KeyEvent.KEYCODE_F6, 0, false)
         return KeyboardShortcutGroup(
             context.getString(R.string.file_list_title),
             shortcuts.map { (label, keyCode, modifiers) ->

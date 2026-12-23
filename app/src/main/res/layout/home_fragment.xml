@@ -37,8 +37,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/lf_storage_card"
-            android:elevation="@dimen/lf_storage_card_elevation"
+            android:background="@drawable/home_card_background"
             android:orientation="vertical"
             android:padding="16dp">
 
@@ -95,7 +94,7 @@
                             android:layout_height="48dp"
                             android:layout_marginTop="-8dp"
                             android:layout_marginBottom="-12dp"
-                            android:background="?selectableItemBackgroundBorderless"
+                            android:background="@drawable/lf_press_round"
                             android:contentDescription="@string/home_refresh"
                             android:src="@drawable/refresh_icon_white_24dp"
                             app:tint="@color/ios_label_secondary"

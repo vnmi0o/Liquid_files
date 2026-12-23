@@ -20,4 +20,11 @@
     <string name="lf_key_delete_permanently">Delete permanently</string>
     <string name="lf_key_close_window">Close window</string>
     <string name="lf_key_cancel">Cancel</string>
+    <string name="lf_key_zoom_in">Larger tiles</string>
+    <string name="lf_key_zoom_out">Smaller tiles</string>
+    <string name="lf_key_zoom_reset">Default tile size</string>
+    <string name="lf_key_switch_pane">Switch between sidebar and files</string>
+    <string name="pref_key_keyboard_shortcuts" translatable="false">key_keyboard_shortcuts</string>
+    <string name="lf_key_shortcuts_title">Keyboard shortcuts</string>
+    <string name="lf_key_shortcuts_summary">What each key does with a keyboard connected</string>
 </resources>

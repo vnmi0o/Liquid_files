@@ -21,7 +21,7 @@
         android:id="@+id/lfHistoryBack"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?android:selectableItemBackgroundBorderless"
+        android:background="@drawable/lf_press_round"
         android:contentDescription="@string/lf_history_back"
         app:srcCompat="@drawable/lf_chevron_back_24dp"
         app:tint="?attr/colorControlNormal" />
@@ -30,7 +30,7 @@
         android:id="@+id/lfHistoryForward"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?android:selectableItemBackgroundBorderless"
+        android:background="@drawable/lf_press_round"
         android:contentDescription="@string/lf_history_forward"
         app:srcCompat="@drawable/lf_chevron_forward_24dp"
         app:tint="?attr/colorControlNormal" />

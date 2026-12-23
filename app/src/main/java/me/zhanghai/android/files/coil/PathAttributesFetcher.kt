@@ -8,6 +8,7 @@ package me.zhanghai.android.files.coil
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.graphics.drawable.toDrawable
 import coil.ImageLoader
@@ -136,6 +137,21 @@ class PathAttributesFetcher(
             }
         }
         val mimeType = AndroidFileTypeDetector.getMimeType(data.first, data.second).asMimeType()
+        if (isThumbnail && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && path.isLinuxPath
+            && MediaStoreThumbnail.isSupported(mimeType)) {
+            val stored = runWithCancellationSignal { signal ->
+                MediaStoreThumbnail.load(
+                    options.context, path.toFile().path, mimeType.isVideo,
+                    (width as Dimension.Pixels).px, (height as Dimension.Pixels).px, signal
+                )
+            }
+            if (stored != null) {
+                stored.durationMillis?.let { MediaDurations.put(path, attributes, it) }
+                return DrawableResult(
+                    stored.bitmap.toDrawable(options.context.resources), true, path.dataSource
+                )
+            }
+        }
         when {
             mimeType.isApk && path.isGetPackageArchiveInfoCompatible -> {
                 try {

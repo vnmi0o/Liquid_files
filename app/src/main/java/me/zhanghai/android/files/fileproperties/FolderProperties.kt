@@ -26,7 +26,7 @@ object FolderProperties {
                 return@launch
             }
             if (fragment.isResumed) {
-                FilePropertiesDialogFragment.show(file, fragment)
+                LfPropertiesDialogFragment.show(file, fragment)
             }
         }
     }

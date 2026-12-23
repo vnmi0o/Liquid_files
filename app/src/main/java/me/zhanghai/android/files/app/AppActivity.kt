@@ -7,6 +7,7 @@ package me.zhanghai.android.files.app
 
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
@@ -37,6 +38,12 @@ abstract class AppActivity : AppCompatActivity() {
             )
         }
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        KeyboardBack.closeMenu(event) || super.dispatchKeyEvent(event)
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        super.onKeyDown(keyCode, event) || KeyboardBack.onKeyDown(this, keyCode, event)
 
     override fun onSupportNavigateUp(): Boolean {
         if (!super.onSupportNavigateUp()) {
