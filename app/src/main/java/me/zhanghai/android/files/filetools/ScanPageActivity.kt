@@ -27,6 +27,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import java8.nio.file.Paths
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -156,13 +157,14 @@ class ScanPageActivity : AppActivity() {
                 withContext(Dispatchers.IO) {
                     ImageTools.load(Paths.get(input.page.file), SCREEN_SIDE)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 showToast(R.string.file_tool_failed)
                 finish()
                 return@launch
             }
-            this@ScanPageActivity.photo = photo
             cornerView.photo = photo
             val corners = savedCorners ?: input.page.corners
             if (corners.size == 8) {
@@ -171,6 +173,8 @@ class ScanPageActivity : AppActivity() {
                 cornerView.corners =
                     withContext(Dispatchers.Default) { ImageTools.findCorners(photo) }
             }
+            // Only now, so that corners not found yet are not saved as chosen.
+            this@ScanPageActivity.photo = photo
             doneButton.isEnabled = true
             previewButton.isEnabled = true
             showResult(isShowingResult)
@@ -208,10 +212,9 @@ class ScanPageActivity : AppActivity() {
         previewJob = lifecycleScope.launch {
             val result = try {
                 withContext(Dispatchers.IO) { ImageTools.renderPage(page, null, PREVIEW_SIDE) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) {
-                    throw e
-                }
                 e.printStackTrace()
                 null
             }
