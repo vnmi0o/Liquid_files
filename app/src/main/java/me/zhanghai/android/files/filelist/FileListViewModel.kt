@@ -77,6 +77,10 @@ class FileListViewModel(
     val parentPath: Path?
         get() = trailLiveData.valueCompat.let { it.trail.getOrNull(it.currentIndex - 1) }
 
+    /** The folder last left upwards, which the trail still holds. */
+    val forwardPath: Path?
+        get() = trailLiveData.valueCompat.let { it.trail.getOrNull(it.currentIndex + 1) }
+
     private val _searchStateLiveData = MutableLiveData(SearchState(false, ""))
     val searchStateLiveData: LiveData<SearchState> = _searchStateLiveData
     val searchState: SearchState

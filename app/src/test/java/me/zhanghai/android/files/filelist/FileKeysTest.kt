@@ -34,22 +34,50 @@ class FileKeysTest {
             FileKeyAction.NEW_FOLDER,
             FileKeys.actionFor(KeyEvent.KEYCODE_N, ctrl = true, shift = true)
         )
-        assertNull(FileKeys.actionFor(KeyEvent.KEYCODE_N, ctrl = true))
+        assertEquals(
+            FileKeyAction.NEW_WINDOW, FileKeys.actionFor(KeyEvent.KEYCODE_N, ctrl = true)
+        )
         assertNull(FileKeys.actionFor(KeyEvent.KEYCODE_C))
         assertNull(FileKeys.actionFor(KeyEvent.KEYCODE_C, ctrl = true, meta = true))
-        assertNull(FileKeys.actionFor(KeyEvent.KEYCODE_FORWARD_DEL, shift = true))
+        assertEquals(
+            FileKeyAction.DELETE_PERMANENTLY,
+            FileKeys.actionFor(KeyEvent.KEYCODE_FORWARD_DEL, shift = true)
+        )
     }
 
     @Test
-    fun backspaceGoesUpAndNeverDeletesAlone() {
-        assertEquals(FileKeyAction.UP, FileKeys.actionFor(KeyEvent.KEYCODE_DEL))
-        assertEquals(FileKeyAction.UP, FileKeys.actionFor(KeyEvent.KEYCODE_DPAD_LEFT, alt = true))
+    fun backspaceGoesBackAndNeverDeletesAlone() {
+        assertEquals(FileKeyAction.BACK, FileKeys.actionFor(KeyEvent.KEYCODE_DEL))
         assertNull(FileKeys.actionFor(KeyEvent.KEYCODE_DPAD_LEFT))
+    }
+
+    @Test
+    fun navigationMatchesExplorer() {
+        assertEquals(
+            FileKeyAction.BACK, FileKeys.actionFor(KeyEvent.KEYCODE_DPAD_LEFT, alt = true)
+        )
+        assertEquals(
+            FileKeyAction.FORWARD, FileKeys.actionFor(KeyEvent.KEYCODE_DPAD_RIGHT, alt = true)
+        )
+        assertEquals(FileKeyAction.UP, FileKeys.actionFor(KeyEvent.KEYCODE_DPAD_UP, alt = true))
+        assertEquals(
+            FileKeyAction.PROPERTIES, FileKeys.actionFor(KeyEvent.KEYCODE_ENTER, alt = true)
+        )
+        assertEquals(FileKeyAction.GO_TO, FileKeys.actionFor(KeyEvent.KEYCODE_L, ctrl = true))
+        assertEquals(
+            FileKeyAction.SHOW_HIDDEN, FileKeys.actionFor(KeyEvent.KEYCODE_H, ctrl = true)
+        )
+        assertEquals(
+            FileKeyAction.CLOSE_WINDOW, FileKeys.actionFor(KeyEvent.KEYCODE_W, ctrl = true)
+        )
+        assertEquals(FileKeyAction.CANCEL, FileKeys.actionFor(KeyEvent.KEYCODE_ESCAPE))
     }
 
     @Test
     fun textFieldsKeepTheirKeys() {
         assertFalse(FileKeys.isAllowedInText(FileKeyAction.UP, true))
+        assertFalse(FileKeys.isAllowedInText(FileKeyAction.BACK, true))
+        assertTrue(FileKeys.isAllowedInText(FileKeyAction.CANCEL, false))
         assertFalse(FileKeys.isAllowedInText(FileKeyAction.OPEN, true))
         assertFalse(FileKeys.isAllowedInText(FileKeyAction.DELETE, false))
         assertTrue(FileKeys.isAllowedInText(FileKeyAction.COPY, true))

@@ -789,6 +789,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun performKeyAction(action: FileKeyAction): Boolean {
+        if (GlassMenu.isOpen) {
+            if (action != FileKeyAction.CANCEL) {
+                return false
+            }
+            GlassMenu.dismiss()
+            return true
+        }
         val isPicking = viewModel.pickOptions != null
         val targets = getKeyTargets()
         val hasTargets = targets.isNotEmpty()
@@ -796,7 +803,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val canCreate = !viewModel.currentPath.fileSystem.isReadOnly
         when (action) {
             FileKeyAction.OPEN -> {
-                val file = targets.singleOrNull() ?: return false
+                val selectedFiles = viewModel.selectedFiles
+                val pickMode = viewModel.pickOptions?.mode
+                if (selectedFiles.size > 1 && pickMode != null &&
+                    pickMode != PickOptions.Mode.CREATE_FILE) {
+                    pickFiles(selectedFiles)
+                    return true
+                }
+                val file = targets.singleOrNull()
+                if (file == null) {
+                    if (targets.isEmpty()) {
+                        keyboard.show()
+                    }
+                    return false
+                }
                 if (!isPicking) {
                     viewModel.clearSelectedFiles()
                 }
@@ -839,11 +859,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
                 selectAllFiles()
             }
-            FileKeyAction.DELETE -> {
+            FileKeyAction.DELETE, FileKeyAction.DELETE_PERMANENTLY -> {
                 if (!canChange) {
                     return false
                 }
-                confirmDeleteFiles(targets)
+                confirmDeleteFiles(targets, action == FileKeyAction.DELETE_PERMANENTLY)
             }
             FileKeyAction.SEARCH -> {
                 if (!this::menuBinding.isInitialized) {
@@ -865,17 +885,76 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 showCreateDirectoryDialog()
             }
             FileKeyAction.REFRESH -> refresh()
-            FileKeyAction.UP ->
+            FileKeyAction.NEW_WINDOW -> {
+                if (category != null || isPicking) {
+                    return false
+                }
+                newTask()
+            }
+            FileKeyAction.CLOSE_WINDOW -> {
+                val activity = requireActivity()
+                if (activity.isTaskRoot) {
+                    activity.finishAndRemoveTask()
+                } else {
+                    activity.finish()
+                }
+            }
+            FileKeyAction.GO_TO -> {
+                if (category != null) {
+                    return false
+                }
+                showNavigateToPathDialog()
+            }
+            FileKeyAction.SHOW_HIDDEN ->
+                setShowHiddenFiles(!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat)
+            FileKeyAction.PROPERTIES -> {
+                val file = targets.singleOrNull()
+                when {
+                    file != null -> showPropertiesDialog(file)
+                    targets.isEmpty() && category == null -> showProperties(currentPath)
+                    else -> return false
+                }
+            }
+            FileKeyAction.BACK ->
                 // The same order as Back.
                 when {
                     viewModel.selectedFiles.isNotEmpty() -> viewModel.clearSelectedFiles()
                     viewModel.isSearchViewExpanded -> collapseSearchView()
                     viewModel.isFileView -> setFileView(false)
+                    category != null -> requireActivity().finish()
+                    shell.onBack() -> {}
                     viewModel.canNavigateUpBreadcrumb -> navigateUp()
                     else -> return false
                 }
+            FileKeyAction.FORWARD -> {
+                val path = viewModel.forwardPath
+                if (category != null || path == null) {
+                    return false
+                }
+                navigateTo(path)
+            }
+            FileKeyAction.UP -> {
+                if (!viewModel.canNavigateUpBreadcrumb) {
+                    return false
+                }
+                viewModel.clearSelectedFiles()
+                navigateUp()
+            }
+            FileKeyAction.CANCEL -> cancelByKey()
         }
         return true
+    }
+
+    /** Escape gives up one thing at a time, and never leaves the folder. */
+    private fun cancelByKey() {
+        when {
+            binding.speedDialView.isOpen -> binding.speedDialView.close()
+            keyboard.clearTypeAhead(SystemClock.uptimeMillis()) -> {}
+            viewModel.selectedFiles.isNotEmpty() -> viewModel.clearSelectedFiles()
+            viewModel.isSearchViewExpanded -> collapseSearchView()
+            viewModel.pickOptions != null -> requireActivity().finish()
+            viewModel.pasteState.files.isNotEmpty() -> viewModel.clearPasteState()
+        }
     }
 
     fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
@@ -1525,8 +1604,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
-    private fun confirmDeleteFiles(files: FileItemSet) {
-        ConfirmDeleteFilesDialogFragment.show(files, this)
+    private fun confirmDeleteFiles(files: FileItemSet, permanently: Boolean = false) {
+        ConfirmDeleteFilesDialogFragment.show(files, this, permanently)
     }
 
     override fun deleteFiles(files: FileItemSet) {
@@ -1994,6 +2073,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun renameFile(file: FileItem, newName: String) {
         FileJobService.rename(file.path, newName, requireContext())
         viewModel.selectFile(file, false)
+        keyboard.follow(file.path, file.path.resolveSibling(newName))
     }
 
     override fun extractFile(file: FileItem) {
@@ -2105,6 +2185,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun createDirectory(name: String) {
         val path = currentPath.resolve(name)
         FileJobService.create(path, true, requireContext())
+        // As in Explorer, the new folder is under the cursor when it appears.
+        keyboard.follow(null, path)
         // The new folder would not show among files only.
         setFileView(false)
     }

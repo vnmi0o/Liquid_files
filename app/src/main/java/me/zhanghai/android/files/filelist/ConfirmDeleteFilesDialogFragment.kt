@@ -6,7 +6,9 @@
 package me.zhanghai.android.files.filelist
 
 import android.app.Dialog
+import android.os.Build
 import android.os.Bundle
+import android.widget.Button
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.fragment.app.Fragment
@@ -29,7 +31,7 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         // Decided once, here: what the message says is exactly what the button does.
         val trashable = TrashManager.findTrashable(args.files.map { it.path })
-        if (trashable.isNotEmpty()) {
+        if (!args.permanently && trashable.isNotEmpty()) {
             return createTrashDialog(
                 args.files.filterTo(FileItemSet()) { it.path in trashable },
                 args.files.filterTo(FileItemSet()) { it.path !in trashable }
@@ -56,7 +58,7 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
         }
         return MaterialAlertDialogBuilder(requireContext(), theme)
             .setMessage(
-                if (TrashManager.isEnabled) {
+                if (TrashManager.isEnabled && !args.permanently) {
                     "$message\n\n${getString(R.string.lf_trash_delete_unavailable)}"
                 } else {
                     message
@@ -69,6 +71,7 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
                 setOnShowListener {
                     getButton(AlertDialog.BUTTON_POSITIVE)
                         ?.setTextColor(context.getColor(R.color.lf_destructive))
+                    focusOnFirstKey(getButton(AlertDialog.BUTTON_POSITIVE))
                 }
             }
     }
@@ -105,18 +108,27 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
                         getButton(AlertDialog.BUTTON_POSITIVE)
                             ?.setTextColor(context.getColor(R.color.lf_destructive))
                     }
+                    focusOnFirstKey(getButton(AlertDialog.BUTTON_POSITIVE))
                 }
             }
     }
 
+    /** As in Explorer, Enter confirms: the first key press goes to this button, not Cancel. */
+    private fun focusOnFirstKey(button: Button?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            button?.isFocusedByDefault = true
+        }
+    }
+
     companion object {
-        fun show(files: FileItemSet, fragment: Fragment) {
-            ConfirmDeleteFilesDialogFragment().putArgs(Args(files)).show(fragment)
+        /** [permanently] deletes for good even what could go to the Trash. */
+        fun show(files: FileItemSet, fragment: Fragment, permanently: Boolean = false) {
+            ConfirmDeleteFilesDialogFragment().putArgs(Args(files, permanently)).show(fragment)
         }
     }
 
     @Parcelize
-    class Args(val files: FileItemSet) : ParcelableArgs
+    class Args(val files: FileItemSet, val permanently: Boolean) : ParcelableArgs
 
     interface Listener {
         fun deleteFiles(files: FileItemSet)
