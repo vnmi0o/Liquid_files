@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ import me.zhanghai.android.files.adaptive.LargestFilesQuery
 import me.zhanghai.android.files.adaptive.RecentEntry
 import me.zhanghai.android.files.adaptive.RecentFilesQuery
 import me.zhanghai.android.files.app.application
+import me.zhanghai.android.files.filejob.FileJobProgressStore
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.trash.TrashManager
 import me.zhanghai.android.files.util.valueCompat
@@ -72,14 +74,19 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    // The media database may only hear of the app's own changes a moment later.
+    private val jobObserver = Observer<Int> { haveFilesChanged = true }
+
     init {
         application.contentResolver.registerContentObserver(
             MediaStore.Files.getContentUri("external"), true, filesObserver
         )
+        FileJobProgressStore.finishedJobs.observeForever(jobObserver)
     }
 
     override fun onCleared() {
         application.contentResolver.unregisterContentObserver(filesObserver)
+        FileJobProgressStore.finishedJobs.removeObserver(jobObserver)
     }
 
     /**

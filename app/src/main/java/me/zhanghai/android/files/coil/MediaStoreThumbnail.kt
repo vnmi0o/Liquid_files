@@ -56,7 +56,7 @@ object MediaStoreThumbnail {
             val columns = arrayOf(
                 MediaStore.MediaColumns._ID, MediaStore.MediaColumns.WIDTH,
                 MediaStore.MediaColumns.HEIGHT
-            ) + if (isVideo) arrayOf(MediaStore.MediaColumns.DURATION) else emptyArray()
+            ) + if (isVideo) arrayOf(MediaStore.MediaColumns.DURATION) else emptyArray<String>()
             resolver.query(
                 collection, columns, "${MediaStore.MediaColumns.DATA} = ?", arrayOf(file), null,
                 signal
@@ -79,7 +79,7 @@ object MediaStoreThumbnail {
                 }
                 val side = ceil(max(width, height) * aspectRatio).toInt()
                 val thumbnail = resolver.loadThumbnail(uri, Size(side, side), signal)
-                Result(thumbnail.resizedToFill(width, height), duration)
+                Result(thumbnail.resizedToFill(width, height) ?: return null, duration)
             }
         } catch (e: Exception) {
             // Such as a file that is still being written; it is then read the long way.
@@ -87,9 +87,12 @@ object MediaStoreThumbnail {
             null
         }
 
-    private fun Bitmap.resizedToFill(width: Int, height: Int): Bitmap {
+    /** Null if the picture is too small, and the file has to be read instead. */
+    private fun Bitmap.resizedToFill(width: Int, height: Int): Bitmap? {
         val scale = max(width.toFloat() / this.width, height.toFloat() / this.height)
-            .coerceAtMost(MAX_UPSCALE)
+        if (scale > MAX_UPSCALE) {
+            return null
+        }
         if (scale in 0.9f..1f) {
             return this
         }
