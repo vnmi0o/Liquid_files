@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<!-- The list of keyboard shortcuts that Android shows on Meta+/. -->
+<resources>
+    <string name="lf_key_move">Move (type a name to jump to it)</string>
+    <string name="lf_key_first">First file</string>
+    <string name="lf_key_last">Last file</string>
+    <string name="lf_key_page">Move by a page</string>
+    <string name="lf_key_extend">Extend selection</string>
+    <string name="lf_key_move_only">Move and keep selection</string>
+    <string name="lf_key_space">Preview, or select</string>
+    <string name="lf_key_toggle">Select or unselect</string>
+    <string name="lf_key_back">Back</string>
+    <string name="lf_key_forward">Forward</string>
+    <string name="lf_key_delete_permanently">Delete permanently</string>
+    <string name="lf_key_close_window">Close window</string>
+    <string name="lf_key_cancel">Cancel</string>
+</resources>

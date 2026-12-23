@@ -13,7 +13,6 @@ import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.text.format.DateUtils
-import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
@@ -183,7 +182,7 @@ class FileListAdapter(
         }
     }
 
-    private fun selectFile(file: FileItem) {
+    fun selectFile(file: FileItem) {
         if (!isFileSelectable(file)) {
             return
         }
@@ -211,7 +210,7 @@ class FileListAdapter(
             .filter { isFileSelectable(it) }
             .all { it in selected }
 
-    private fun isFileSelectable(file: FileItem): Boolean {
+    fun isFileSelectable(file: FileItem): Boolean {
         val pickOptions = pickOptions ?: return true
         return when (pickOptions.mode) {
             PickOptions.Mode.OPEN_FILE, PickOptions.Mode.CREATE_FILE ->
@@ -376,27 +375,11 @@ class FileListAdapter(
         bindViewHolderAnimation(holder)
         holder.itemLayout.apply {
             setOnClickListener {
-                // Keys act on the focused row, which a mouse click would otherwise not change.
-                requestFocus()
                 if (selectedFiles.isEmpty()) {
                     listener.tapFile(file)
                 } else {
                     selectFile(file)
                 }
-            }
-            // As in Finder: a look at the focused file without opening it.
-            setOnKeyListener { _, keyCode, event ->
-                if (listener.onFileKey(file, keyCode, event)) {
-                    return@setOnKeyListener true
-                }
-                if (keyCode != KeyEvent.KEYCODE_SPACE || isDirectory ||
-                    selectedFiles.isNotEmpty()) {
-                    return@setOnKeyListener false
-                }
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
-                    listener.previewFile(file)
-                }
-                true
             }
             setOnLongClickListener {
                 if (pickOptions?.allowMultiple != false && isFileSelectable(file)) {
@@ -734,7 +717,5 @@ class FileListAdapter(
         fun addFavorite(file: FileItem)
         fun createShortcut(file: FileItem)
         fun showPropertiesDialog(file: FileItem)
-        /** A key pressed while the row of [file] has the focus. */
-        fun onFileKey(file: FileItem, keyCode: Int, event: KeyEvent): Boolean = false
     }
 }

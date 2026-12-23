@@ -189,6 +189,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
 
     protected val viewModel by viewModels { { FileListViewModel(args.category) } }
     private val previewViewModel by viewModels { { PreviewPaneViewModel() } }
+    private val cursor by viewModels { { FileCursor() } }
 
     /** Shown instead of a folder, so there is nowhere here to create or paste files. */
     private val category: FileCategory?
@@ -203,6 +204,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private lateinit var binding: Binding
 
     private lateinit var previewPane: PreviewPane
+
+    private lateinit var keyboard: FileListKeyboard
 
     private val shell = FileListShellDelegate(this, { viewModel }, { updateSpanCount() })
 
@@ -291,6 +294,10 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             binding.root as FrameLayout, binding.persistentBarLayout,
             viewLifecycleOwner.lifecycleScope, this, this, { previewFiles }, ::onPreviewSwiped
         ) { onPreviewPaneShownChanged() }
+        keyboard = FileListKeyboard(
+            binding.recyclerView, layoutManager, adapter, cursor, keyboardHost
+        )
+        keyboard.attach()
         dragSelect = DragSelect(
             binding.recyclerView, binding.swipeRefreshLayout, adapter::isPositionSelected,
             adapter::applyDragSelection
@@ -755,22 +762,56 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         }
     }
 
-    fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+    fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // Down from the search field goes into the results.
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.hasNoModifiers() && isInSearchField) {
+            keyboard.takeFocus(true)
+            keyboard.show()
+            return true
+        }
         // Keys with Ctrl come to onKeyShortcut(), once a focused text field has had its turn.
-        !event.isCtrlPressed && event.repeatCount == 0 && performKey(keyCode, event)
+        return !event.isCtrlPressed && event.repeatCount == 0 && performKey(keyCode, event)
+    }
 
-    override fun onFileKey(file: FileItem, keyCode: Int, event: KeyEvent): Boolean {
-        if (!FileKeys.isEnter(keyCode) || event.action != KeyEvent.ACTION_DOWN ||
-            event.repeatCount != 0) {
-            return false
+    private val isInSearchField: Boolean
+        get() = this::menuBinding.isInitialized && menuBinding.searchItem.isActionViewExpanded &&
+            menuBinding.searchItem.actionView?.hasFocus() == true
+
+    private val keyboardHost = object : FileListKeyboard.Host {
+        override val isGrid: Boolean
+            get() = viewModel.viewType == FileViewType.GRID
+
+        override val selection: FileItemSet
+            get() = viewModel.selectedFiles
+
+        override fun replaceSelection(files: FileItemSet) {
+            viewModel.replaceSelectedFiles(files)
         }
-        // While selecting, Enter selects the row like a tap.
-        val selectedFiles = viewModel.selectedFiles
-        if (!event.isCtrlPressed && selectedFiles.isNotEmpty() &&
-            selectedFiles.singleOrNull()?.path != file.path) {
-            return false
+
+        override fun previewFile(file: FileItem) {
+            this@FileListFragment.previewFile(file)
         }
-        return performKey(keyCode, event)
+
+        override fun onCursorMoved(file: FileItem) {
+            if (previewPane.isShown) {
+                // Not for every file passed while a key is held down.
+                binding.recyclerView.removeCallbacks(previewCursorFile)
+                binding.recyclerView.postDelayed(previewCursorFile, CURSOR_PREVIEW_DELAY_MS)
+            }
+        }
+
+        override fun onCursorReachedTop() {
+            if (!viewModel.isSearchViewExpanded) {
+                binding.appBarLayout.setExpanded(true, true)
+            }
+        }
+    }
+
+    private val previewCursorFile: Runnable = Runnable {
+        val file = if (view != null && previewPane.isShown) keyboard.file else null
+        if (file != null) {
+            setPreviewedFile(file.takeUnless { it.attributes.isDirectory })
+        }
     }
 
     private fun getKeyAction(keyCode: Int, event: KeyEvent): FileKeyAction? =
@@ -797,15 +838,18 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         if (selectedFiles.isNotEmpty()) {
             return selectedFiles
         }
-        val focusedFile = binding.recyclerView.focusedChild
-            ?.let { binding.recyclerView.getChildAdapterPosition(it) }
-            ?.takeIf { it in 0..<adapter.itemCount }
-            ?.let { adapter.getItem(it) }
-        val file = focusedFile ?: previewViewModel.file?.takeIf { previewPane.isShown }
+        val file = keyboard.file ?: previewViewModel.file?.takeIf { previewPane.isShown }
         return if (file != null) fileItemSetOf(file) else fileItemSetOf()
     }
 
     private fun performKeyAction(action: FileKeyAction): Boolean {
+        if (GlassMenu.isOpen) {
+            if (action != FileKeyAction.CANCEL) {
+                return false
+            }
+            GlassMenu.dismiss()
+            return true
+        }
         val isPicking = viewModel.pickOptions != null
         val targets = getKeyTargets()
         val hasTargets = targets.isNotEmpty()
@@ -813,7 +857,20 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         val canCreate = !viewModel.currentPath.fileSystem.isReadOnly
         when (action) {
             FileKeyAction.OPEN -> {
-                val file = targets.singleOrNull() ?: return false
+                val selectedFiles = viewModel.selectedFiles
+                val pickMode = viewModel.pickOptions?.mode
+                if (selectedFiles.size > 1 && pickMode != null &&
+                    pickMode != PickOptions.Mode.CREATE_FILE) {
+                    pickFiles(selectedFiles)
+                    return true
+                }
+                val file = targets.singleOrNull()
+                if (file == null) {
+                    if (targets.isEmpty()) {
+                        keyboard.show()
+                    }
+                    return false
+                }
                 if (!isPicking) {
                     viewModel.clearSelectedFiles()
                 }
@@ -827,12 +884,15 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 if (!canChange || isPicking) {
                     return false
                 }
+                // A clipboard holds what was cut or copied last, not everything so far.
+                viewModel.clearPasteState()
                 cutFiles(targets)
             }
             FileKeyAction.COPY -> {
                 if (!hasTargets || isPicking) {
                     return false
                 }
+                viewModel.clearPasteState()
                 copyFiles(targets)
             }
             FileKeyAction.COPY_PATH ->
@@ -856,11 +916,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 }
                 selectAllFiles()
             }
-            FileKeyAction.DELETE -> {
+            FileKeyAction.DELETE, FileKeyAction.DELETE_PERMANENTLY -> {
                 if (!canChange) {
                     return false
                 }
-                confirmDeleteFiles(targets)
+                confirmDeleteFiles(targets, action == FileKeyAction.DELETE_PERMANENTLY)
             }
             FileKeyAction.SEARCH -> {
                 if (!this::menuBinding.isInitialized) {
@@ -882,17 +942,78 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 showCreateDirectoryDialog()
             }
             FileKeyAction.REFRESH -> refresh()
-            FileKeyAction.UP ->
+            FileKeyAction.NEW_WINDOW -> {
+                if (category != null || isPicking) {
+                    return false
+                }
+                newTask()
+            }
+            FileKeyAction.CLOSE_WINDOW -> {
+                val activity = requireActivity()
+                if (activity.isTaskRoot) {
+                    activity.finishAndRemoveTask()
+                } else {
+                    activity.finish()
+                }
+            }
+            FileKeyAction.GO_TO -> {
+                if (category != null) {
+                    return false
+                }
+                showNavigateToPathDialog()
+            }
+            FileKeyAction.SHOW_HIDDEN ->
+                setShowHiddenFiles(!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat)
+            FileKeyAction.PROPERTIES -> {
+                val file = targets.singleOrNull()
+                when {
+                    file != null -> showPropertiesDialog(file)
+                    targets.isEmpty() && category == null -> showProperties(currentPath)
+                    else -> return false
+                }
+            }
+            FileKeyAction.BACK ->
                 // The same order as Back.
                 when {
                     viewModel.selectedFiles.isNotEmpty() -> viewModel.clearSelectedFiles()
                     viewModel.isSearchViewExpanded -> collapseSearchView()
                     viewModel.isFileView -> setFileView(false)
+                    category != null -> requireActivity().finish()
+                    shell.onBack() -> {}
                     viewModel.canNavigateUpBreadcrumb -> navigateUp()
                     else -> return false
                 }
+            FileKeyAction.FORWARD -> {
+                val path = viewModel.forwardPath
+                if (category != null || path == null) {
+                    return false
+                }
+                // Nothing in the folder left behind may stay selected, for Delete to act on.
+                viewModel.clearSelectedFiles()
+                navigateTo(path)
+            }
+            FileKeyAction.UP -> {
+                if (!viewModel.canNavigateUpBreadcrumb) {
+                    return false
+                }
+                viewModel.clearSelectedFiles()
+                navigateUp()
+            }
+            FileKeyAction.CANCEL -> cancelByKey()
         }
         return true
+    }
+
+    /** Escape gives up one thing at a time, and never leaves the folder. */
+    private fun cancelByKey() {
+        when {
+            binding.speedDialView.isOpen -> binding.speedDialView.close()
+            keyboard.clearTypeAhead(SystemClock.uptimeMillis()) -> {}
+            viewModel.selectedFiles.isNotEmpty() -> viewModel.clearSelectedFiles()
+            viewModel.isSearchViewExpanded -> collapseSearchView()
+            viewModel.pickOptions != null -> requireActivity().finish()
+            viewModel.pasteState.files.isNotEmpty() -> viewModel.clearPasteState()
+        }
     }
 
     fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
@@ -926,6 +1047,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
 
     private fun onCurrentPathChanged(path: Path) {
         backSlide.onPathChanged()
+        keyboard.onFolderChanged(path)
         shell.onPathChanged(path)
         if (previewViewModel.file?.path?.parent != path && !listsManyFolders) {
             setPreviewedFile(null)
@@ -938,6 +1060,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         updateViewSortMenuItems()
         columns.isSearching = expanded
         shell.onSearchExpandedChanged(expanded)
+        if (!expanded) {
+            binding.recyclerView.post { keyboard.takeFocus() }
+        }
     }
 
     private fun onFileListChanged(stateful: Stateful<List<FileItem>>) {
@@ -1179,6 +1304,10 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         val files = viewModel.fileListStateful.value ?: return
         adapter.showsLocation = category != null || viewModel.isFileView
         adapter.replaceListAndIsSearching(shownFiles(files), viewModel.searchState.isSearching)
+        // Results still arriving must not move the cursor off a file that is yet to come.
+        if (viewModel.fileListStateful is Success) {
+            keyboard.onListLoaded()
+        }
     }
 
     private fun updateShowHiddenFilesMenuItem() {
@@ -1218,6 +1347,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
 
     private fun onPreviewSwiped(file: FileItem) {
         setPreviewedFile(file)
+        keyboard.moveTo(file.path)
         val position = (0..<adapter.itemCount).indexOfFirst { adapter.getItem(it).path == file.path }
         if (position != -1) {
             layoutManager.scrollToPosition(position)
@@ -1549,8 +1679,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         }
     }
 
-    private fun confirmDeleteFiles(files: FileItemSet) {
-        ConfirmDeleteFilesDialogFragment.show(files, this, getDeleteNote(files))
+    private fun confirmDeleteFiles(files: FileItemSet, permanently: Boolean = false) {
+        ConfirmDeleteFilesDialogFragment.show(files, this, getDeleteNote(files), permanently)
     }
 
     /** Said in addition when asking whether to delete [files]. */
@@ -2027,6 +2157,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     override fun renameFile(file: FileItem, newName: String) {
         FileJobService.rename(file.path, newName, requireContext())
         viewModel.selectFile(file, false)
+        keyboard.follow(file.path, file.path.resolveSibling(newName))
     }
 
     override fun extractFile(file: FileItem) {
@@ -2138,6 +2269,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     override fun createDirectory(name: String) {
         val path = currentPath.resolve(name)
         FileJobService.create(path, true, requireContext())
+        // As in Explorer, the new folder is under the cursor when it appears.
+        keyboard.follow(null, path)
         // The new folder would not show among files only.
         setFileView(false)
     }
@@ -2322,6 +2455,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
+
+        private const val CURSOR_PREVIEW_DELAY_MS = 120L
 
         // The picker's own actions; the rest of its menu is about the one selected file.
         private val PICK_IDS =

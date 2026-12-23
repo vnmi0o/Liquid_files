@@ -10,6 +10,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -27,6 +29,7 @@ import me.zhanghai.android.files.adaptive.ShellHost
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filejob.FileJobProgressCard
+import me.zhanghai.android.files.filelist.FileKeys
 import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.util.putArgs
@@ -115,6 +118,15 @@ class CategoryFilesActivity : AppActivity(), ShellHost {
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
         filesFragment.onKeyShortcut(keyCode, event) || super.onKeyShortcut(keyCode, event)
+
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        deviceId: Int
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data.add(FileKeys.helpGroup(this, isCategory = true))
+    }
 
     override fun showSelectionBar(
         actions: List<SelectionBar.Action>,
