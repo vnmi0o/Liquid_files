@@ -37,7 +37,11 @@ class DockMorphView(context: Context, private val backdrop: View) : View(context
         night -> 0xF02A2A2E.toInt()
         else -> 0xE6FFFFFF.toInt()
     }
-    private val rimColor = if (night) 0x66FFFFFF else 0x14000000
+    private val rimColor = when {
+        night -> 0x66FFFFFF
+        solid -> GlassStyle.SOLID_HAIRLINE
+        else -> GlassStyle.GLASS_HAIRLINE
+    }
     private val shadowColor = 0x2E000000
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL

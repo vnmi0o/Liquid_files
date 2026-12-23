@@ -7,14 +7,20 @@ package me.zhanghai.android.files.adaptive
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.FrameLayout
 import androidx.core.graphics.ColorUtils
 import com.example.liquidglass.GlassAccessibility
 import com.example.liquidglass.GlassAccessibilityMode
@@ -28,9 +34,15 @@ import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.valueCompat
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.math.max
+import kotlin.math.min
 
 /** One place for how the navigation glass looks: dark, with a deep lens and a spectral fringe. */
 object GlassStyle {
+    /** Light mode: the outlines of glass and of solid surfaces. */
+    const val GLASS_HAIRLINE = 0x1F000000
+    const val SOLID_HAIRLINE = 0x33000000
+
     // Declared here rather than in Settings.kt so upstream edits to that file never touch it.
     val setting: SettingLiveData<Boolean> =
         BooleanSettingLiveData(R.string.pref_key_liquid_glass, R.bool.pref_default_value_liquid_glass)
@@ -82,7 +94,7 @@ object GlassStyle {
      * a bright rim inside a hairline so that it also shows on a white page.
      */
     fun applyLightBubble(view: LiquidGlassView, radius: Float) {
-        if (!isEnabled || isNight(view)) {
+        if (isSolid(view.context) || isNight(view)) {
             return
         }
         // Over a bright page the library's adaptive tint is a grey film.
@@ -90,16 +102,24 @@ object GlassStyle {
         // [lift] already gives it a softer shadow.
         view.enableShadow = false
         val line = view.resources.displayMetrics.density.toInt().coerceAtLeast(1)
-        val veil = GradientDrawable().apply {
+        val rim = GradientDrawable().apply {
             cornerRadius = radius
-            setColor(0x80FFFFFF.toInt())
             setStroke(2 * line, 0xB3FFFFFF.toInt())
         }
         val hairline = GradientDrawable().apply {
             cornerRadius = radius
-            setStroke(line, 0x1F000000)
+            setStroke(line, GLASS_HAIRLINE)
         }
-        view.foreground = LayerDrawable(arrayOf(veil, hairline))
+        view.foreground = LayerDrawable(arrayOf(rim, hairline))
+        // A child below the content: as part of the foreground it greyed out the glyphs.
+        val veil = Veil(view.context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = radius
+                setColor(0x80FFFFFF.toInt())
+            }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        view.addView(veil, 0, FrameLayout.LayoutParams(-1, -1))
     }
 
     /** Paints every label and icon inside the glass with [color]; the library re-colours on selection. */
@@ -123,8 +143,10 @@ object GlassStyle {
     fun applyNav(view: LiquidGlassView, backdrop: View, live: Boolean = true) {
         if (isSolid(view.context)) {
             applySolid(view)
+            outline(view, SOLID_HAIRLINE)
             return
         }
+        outline(view, GLASS_HAIRLINE)
         val density = view.resources.displayMetrics.density
         view.backdropSource = backdrop
         view.enableDynamicBackground = false
@@ -146,6 +168,13 @@ object GlassStyle {
         view.downsampleScale = 6
         view.enableOptimizedCapture = true
         view.collectFrameStats = false
+    }
+
+    /** Light mode only; a white surface on a white page needs an edge. */
+    private fun outline(view: LiquidGlassView, color: Int) {
+        if (!isNight(view)) {
+            view.foreground = Hairline(view, color)
+        }
     }
 
     private val liveViews = Collections.newSetFromMap(WeakHashMap<LiquidGlassView, Boolean>())
@@ -360,6 +389,46 @@ object GlassStyle {
                 start()
             }
         }
+    }
+
+    /** Follows the glass's own corners, also when they are set later. */
+    private class Hairline(private val view: LiquidGlassView, strokeColor: Int) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = view.resources.displayMetrics.density.toInt().coerceAtLeast(1).toFloat()
+            color = strokeColor
+        }
+        private val rect = RectF()
+
+        override fun draw(canvas: Canvas) {
+            val inset = paint.strokeWidth / 2
+            rect.set(bounds)
+            rect.inset(inset, inset)
+            val radius =
+                max(0f, min(view.cornerRadius - inset, min(rect.width(), rect.height()) / 2))
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /** Takes no size of its own, so a glass view that wraps its content still does. */
+    private class Veil(context: Context) : View(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension(exactSize(widthMeasureSpec), exactSize(heightMeasureSpec))
+        }
+
+        private fun exactSize(spec: Int): Int =
+            if (MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(spec) else 0
     }
 
     private const val REST_DELAY_MILLIS = 600L
