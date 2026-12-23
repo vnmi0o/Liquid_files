@@ -79,7 +79,27 @@ class PathAttributesFetcher(
     private val videoFrameFetcherFactory: VideoFrameFetcher.Factory<Path>,
     private val pdfPageFetcherFactory: PdfPageFetcher.Factory<Path>
 ) : Fetcher {
+    // Read as a whole without finding a picture, as opposed to failing.
+    private var isWithoutPicture = false
+
     override suspend fun fetch(): FetchResult? {
+        val (path, attributes) = data
+        val (width, height) = options.size
+        // Small images are as quick to decode as their thumbnails.
+        val isStored = path.isLinuxPath && options.allowInexactSize
+            && options.parameters.value<Boolean>(READ_REMOTE_FILE_KEY) != true
+            && attributes.isRegularFile && attributes.size() >= MIN_STORED_FILE_SIZE
+            && width is Dimension.Pixels && width.px <= MAX_THUMBNAIL_SIZE
+            && height is Dimension.Pixels && height.px <= MAX_THUMBNAIL_SIZE
+        if (!isStored) {
+            return fetchFile()
+        }
+        return ThumbnailCache.load(
+            path, attributes, options, imageLoader, { fetchFile() }, { isWithoutPicture }
+        )
+    }
+
+    private suspend fun fetchFile(): FetchResult? {
         val (path, attributes) = data
         val (width, height) = options.size
         // A grid tile on a dense screen is well over MediaStore's MINI_SIZE of 512 pixels.
@@ -153,6 +173,7 @@ class PathAttributesFetcher(
                                 ?.let { MediaDurations.put(path, attributes, it) }
                         }
                         retriever.embeddedPicture
+                            .also { isWithoutPicture = it == null && !mimeType.isVideo }
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -241,6 +262,7 @@ class PathAttributesFetcher(
     companion object {
         internal const val READ_REMOTE_FILE_KEY = "lf#read_remote_file"
         private const val MAX_THUMBNAIL_SIZE = 1024
+        private const val MIN_STORED_FILE_SIZE = 64L * 1024
         private const val MAX_REMOTE_THUMBNAIL_FILE_SIZE = 8L * 1024 * 1024
     }
 }
