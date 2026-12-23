@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
@@ -31,14 +30,13 @@ import me.zhanghai.android.files.adaptive.GlassStyle
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.filelist.isListable
-import me.zhanghai.android.files.util.getColorByAttr
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * What can be done with the previewed file, as drops of glass floating over [backdrop]: Open or
- * Install in the theme colour, and Share. The labels lie on the glass rather than inside it, so
- * the light veil that keeps the glass white does not pale them.
+ * Install, and Share, all of the same glass. The labels lie on the glass rather than inside it,
+ * so the light veil that keeps the glass white does not pale them.
  */
 @SuppressLint("ViewConstructor")
 internal class PreviewActionBar(
@@ -112,12 +110,6 @@ internal class PreviewActionBar(
     }
 
     private fun addMainPiece() {
-        val primary = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
-        val glass = newGlass()
-        glass.setGlassTint(primary, 0.96f)
-        // A pale theme colour (the monochrome one) needs a dark label.
-        val isPale = ColorUtils.calculateLuminance(primary) > 0.5
-        val color = if (isPale) Color.BLACK else Color.WHITE
         mainText.gravity = Gravity.CENTER
         mainText.maxLines = 1
         mainText.typeface = Typeface.DEFAULT_BOLD
@@ -125,46 +117,33 @@ internal class PreviewActionBar(
         val textSize =
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         mainText.setTextSize(TypedValue.COMPLEX_UNIT_PX, min(textSize, 22 * density))
-        mainText.setTextColor(color)
+        mainText.setTextColor(GlassStyle.glyphColor(this))
+        if (GlassStyle.isNight(this)) {
+            // Thin strokes need help where a white page shines through the dark glass.
+            mainText.setShadowLayer(3 * density, 0f, 0f, 0x99000000.toInt())
+        }
         mainText.setPadding(dp(32), 0, dp(32), 0)
         mainText.minWidth = dp(120)
-        val alpha = if (GlassStyle.isSolid(context)) 0xFF else FILL_ALPHA
-        val fill = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
-                ColorUtils.setAlphaComponent(
-                    if (isPale) primary else ColorUtils.blendARGB(primary, Color.WHITE, 0.22f),
-                    alpha
-                ),
-                ColorUtils.setAlphaComponent(
-                    if (isPale) ColorUtils.blendARGB(primary, Color.BLACK, 0.14f) else primary,
-                    alpha
-                )
-            )
-        )
-        fill.cornerRadius = dp(HEIGHT_DP) / 2f
-        // A pale capsule lies on white pages too, so its rim is dark.
-        fill.setStroke(
-            line(),
-            when {
-                isPale -> 0x59000000
-                GlassStyle.isNight(this) -> 0x59FFFFFF
-                else -> 0x99FFFFFF.toInt()
-            }
-        )
-        addPiece(
-            glass, mainText, fill, ViewGroup.LayoutParams.WRAP_CONTENT,
-            ColorUtils.setAlphaComponent(color, 0x33)
-        ) { if (it.mimeType.isApk) actions.install(it) else actions.open(it) }
+        addPiece(mainText, ViewGroup.LayoutParams.WRAP_CONTENT) {
+            if (it.mimeType.isApk) actions.install(it) else actions.open(it)
+        }
     }
 
     private fun addIconPiece(iconRes: Int, descriptionRes: Int, onClick: (FileItem) -> Unit): View {
-        val glass = newGlass()
-        val color = GlassStyle.glyphColor(this)
         val icon = ImageView(context)
         icon.setImageResource(iconRes)
         icon.scaleType = ImageView.ScaleType.CENTER
         icon.contentDescription = context.getString(descriptionRes)
-        icon.setColorFilter(color)
+        icon.setColorFilter(GlassStyle.glyphColor(this))
+        val piece = addPiece(icon, dp(HEIGHT_DP), onClick)
+        (piece.layoutParams as LayoutParams).marginStart = dp(GAP_DP)
+        return piece
+    }
+
+    /** A drop of glass with [button] on it; every piece looks the same, whatever its width. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addPiece(button: View, width: Int, onClick: (FileItem) -> Unit): View {
+        val glass = newGlass()
         val sheen = if (GlassStyle.isNight(this) && !GlassStyle.isSolid(context)) {
             GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x29FFFFFF, 0x05FFFFFF)
@@ -175,29 +154,14 @@ internal class PreviewActionBar(
         } else {
             null
         }
-        val piece = addPiece(
-            glass, icon, sheen, dp(HEIGHT_DP), ColorUtils.setAlphaComponent(color, 0x33), onClick
-        )
-        (piece.layoutParams as LayoutParams).marginStart = dp(GAP_DP)
-        return piece
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun addPiece(
-        glass: LiquidGlassView,
-        button: View,
-        fill: Drawable?,
-        width: Int,
-        rippleColor: Int,
-        onClick: (FileItem) -> Unit
-    ): View {
+        val rippleColor = ColorUtils.setAlphaComponent(GlassStyle.glyphColor(this), 0x33)
         val piece = FrameLayout(context)
         piece.clipChildren = false
         val mask = GradientDrawable().apply {
             cornerRadius = dp(HEIGHT_DP) / 2f
             setColor(Color.WHITE)
         }
-        button.background = RippleDrawable(ColorStateList.valueOf(rippleColor), fill, mask)
+        button.background = RippleDrawable(ColorStateList.valueOf(rippleColor), sheen, mask)
         button.isFocusable = true
         button.setOnClickListener { file?.let(onClick) }
         // Above the glass, which is lifted in light mode, without a shadow of its own.
@@ -226,6 +190,10 @@ internal class PreviewActionBar(
         val glass = LiquidGlassView(context)
         glass.cornerRadius = dp(HEIGHT_DP) / 2f
         GlassStyle.applyNav(glass, backdrop)
+        if (GlassStyle.isNight(this) && !GlassStyle.isSolid(context)) {
+            // Darker than the bars, as these lie on white pages and carry white glyphs.
+            glass.glassTint = NIGHT_TINT
+        }
         glass.bevelWidth = 18 * density
         glass.refractionHeight = 26 * density
         glass.enablePressEffect = false
@@ -245,7 +213,7 @@ internal class PreviewActionBar(
         const val MARGIN_DP = 16
         const val ROOM_DP = 14
         const val GAP_DP = 10
-        const val FILL_ALPHA = 0xB3
+        const val NIGHT_TINT = 0xA6000000.toInt()
         const val PRESSED_SCALE = 1.07f
     }
 }

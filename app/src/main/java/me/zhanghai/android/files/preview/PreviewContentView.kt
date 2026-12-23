@@ -13,7 +13,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.Animatable
 import android.text.format.DateUtils
 import android.util.AttributeSet
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -99,6 +101,7 @@ class PreviewContentView @JvmOverloads constructor(
                 return
             }
             field = value
+            photo?.let { keepClear(it) }
             requestLayout()
         }
 
@@ -131,7 +134,7 @@ class PreviewContentView @JvmOverloads constructor(
 
     /** Whether nothing here wants a vertical drag, so that one may move the whole card. */
     val canDragAway: Boolean
-        get() = photo?.let { it.scale <= it.minimumScale * 1.01f } ?: isStill
+        get() = photo?.let { !isZoomedIn(it) } ?: isStill
 
     fun bind(file: FileItem, scope: CoroutineScope) {
         if (boundFile?.let { PreviewPolicy.isSameContents(it, file) } == true) {
@@ -277,10 +280,49 @@ class PreviewContentView @JvmOverloads constructor(
             newPhoto.scaleType = ImageView.ScaleType.CENTER_INSIDE
         }
         newPhoto.setImageDrawable(drawable)
-        newPhoto.setOnViewTapListener { _, _, _ -> onTap?.invoke() }
+        setUpZoom(newPhoto)
+        keepClear(newPhoto)
         photo = newPhoto
         addView(newPhoto, matchParent())
         (drawable as? Animatable)?.start()
+    }
+
+    /** A double tap goes between the whole picture and a closer look. */
+    private fun setUpZoom(photo: PhotoView) {
+        photo.maximumScale = MAX_PHOTO_SCALE
+        photo.mediumScale = DOUBLE_TAP_PHOTO_SCALE
+        // Takes the place of the listener that also reports taps.
+        photo.setOnDoubleTapListener(
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    onTap?.invoke()
+                    return true
+                }
+
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    val target =
+                        if (isZoomedIn(photo)) photo.minimumScale else photo.mediumScale
+                    photo.setScale(target, e.x, e.y, true)
+                    return true
+                }
+            }
+        )
+        // Only a whole picture can be swiped on to the next file.
+        photo.setOnMatrixChangeListener {
+            photo.setAllowParentInterceptOnEdge(!isZoomedIn(photo))
+        }
+    }
+
+    private fun isZoomedIn(photo: PhotoView): Boolean =
+        photo.scale > photo.minimumScale * 1.01f
+
+    /** Fits the whole picture above what covers the end of this view. */
+    private fun keepClear(photo: PhotoView) {
+        if (photo.paddingBottom != scrollPaddingBottom) {
+            photo.setPadding(0, 0, 0, scrollPaddingBottom)
+            // Padding alone does not have the picture fitted again.
+            photo.attacher.update()
+        }
     }
 
     private fun showLongImage(file: FileItem) {
@@ -359,7 +401,7 @@ class PreviewContentView @JvmOverloads constructor(
 
     private fun showPages(adapter: PdfPagesAdapter) {
         removeContents()
-        val zoomable = ZoomListLayout(context, newList(adapter))
+        val zoomable = ZoomListLayout(context, newList(adapter, PdfLayoutManager(context)))
         zoomLayout = zoomable
         addView(zoomable, matchParent())
         val count = adapter.itemCount
@@ -394,12 +436,15 @@ class PreviewContentView @JvmOverloads constructor(
 
     private fun showList(adapter: RecyclerView.Adapter<*>) {
         removeContents()
-        addView(newList(adapter), matchParent())
+        addView(newList(adapter, LinearLayoutManager(context)), matchParent())
     }
 
-    private fun newList(adapter: RecyclerView.Adapter<*>): RecyclerView {
+    private fun newList(
+        adapter: RecyclerView.Adapter<*>,
+        layoutManager: LinearLayoutManager
+    ): RecyclerView {
         val newList = RecyclerView(context)
-        newList.layoutManager = LinearLayoutManager(context)
+        newList.layoutManager = layoutManager
         newList.clipToPadding = false
         newList.adapter = adapter
         BounceOverscroll.attach(newList)
@@ -640,6 +685,8 @@ class PreviewContentView @JvmOverloads constructor(
         const val PROGRESS_DELAY_MILLIS = 250L
         const val SETTLE_MILLIS = 400L
         const val MAX_IMAGE_SIZE = 2560
+        const val MAX_PHOTO_SCALE = 5f
+        const val DOUBLE_TAP_PHOTO_SCALE = 2.5f
         const val MAX_LIST_WIDTH_DP = 760
         const val MAX_FACTS_WIDTH_DP = 480
 

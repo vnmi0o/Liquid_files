@@ -9,6 +9,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 object PreviewLayoutMath {
+    /** A page taller than this for its width is read down like a long picture. */
+    private const val LONG_PAGE_RATIO = 2.5f
+
     private const val COMPACT_DP = 600
     private const val MIN_PANE_HOST_WIDTH_DP = 640
     private const val MIN_PANE_HOST_HEIGHT_DP = 480
@@ -44,6 +47,17 @@ object PreviewLayoutMath {
             cardHeight, false
         )
     }
+
+    /**
+     * The width of a page [ratio] times as high as wide so that the whole of it fits in
+     * [maxWidth] by [maxHeight]; all of [maxWidth] for a very long page, or without a height.
+     */
+    fun fitPageWidth(maxWidth: Int, maxHeight: Int, ratio: Float): Int =
+        if (maxHeight <= 0 || ratio <= 0f || ratio > LONG_PAGE_RATIO) {
+            maxWidth
+        } else {
+            min(maxWidth, (maxHeight / ratio).roundToInt()).coerceAtLeast(1)
+        }
 
     /**
      * The width of the docked preview pane beside a list, in dp, when list and pane share

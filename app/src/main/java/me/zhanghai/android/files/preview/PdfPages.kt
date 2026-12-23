@@ -15,9 +15,11 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.graphics.createBitmap
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java8.nio.file.Path
 import kotlinx.coroutines.CancellationException
@@ -56,14 +58,19 @@ internal class PdfDocument private constructor(
         1f
     }
 
-    /** Null once closed. */
-    suspend fun render(index: Int, width: Int): Bitmap? =
+    /** The page as it fits in [maxWidth] by [maxHeight]; null once closed. */
+    suspend fun render(index: Int, maxWidth: Int, maxHeight: Int): Bitmap? =
         withContext(Dispatchers.IO) {
-            mutex.withLock { if (isClosed) null else renderPage(index, width) }
+            mutex.withLock {
+                if (isClosed) null else renderPage(index, maxWidth, maxHeight)
+            }
         }
 
-    private fun renderPage(index: Int, width: Int): Bitmap =
+    private fun renderPage(index: Int, maxWidth: Int, maxHeight: Int): Bitmap =
         renderer.openPage(index).use { page ->
+            val width = PreviewLayoutMath.fitPageWidth(
+                maxWidth, maxHeight, page.height.toFloat() / page.width.coerceAtLeast(1)
+            ).coerceAtMost(MAX_PAGE_WIDTH)
             val scale = min(
                 width.toFloat() / page.width.coerceAtLeast(1),
                 MAX_PAGE_HEIGHT.toFloat() / page.height.coerceAtLeast(1)
@@ -115,6 +122,7 @@ internal class PdfDocument private constructor(
     }
 
     companion object {
+        private const val MAX_PAGE_WIDTH = 1600
         private const val MAX_PAGE_HEIGHT = 4096
 
         private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -145,7 +153,25 @@ internal class PdfDocument private constructor(
     }
 }
 
-/** A page as wide as the list. Zoomed in, the part on screen is drawn again in full detail. */
+/** Pages narrower than the list lie in its middle. */
+internal class PdfLayoutManager(context: Context) : LinearLayoutManager(context) {
+    override fun layoutDecoratedWithMargins(
+        child: View,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int
+    ) {
+        val pageWidth = right - left
+        val start = paddingLeft + (width - paddingLeft - paddingRight - pageWidth) / 2
+        super.layoutDecoratedWithMargins(child, start, top, start + pageWidth, bottom)
+    }
+}
+
+/**
+ * A whole page on screen, or a very long one as wide as the list. Zoomed in, the part on screen
+ * is drawn again in full detail.
+ */
 internal class PdfPageView(context: Context) : AppCompatImageView(context) {
     /** Height over width. */
     var ratio = 1f
@@ -175,7 +201,15 @@ internal class PdfPageView(context: Context) : AppCompatImageView(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec)
+        // The list offers its whole height, without its padding; see the layout params.
+        val maxHeight = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+            0
+        } else {
+            MeasureSpec.getSize(heightMeasureSpec)
+        }
+        val width = PreviewLayoutMath.fitPageWidth(
+            MeasureSpec.getSize(widthMeasureSpec), maxHeight, ratio
+        )
         setMeasuredDimension(width, (width * ratio).roundToInt().coerceAtLeast(1))
     }
 
@@ -191,6 +225,16 @@ internal class PdfPagesAdapter(
     private val scope: CoroutineScope
 ) : RecyclerView.Adapter<PdfPagesAdapter.ViewHolder>() {
     var onPageRendered: (() -> Unit)? = null
+
+    private var list: RecyclerView? = null
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        list = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        list = null
+    }
 
     class ViewHolder(val page: PdfPageView) : RecyclerView.ViewHolder(page) {
         var job: Job? = null
@@ -209,11 +253,12 @@ internal class PdfPagesAdapter(
     override fun getItemCount(): Int = document.pageCount
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val gap = (12 * parent.resources.displayMetrics.density).roundToInt()
+        val gap = (GAP_DP * parent.resources.displayMetrics.density).roundToInt()
         return ViewHolder(
             PdfPageView(parent.context).apply {
+                // MATCH_PARENT tells the page how high the list is; it measures itself smaller.
                 layoutParams = RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 ).apply { bottomMargin = gap }
             }
         )
@@ -226,12 +271,16 @@ internal class PdfPagesAdapter(
         page.contentDescription = page.context.getString(
             R.string.lf_preview_page_format, position + 1, document.pageCount
         )
-        // Not immediately: after this layout pass the page is as wide as it is going to be shown.
+        // Not immediately: after this layout pass the list is as large as it is going to be.
         holder.job = scope.launch(Dispatchers.Main) {
-            val shownWidth =
-                if (page.width > 0) page.width else page.resources.displayMetrics.widthPixels
+            val list = list
+            val maxWidth = list?.let { it.width - it.paddingLeft - it.paddingRight }
+                ?.takeIf { it > 0 } ?: page.resources.displayMetrics.widthPixels
+            val gap = (GAP_DP * page.resources.displayMetrics.density).roundToInt()
+            val maxHeight =
+                list?.let { it.height - it.paddingTop - it.paddingBottom - gap } ?: 0
             val bitmap = try {
-                document.render(position, shownWidth.coerceAtMost(MAX_PAGE_WIDTH))
+                document.render(position, maxWidth, maxHeight)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -257,7 +306,7 @@ internal class PdfPagesAdapter(
             val page = holder.page
             val position = holder.bindingAdapterPosition
             val part = Rect()
-            if (layout.zoom == 1f || position == RecyclerView.NO_POSITION ||
+            if (layout.zoom <= 1f || position == RecyclerView.NO_POSITION ||
                 page.drawable == null || !layout.getVisiblePart(page, part)) {
                 page.setDetail(null, null)
                 continue
@@ -280,6 +329,6 @@ internal class PdfPagesAdapter(
 
     private companion object {
         const val MAX_RATIO = 20f
-        const val MAX_PAGE_WIDTH = 1600
+        const val GAP_DP = 12
     }
 }
