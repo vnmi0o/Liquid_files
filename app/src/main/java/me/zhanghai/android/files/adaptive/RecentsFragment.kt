@@ -17,6 +17,7 @@ import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.filelist.fileItemSetOf
 import me.zhanghai.android.files.filelist.name
 import me.zhanghai.android.files.home.FileCategory
+import me.zhanghai.android.files.ui.ListEnterMotion
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.putArgs
 
@@ -47,7 +48,7 @@ class RecentsFragment : FileListFragment() {
             layoutInflater,
             view.findViewById(R.id.titleBlock),
             view.findViewById(R.id.appBarLayout),
-            onMode = { mode -> switchList { recents.setMode(mode) } },
+            onMode = { mode -> switchMode(mode) },
             onSource = { source -> switchList { recents.setSource(source) } }
         )
         recents.state.observe(viewLifecycleOwner) { header.bind(it) }
@@ -68,11 +69,25 @@ class RecentsFragment : FileListFragment() {
         super.onResume()
     }
 
+    /** The new list comes in from the side its segment is on. */
+    private fun switchMode(mode: RecentsMode) {
+        val current = recents.state.value?.mode ?: mode
+        if (mode != current) {
+            ListEnterMotion.setPending(
+                requireView().findViewById(R.id.recyclerView),
+                if (mode > current) ListEnterMotion.FORWARD else ListEnterMotion.BACK
+            )
+        }
+        switchList { recents.setMode(mode) }
+    }
+
     /** The new list swaps in at once, from its top, and with nothing selected out of sight. */
     private fun switchList(change: () -> Unit) {
         viewModel.clearSelectedFiles()
         adapter.clear()
         change()
+        // Lets the rows on screen be used again right away instead of inflating new ones.
+        adapter.notifyDataSetChanged()
         requireView().findViewById<RecyclerView>(R.id.recyclerView).scrollToPosition(0)
     }
 

@@ -51,6 +51,8 @@ class DockCollapse(
     private val holdRunnable = Runnable { onHold() }
     private var hostVisible = true
     private var progress = 0f
+    private var downRawX = 0f
+    private var downRawY = 0f
     private var lastRawX = 0f
     private var lastRawY = 0f
     private var wantForward = false
@@ -61,6 +63,9 @@ class DockCollapse(
     private var animFrom = 0f
     private var animTarget = 0f
     private var animTime = 0f
+    private var animDuration = 1f
+    private var animOvershoot = 0f
+    private var animSpeed = 0f
     private var overlay = 0f
 
     private var tabIcons = emptyList<Drawable?>()
@@ -85,7 +90,7 @@ class DockCollapse(
     private val circle: View
         get() = dockCircle.button
 
-    private val morph = DockMorphView(context, backdrop).apply { visibility = View.GONE }
+    private val morph = DockMorphView(context, backdrop).apply { visibility = View.INVISIBLE }
 
     init {
         root.addView(
@@ -121,6 +126,8 @@ class DockCollapse(
                 if (collapsed && hostVisible && contains(circle, event)) {
                     holding = true
                     dockCircle.setPressed(true)
+                    downRawX = event.rawX
+                    downRawY = event.rawY
                     lastRawX = event.rawX
                     lastRawY = event.rawY
                     circle.postDelayed(holdRunnable, HOLD_MS)
@@ -196,7 +203,9 @@ class DockCollapse(
         forwarding = true
         forwardDownTime = SystemClock.uptimeMillis()
         pill.setLensActive(true)
-        forward(MotionEvent.ACTION_DOWN, forwardDownTime, lastRawX, lastRawY)
+        // From where the finger came down, so that the lens goes to it if it has moved since.
+        forward(MotionEvent.ACTION_DOWN, forwardDownTime, downRawX, downRawY)
+        forward(MotionEvent.ACTION_MOVE, forwardDownTime, lastRawX, lastRawY)
     }
 
     private fun forward(action: Int, eventTime: Long, rawX: Float, rawY: Float) {
@@ -213,12 +222,14 @@ class DockCollapse(
             return
         }
         this.collapsed = collapsed
+        GlassStyle.wakeAll()
         if (collapsed) {
             wantForward = false
         }
         if (!collapsed && progress > 0f) {
             pill.setLensHidden(true)
         }
+        val speed = if (animator != null) currentSpeed() else 0f
         // Cancel still calls onAnimationEnd; clearing the field first lets that call see it is stale.
         val previous = animator
         animator = null
@@ -235,16 +246,18 @@ class DockCollapse(
         animTime = 0f
         val anim = ValueAnimator.ofFloat(0f, 1f)
         animator = anim
-        anim.duration = ((if (collapsed) COLLAPSE_MS else EXPAND_MS) * slow).toLong()
+        animDuration = (if (collapsed) COLLAPSE_MS else EXPAND_MS) * slow
+        animOvershoot = if (collapsed) COLLAPSE_OVERSHOOT else EXPAND_OVERSHOOT
+        animSpeed = (speed * animDuration).coerceIn(-MAX_SPEED, MAX_SPEED)
+        anim.duration = animDuration.toLong()
         anim.interpolator = LinearInterpolator()
-        val overshoot = if (collapsed) COLLAPSE_OVERSHOOT else EXPAND_OVERSHOOT
         anim.addUpdateListener {
             if (animator !== it) {
                 return@addUpdateListener
             }
             val t = it.animatedValue as Float
             animTime = t
-            progress = DockMorph.travel(from, target, t, overshoot)
+            progress = progressAt(t)
             overlay = (startOverlay + (1f - startOverlay) * DockMorph.smoothstep(0f, FADE_IN, t)) *
                 (1f - DockMorph.smoothstep(FADE_OUT, 1f, t))
             render()
@@ -277,6 +290,14 @@ class DockCollapse(
         anim.start()
     }
 
+    private fun progressAt(time: Float): Float =
+        DockMorph.travel(animFrom, animTarget, time, animOvershoot, animSpeed)
+
+    /** In progress per millisecond, so that turning around midway does not stop first. */
+    private fun currentSpeed(): Float =
+        (progressAt(animTime + SPEED_STEP) - progressAt(animTime - SPEED_STEP)) /
+            (2 * SPEED_STEP * animDuration)
+
     private fun render() {
         val pillView = pill.view
         dockCircle.setBottomMargin(
@@ -304,7 +325,8 @@ class DockCollapse(
         }
         dockCircle.setAlpha(if (hostVisible) circleAlpha else 0f)
         val showMorph = hostVisible && running && overlay > 0f && pillView.width > 0
-        morph.visibility = if (showMorph) View.VISIBLE else View.GONE
+        // Never GONE, or every collapse and expand would lay the screen out twice.
+        morph.visibility = if (showMorph) View.VISIBLE else View.INVISIBLE
         if (showMorph) {
             updateMorph()
         }
@@ -409,6 +431,8 @@ class DockCollapse(
         const val EXPAND_MS = 320L
         const val COLLAPSE_OVERSHOOT = 0.06f
         const val EXPAND_OVERSHOOT = 0.1f
+        const val SPEED_STEP = 0.01f
+        const val MAX_SPEED = 3f
         const val FADE_IN = 0.12f
         const val FADE_OUT = DockMorph.SETTLED
         const val ICON_DP = 24

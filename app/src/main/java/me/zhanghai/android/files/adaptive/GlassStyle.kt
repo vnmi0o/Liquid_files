@@ -23,6 +23,7 @@ import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.settings.BooleanSettingLiveData
 import me.zhanghai.android.files.settings.SettingLiveData
+import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.valueCompat
 import java.util.Collections
@@ -168,11 +169,30 @@ object GlassStyle {
         }
     }
 
+    /** For glass that never goes live, such as a menu's: its highlight stays where it is. */
+    fun holdLight(view: LiquidGlassView) {
+        GlassLight.hold(view)
+    }
+
+    private fun quiet(view: LiquidGlassView) {
+        val rest = view.getTag(R.id.lf_glass_rest) as? Runnable ?: return
+        view.enableDynamicBackground = false
+        GlassLight.hold(view)
+        view.removeCallbacks(rest)
+        view.postDelayed(rest, REST_DELAY_MILLIS)
+    }
+
     private fun wake(view: LiquidGlassView) {
         if (!isEnabled) {
             return
         }
+        // The screen behind an open menu stands still.
+        if (GlassMenu.isOpenIn(view.rootView)) {
+            quiet(view)
+            return
+        }
         val rest = view.getTag(R.id.lf_glass_rest) as? Runnable ?: return
+        GlassLight.hold(view)
         if (!view.enableDynamicBackground) {
             view.enableDynamicBackground = true
             view.invalidate()
@@ -186,7 +206,14 @@ object GlassStyle {
             wake(view)
             return
         }
-        val rest = Runnable { view.enableDynamicBackground = false }
+        val rest = Runnable {
+            view.enableDynamicBackground = false
+            // Follows the tilt again; the setter registers for it if the library's conditions hold.
+            if (view.enableSensorHighlight) {
+                view.enableSensorHighlight = false
+                view.enableSensorHighlight = true
+            }
+        }
         view.setTag(R.id.lf_glass_rest, rest)
         liveViews.add(view)
         val onLayout = ViewTreeObserver.OnGlobalLayoutListener { wake(view) }

@@ -50,6 +50,7 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import com.example.liquidglass.LiquidGlassView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.DebugFlags
@@ -70,6 +71,9 @@ object GlassMenu {
     val isOpen: Boolean
         get() = current != null
 
+    /** Whether a menu is open in the window with the root view [root]. */
+    fun isOpenIn(root: View): Boolean = current?.isIn(root) == true
+
     fun show(anchor: View, menu: Menu, onItemClick: (MenuItem) -> Unit) {
         current?.dismiss(animate = true)
         current = null
@@ -84,7 +88,11 @@ object GlassMenu {
             showFallback(anchor, menu, items, onItemClick)
             return
         }
-        current = Session(activity, content, anchor, items, onItemClick).also { it.open() }
+        val session = Session(activity, content, anchor, items, onItemClick)
+        current = session
+        session.open()
+        // Now that the menu is open, this puts the other glass to rest.
+        GlassStyle.wakeAll()
     }
 
     /** Closes the open menu, if any. */
@@ -223,6 +231,7 @@ object GlassMenu {
         private var offsetX = 0f
         private var offsetY = 0f
         private var progress = 0f
+        private var rim = 0f
 
         // The card's own motion; the slide's stretch is added on top of it.
         private var baseScale = 1f
@@ -296,12 +305,13 @@ object GlassMenu {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
+            GlassStyle.holdLight(glass)
             activity.onBackPressedDispatcher.addCallback(backCallback)
             anchor.addOnAttachStateChangeListener(attachListener)
             observer = overlay.viewTreeObserver.also { it.addOnPreDrawListener(preDraw) }
             render(0f, 0f, 1f)
             card.alpha = 0f
-            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            val opening = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = (OPEN_MS * slow).toLong()
                 interpolator = LinearInterpolator()
                 addUpdateListener {
@@ -330,7 +340,13 @@ object GlassMenu {
                         focusFirstRow()
                     }
                 })
-                start()
+            }
+            animator = opening
+            // Start the clock after the first layout, or its cost would eat the first frames.
+            overlay.doOnPreDraw {
+                if (animator === opening) {
+                    opening.start()
+                }
             }
         }
 
@@ -360,6 +376,8 @@ object GlassMenu {
             val fromProgress = progress.coerceIn(0f, 1f)
             val fromItems = list.alpha
             val fromScale = baseScale
+            val fromAlpha = card.alpha
+            val fromRim = rim
             animator = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = (CLOSE_MS * slow).toLong()
                 interpolator = LinearInterpolator()
@@ -367,10 +385,11 @@ object GlassMenu {
                     val u = it.animatedValue as Float
                     baseScale = GlassMenuMath.lerp(fromScale, 1f, u)
                     slide.stretchFraction = 1f - u
-                    card.alpha = 1f - GlassMenuMath.window(u, 0.7f, 1f)
+                    card.alpha = fromAlpha * (1f - GlassMenuMath.window(u, 0.7f, 1f))
                     render(
                         fromProgress * (1f - GlassMenuMath.accelerate(u)),
-                        fromItems * (1f - GlassMenuMath.window(u, 0f, 0.4f)), 1f
+                        fromItems * (1f - GlassMenuMath.window(u, 0f, 0.4f)),
+                        max(fromRim, GlassMenuMath.window(u, 0f, 0.3f))
                     )
                 }
                 addListener(object : AnimatorListenerAdapter() {
@@ -411,6 +430,8 @@ object GlassMenu {
 
         private fun buildList() {
             list.orientation = LinearLayout.VERTICAL
+            // The rows never overlap, so fading them needs no layer.
+            list.forceHasOverlappingRendering(false)
             val padding = dp(6)
             list.setPadding(0, padding, 0, padding)
             val anyCheckable = items.any { it.isCheckable }
@@ -658,6 +679,7 @@ object GlassMenu {
          */
         private fun render(shape: Float, itemsAlpha: Float, rimAlpha: Float) {
             progress = shape
+            rim = rimAlpha
             val p = shape.coerceIn(0f, 1f)
             val over = (shape - 1f).coerceAtLeast(0f)
             val half = circle / 2
@@ -715,6 +737,8 @@ object GlassMenu {
         private fun areRowsReadable(): Boolean = !closing && list.alpha >= 0.5f
 
         fun isAnchoredTo(view: View): Boolean = anchor === view
+
+        fun isIn(root: View): Boolean = content.rootView === root
 
         /** The finger is still on the anchor, which passes its touches on in screen pixels. */
         fun beginForwarded(startX: Float, startY: Float, rawX: Float, rawY: Float) {

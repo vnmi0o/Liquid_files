@@ -59,7 +59,7 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
+                    <me.zhanghai.android.files.ui.RollingTextView
                         android:id="@+id/homeFree"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -67,7 +67,7 @@
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
-                    <TextView
+                    <me.zhanghai.android.files.ui.RollingTextView
                         android:id="@+id/homeTotal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

@@ -8,6 +8,7 @@ package me.zhanghai.android.files.adaptive
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
+import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -199,8 +200,8 @@ class HomeFragment : Fragment() {
         val context = requireContext()
         val free = snapshot.freeBytes.asFileSize().formatHumanReadable(context)
         val total = snapshot.totalBytes.asFileSize().formatHumanReadable(context)
-        freeText.text = getString(R.string.home_free, free)
-        totalText.text = getString(R.string.home_of_total, total)
+        freeText.setTextIfChanged(getString(R.string.home_free, free))
+        totalText.setTextIfChanged(getString(R.string.home_of_total, total))
         val order = StorageCategory.values()
         val bytes = order.map { snapshot.categoryBytes[it] ?: 0L }
         val fractions =
@@ -208,7 +209,7 @@ class HomeFragment : Fragment() {
         val colors = order.map { colorOf(it) }.toIntArray()
         ring.setData(fractions, colors, snapshot.freePercent, getString(R.string.home_ring_free))
         segments?.setData(fractions, colors)
-        legend.text = legendOf(order.filter { bytes[it.ordinal] > 0 })
+        legend.setTextIfChanged(legendOf(order.filter { bytes[it.ordinal] > 0 }))
         ring.contentDescription =
             getString(R.string.home_ring_description, snapshot.freePercent, free, total)
         val largest = bytes.maxOrNull() ?: 0L
@@ -219,8 +220,8 @@ class HomeFragment : Fragment() {
         for (category in shown) {
             val row = categoryRows.getValue(category)
             val size = bytes[category.ordinal]
-            row.findViewById<TextView>(R.id.categorySize).text =
-                size.asFileSize().formatHumanReadable(context)
+            row.findViewById<TextView>(R.id.categorySize)
+                .setTextIfChanged(size.asFileSize().formatHumanReadable(context))
             row.findViewById<CategoryBarView>(R.id.categoryBar)
                 .setBar(StorageMath.relativeToLargest(size, largest), colorOf(category))
             // Only the wide tiles have room for it.
@@ -228,7 +229,9 @@ class HomeFragment : Fragment() {
                 val count = snapshot.categoryCounts[category]
                 isVisible = count != null
                 if (count != null) {
-                    text = resources.getQuantityString(R.plurals.lf_home_items, count, count)
+                    setTextIfChanged(
+                        resources.getQuantityString(R.plurals.lf_home_items, count, count)
+                    )
                 }
             }
         }
@@ -317,8 +320,15 @@ class HomeFragment : Fragment() {
     }
 
     private fun bindSubtitle(view: TextView, subtitle: String?) {
-        view.text = subtitle
+        view.setTextIfChanged(subtitle.orEmpty())
         view.isVisible = !subtitle.isNullOrEmpty()
+    }
+
+    /** Setting the same text again lays the whole screen out, in the middle of its entrance. */
+    private fun TextView.setTextIfChanged(newText: CharSequence) {
+        if (!TextUtils.equals(text, newText)) {
+            text = newText
+        }
     }
 
     private fun bindUpdated() {
@@ -437,14 +447,23 @@ class HomeFragment : Fragment() {
         if (rows == boundRecent) {
             return
         }
-        boundRecent = rows
-        fillRows(container, entries.size) { index, row ->
+        fun subtitleOf(index: Int): String {
             val (entry, ago) = rows[index]
-            bindFileRow(
-                row, entry.path,
-                subtitle = getString(R.string.shell_recent_subtitle, parentOf(entry.path), ago),
-                trailing = null
-            )
+            return getString(R.string.shell_recent_subtitle, parentOf(entry.path), ago)
+        }
+        val isSameFiles = boundRecent?.map { it.first } == entries
+        boundRecent = rows
+        if (isSameFiles) {
+            // Only the times moved on, which they do on nearly every visit.
+            for (index in rows.indices) {
+                container.getChildAt(index).findViewById<TextView>(R.id.fileSubtitle)
+                    .setTextIfChanged(subtitleOf(index))
+            }
+            return
+        }
+        fillRows(container, entries.size) { index, row ->
+            val entry = entries[index]
+            bindFileRow(row, entry.path, subtitle = subtitleOf(index), trailing = null)
             row.setOnClickListener { openFile(Paths.get(entry.path)) }
         }
     }

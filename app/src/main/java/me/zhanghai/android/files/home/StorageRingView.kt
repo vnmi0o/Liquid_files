@@ -239,14 +239,58 @@ class StorageRingView @JvmOverloads constructor(
         if (!hasData) {
             return
         }
-        val percent = shownPercent.roundToInt().coerceIn(0, 100)
-        val percentText = percentTexts[percent] ?: "$percent%".also { percentTexts[percent] = it }
         val x = width / 2f
         val baseline = height / 2f - (textPaint.descent() + textPaint.ascent()) / 2 -
             subPaint.textSize * 0.45f
-        canvas.drawText(percentText, x, baseline, textPaint)
+        drawPercent(canvas, x, baseline)
         canvas.drawText(subText, x, baseline + subPaint.textSize * 1.25f, subPaint)
     }
+
+    /** On the way from one percent to the next, the digits that change slide past each other. */
+    private fun drawPercent(canvas: Canvas, x: Float, baseline: Float) {
+        val shown = shownPercent.coerceIn(0f, 100f)
+        val low = shown.toInt()
+        val roll = ((shown - low - 0.25f) / 0.5f).coerceIn(0f, 1f)
+        if (roll == 0f || roll == 1f) {
+            canvas.drawText(percentText(if (roll == 0f) low else low + 1), x, baseline, textPaint)
+            return
+        }
+        val from = percentText(low)
+        val to = percentText(low + 1)
+        val fromWidth = textPaint.measureText(from)
+        var right = x + (fromWidth + (textPaint.measureText(to) - fromWidth) * roll) / 2
+        val travel = textPaint.textSize * ROLL_FRACTION
+        val alpha = textPaint.alpha
+        // Both end in the percent sign; the longer one is the second.
+        for (fromEnd in 1..to.length) {
+            val toIndex = to.length - fromEnd
+            val fromIndex = from.length - fromEnd
+            val toAdvance = textPaint.measureText(to, toIndex, toIndex + 1)
+            val fromAdvance =
+                if (fromIndex >= 0) textPaint.measureText(from, fromIndex, fromIndex + 1) else 0f
+            val advance = fromAdvance + (toAdvance - fromAdvance) * roll
+            val center = right - advance / 2
+            if (fromIndex >= 0 && from[fromIndex] == to[toIndex]) {
+                canvas.drawText(to, toIndex, toIndex + 1, center, baseline, textPaint)
+            } else {
+                if (fromIndex >= 0) {
+                    textPaint.alpha = (alpha * (1 - roll)).roundToInt()
+                    canvas.drawText(
+                        from, fromIndex, fromIndex + 1, center, baseline - travel * roll, textPaint
+                    )
+                }
+                textPaint.alpha = (alpha * roll).roundToInt()
+                canvas.drawText(
+                    to, toIndex, toIndex + 1, center, baseline + travel * (1 - roll), textPaint
+                )
+                textPaint.alpha = alpha
+            }
+            right -= advance
+        }
+    }
+
+    private fun percentText(percent: Int): String =
+        percentTexts[percent] ?: "$percent%".also { percentTexts[percent] = it }
 
     private fun drawUsed(canvas: Canvas) {
         var first = -1
@@ -311,6 +355,7 @@ class StorageRingView @JvmOverloads constructor(
         const val GAP_DEGREES = 2f
         const val MIN_DRAWN = 0.05f
         const val VISIBLE_CHANGE = 0.5f
+        const val ROLL_FRACTION = 0.6f
         const val DEGREES_TO_RADIANS = (PI / 180).toFloat()
     }
 }

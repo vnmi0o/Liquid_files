@@ -52,7 +52,7 @@
                     android:textSize="34sp"
                     android:textStyle="bold" />
 
-                <TextView
+                <me.zhanghai.android.files.ui.RollingTextView
                     android:id="@+id/largeSubtitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

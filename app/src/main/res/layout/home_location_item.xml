@@ -43,7 +43,7 @@
             android:textColor="@color/ios_label_primary"
             android:textSize="16sp" />
 
-        <TextView
+        <me.zhanghai.android.files.ui.RollingTextView
             android:id="@+id/locationSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
