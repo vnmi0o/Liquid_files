@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_home_shortcuts">Favorites and pinned</string>
+    <plurals name="lf_home_items">
+        <item quantity="one">%,d item</item>
+        <item quantity="other">%,d items</item>
+    </plurals>
+</resources>

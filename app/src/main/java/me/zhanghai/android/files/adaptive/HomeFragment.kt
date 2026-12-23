@@ -12,7 +12,6 @@ import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -44,6 +43,7 @@ import me.zhanghai.android.files.home.StorageCategory
 import me.zhanghai.android.files.home.StorageMath
 import me.zhanghai.android.files.home.StorageRingView
 import me.zhanghai.android.files.home.StorageSnapshot
+import me.zhanghai.android.files.home.TileGridLayout
 import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.navigation.NavigationIconColors
@@ -70,6 +70,8 @@ class HomeFragment : Fragment() {
     private var locations: LinearLayout? = null
     private var largestList: LinearLayout? = null
     private var recentList: LinearLayout? = null
+    private var shortcutsSection: View? = null
+    private var shortcuts: TileGridLayout? = null
 
     // What is already on screen, so that coming back to Home does not inflate it all again.
     private val categoryRows = mutableMapOf<StorageCategory, View>()
@@ -136,6 +138,11 @@ class HomeFragment : Fragment() {
         locations = view.findViewById(R.id.homeLocations)
         largestList = view.findViewById(R.id.homeLargest)
         recentList = view.findViewById(R.id.homeRecent)
+        shortcutsSection = view.findViewById(R.id.homeShortcutsSection)
+        shortcuts = view.findViewById<TileGridLayout>(R.id.homeShortcuts)?.apply {
+            minCellWidthDp = SHORTCUT_MIN_WIDTH_DP
+            fillsLastRow = false
+        }
         categoryRows.clear()
         locationSubtitles.clear()
         boundLargest = null
@@ -165,6 +172,9 @@ class HomeFragment : Fragment() {
         // Wide windows list the locations in the sidebar instead.
         if (locations != null) {
             NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
+        }
+        if (shortcuts != null) {
+            NavigationItemListLiveData.observe(viewLifecycleOwner) { bindShortcuts(it) }
         }
         if (largestList != null) {
             viewModel.largest.observe(viewLifecycleOwner) { bindLargest(it) }
@@ -215,6 +225,14 @@ class HomeFragment : Fragment() {
                 size.asFileSize().formatHumanReadable(context)
             row.findViewById<CategoryBarView>(R.id.categoryBar)
                 .setBar(StorageMath.relativeToLargest(size, largest), colorOf(category))
+            // Only the wide tiles have room for it.
+            row.findViewById<TextView>(R.id.categoryCount)?.apply {
+                val count = snapshot.categoryCounts[category]
+                isVisible = count != null
+                if (count != null) {
+                    text = resources.getQuantityString(R.plurals.lf_home_items, count, count)
+                }
+            }
         }
         // The free space under each location moves with these numbers.
         for ((item, view) in locationSubtitles) {
@@ -226,14 +244,6 @@ class HomeFragment : Fragment() {
     private fun buildCategoryRows(shown: List<StorageCategory>) {
         categories.removeAllViews()
         categoryRows.clear()
-        (categories as? GridLayout)?.let {
-            // Large text needs wider tiles.
-            it.columnCount = if (resources.configuration.fontScale >= LARGE_FONT_SCALE) {
-                2
-            } else {
-                resources.getInteger(R.integer.home_category_columns)
-            }
-        }
         val inflater = LayoutInflater.from(requireContext())
         for (category in shown) {
             val row = inflater.inflate(R.layout.home_category_item, categories, false)
@@ -361,6 +371,31 @@ class HomeFragment : Fragment() {
         }
     }
 
+    private fun bindShortcuts(items: List<NavigationItem?>) {
+        val shortcuts = shortcuts ?: return
+        shortcuts.removeAllViews()
+        val context = requireContext()
+        val inflater = LayoutInflater.from(context)
+        for (item in items) {
+            if (item == null) {
+                break
+            }
+            // Only the rows of Favorites and Pinned can be reordered, so only they have a key.
+            if (item.orderKey == null) {
+                continue
+            }
+            val tile = inflater.inflate(R.layout.lf_home_shortcut, shortcuts, false)
+            tile.clipToOutline = true
+            tile.findViewById<ImageView>(R.id.shortcutIcon)
+                .setImageDrawable(item.getTileIcon(context))
+            tile.findViewById<TextView>(R.id.shortcutName).text = item.getTitle(context)
+            tile.setOnClickListener { item.onClick(itemListener) }
+            tile.setOnLongClickListener { item.onLongClick(itemListener) }
+            shortcuts.addView(tile)
+        }
+        shortcutsSection?.isVisible = shortcuts.childCount > 0
+    }
+
     private fun bindLargest(files: List<LargeFile>) {
         val container = largestList ?: return
         if (files == boundLargest) {
@@ -484,7 +519,7 @@ class HomeFragment : Fragment() {
         }
 
     private companion object {
-        const val LARGE_FONT_SCALE = 1.3f
+        const val SHORTCUT_MIN_WIDTH_DP = 168f
         const val ENTRANCE_MILLIS = 300L
     }
 }

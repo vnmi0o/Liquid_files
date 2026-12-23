@@ -88,11 +88,27 @@
         style="@style/HomeSectionLabel"
         android:text="@string/home_categories" />
 
-    <GridLayout
+    <me.zhanghai.android.files.home.TileGridLayout
         android:id="@+id/homeCategories"
         android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <me.zhanghai.android.files.home.CollapsibleLayout
+        android:id="@+id/homeShortcutsSection"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:columnCount="@integer/home_category_columns" />
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            style="@style/HomeSectionLabel"
+            android:text="@string/lf_home_shortcuts" />
+
+        <me.zhanghai.android.files.home.TileGridLayout
+            android:id="@+id/homeShortcuts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </me.zhanghai.android.files.home.CollapsibleLayout>
 
     <TextView
         style="@style/HomeSectionLabel"

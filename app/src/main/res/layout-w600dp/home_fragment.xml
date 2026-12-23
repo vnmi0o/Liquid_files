@@ -6,8 +6,8 @@
   -->
 
 <!--
-  ~ Wide windows: the sidebar already lists the locations, so Home is the storage section followed
-  ~ by the largest and recent files. From 1100dp wide (layout-w1100dp) these sit side by side.
+  ~ Wide windows: the sidebar already lists the locations, so Home is the storage column, the
+  ~ largest items and the recent files. HomeColumnsLayout puts them side by side by its own width.
   -->
 <me.zhanghai.android.files.ui.BounceScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -37,8 +37,13 @@
             android:textSize="34sp"
             android:textStyle="bold" />
 
-        <include layout="@layout/home_storage_section" />
+        <me.zhanghai.android.files.home.HomeColumnsLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-        <include layout="@layout/home_side_cards" />
+            <include layout="@layout/home_storage_section" />
+
+            <include layout="@layout/home_side_cards" />
+        </me.zhanghai.android.files.home.HomeColumnsLayout>
     </LinearLayout>
 </me.zhanghai.android.files.ui.BounceScrollView>

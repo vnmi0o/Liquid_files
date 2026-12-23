@@ -41,6 +41,14 @@
         android:textColor="@color/ios_label_secondary"
         android:textSize="14sp" />
 
+    <TextView
+        android:id="@+id/categoryCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/ios_label_secondary"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <me.zhanghai.android.files.home.CategoryBarView
         android:id="@+id/categoryBar"
         android:layout_width="match_parent"
