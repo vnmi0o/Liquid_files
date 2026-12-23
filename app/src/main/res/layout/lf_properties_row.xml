@@ -24,7 +24,7 @@
         android:textColor="?android:textColorSecondary"
         android:textSize="14sp" />
 
-    <TextView
+    <me.zhanghai.android.files.ui.RollingTextView
         android:id="@+id/propertyValue"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

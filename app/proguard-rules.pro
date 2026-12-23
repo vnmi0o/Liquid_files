@@ -59,3 +59,6 @@
 # The dock's lens and the solid material read these library fields by name.
 -keepclassmembers class com.example.liquidglass.LiquidGlassTabBar { *** droplet; *** settleAnimator; }
 -keepclassmembers class com.example.liquidglass.LiquidGlassView { *** cachedBackdrop; int lastBackdropHash; *** opaquePaint; }
+
+# OverlayToolbar
+-keepclassmembers class androidx.appcompat.widget.Toolbar { *** mTitleTextView; int mTitleTextAppearance; *** mTitleTextColor; }
