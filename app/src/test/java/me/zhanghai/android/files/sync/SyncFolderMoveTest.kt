@@ -47,7 +47,7 @@ class SyncFolderMoveTest {
                     folder = sent
                 }
                 method == "PATCH" -> {
-                    assertEquals(setOf("paused"), sent!!.keySet())
+                    assertEquals(setOf("paused"), sent!!.keys().asSequence().toSet())
                     folder!!.put("paused", sent.getBoolean("paused"))
                 }
                 else -> sentIgnores += sent!!.getJSONArray("ignore").toString()
@@ -73,8 +73,16 @@ class SyncFolderMoveTest {
     }
 
     private fun assertSame(expected: String, actual: JSONObject?) {
-        assertTrue("$actual", JSONObject(expected).similar(actual))
+        assertEquals(canonical(JSONObject(expected)), canonical(actual))
     }
+
+    private fun canonical(value: Any?): Any? =
+        when (value) {
+            is JSONObject ->
+                value.keys().asSequence().toList().associateWith { canonical(value.get(it)) }
+            is JSONArray -> (0 until value.length()).map { canonical(value.get(it)) }
+            else -> value
+        }
 
     @Test
     fun removesThenAddsPausedThenResumes() {
