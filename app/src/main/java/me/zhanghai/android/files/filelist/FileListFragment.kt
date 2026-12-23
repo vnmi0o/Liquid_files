@@ -194,6 +194,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private val category: FileCategory?
         get() = viewModel.category
 
+    private val isSearchPage: Boolean
+        get() = category?.isSearch == true
+
     private val gridZoom: SettingLiveData<Float>
         get() = if (category?.isMedia == true) FileGridSize.mediaZoom else FileGridSize.folderZoom
 
@@ -215,6 +218,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private lateinit var columns: FileListColumns
 
     private var pasteBubble: PasteBubble? = null
+
+    private var searchPageRecents: SearchPageRecents? = null
 
     private lateinit var bottomActionMode: ToolbarActionMode
 
@@ -341,9 +346,17 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             }
         }
 
+        searchPageRecents = if (isSearchPage) {
+            SearchPageRecents(
+                binding.contentLayout, binding.recyclerView, ::searchAgain
+            ) { onFileListChanged(viewModel.fileListStateful) }
+        } else {
+            null
+        }
+
         val viewLifecycleOwner = viewLifecycleOwner
         SearchKeyboardBackHandler(
-            binding.root, requireActivity(), ::collapseSearchView
+            binding.root, requireActivity(), ::onBackFromSearch
         ) { viewModel.isSearchViewExpanded }.also { callback ->
             addOnBackPressedCallback(callback)
             viewModel.searchViewExpandedLiveData.observe(viewLifecycleOwner) { callback.update() }
@@ -466,6 +479,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             if (pickOptions != null) {
                 viewModel.pickOptions = pickOptions
             }
+            if (isSearchPage) {
+                viewModel.isSearchViewExpanded = true
+            }
         }
         viewModel.currentPathLiveData.observe(viewLifecycleOwner) { onCurrentPathChanged(it) }
         viewModel.searchViewExpandedLiveData.observe(viewLifecycleOwner) {
@@ -537,6 +553,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             override fun onMenuItemActionExpand(item: MenuItem): Boolean = !openOtherSearch()
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
+                // The search page is nothing but its search.
+                if (isSearchPage) {
+                    requireActivity().finish()
+                    return false
+                }
                 viewModel.isSearchViewExpanded = false
                 viewModel.stopSearching()
                 return true
@@ -546,6 +567,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             override fun onQueryTextSubmit(query: String): Boolean {
                 debouncedSearchRunnable.cancel()
                 viewModel.search(query)
+                if (isSearchPage) {
+                    rememberSearch()
+                    // Puts the keyboard away from the results.
+                    searchView.clearFocus()
+                }
                 return true
             }
 
@@ -579,6 +605,28 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private fun collapseSearchView() {
         if (this::menuBinding.isInitialized && menuBinding.searchItem.isActionViewExpanded) {
             menuBinding.searchItem.collapseActionView()
+        }
+    }
+
+    private fun searchAgain(query: String) {
+        if (this::menuBinding.isInitialized) {
+            (menuBinding.searchItem.actionView as SearchView).setQuery(query, true)
+        }
+    }
+
+    /** A search that was sent or led to a file is offered again; what was typed on the way is not. */
+    private fun rememberSearch() {
+        if (isSearchPage && viewModel.searchState.isSearching) {
+            RecentSearches.add(requireContext(), viewModel.searchState.query)
+        }
+    }
+
+    private fun onBackFromSearch() {
+        // On the search page the selection goes before the page does.
+        if (isSearchPage && viewModel.selectedFiles.isNotEmpty()) {
+            viewModel.clearSelectedFiles()
+        } else {
+            collapseSearchView()
         }
     }
 
@@ -898,6 +946,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         val isFileView = viewModel.isFileView && !isSearching
         when {
             stateful is Failure -> shell.setSubtitle(R.string.error)
+            isSearchPage && !isSearching -> shell.setSubtitle(null)
             stateful is Loading && (!(isSearching || isFileView) || files.isNullOrEmpty()) ->
                 shell.setSubtitle(R.string.loading)
             isSearching && shownFiles(files!!).isEmpty() ->
@@ -908,7 +957,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         val hasFiles = !files.isNullOrEmpty() && shownFiles(files).isNotEmpty()
         // The rest of a category loads behind its first files; only a pull shows the spinner.
         binding.swipeRefreshLayout.isRefreshing = stateful is Loading && hasFiles &&
-            (category == null || binding.swipeRefreshLayout.isRefreshing)
+            (category == null || isSearchPage || binding.swipeRefreshLayout.isRefreshing)
         binding.progress.fadeToVisibilityUnsafe(
             stateful is Loading && !hasFiles && !backSlide.isSliding
         )
@@ -927,11 +976,20 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 binding.errorText.text = error
             }
         }
-        EmptyStateStyle.apply(binding.emptyView as TextView, isSearching)
+        EmptyStateStyle.apply(binding.emptyView as TextView, isSearching || isSearchPage)
         if (category != null && !isSearching) {
-            (binding.emptyView as TextView).setText(category!!.emptyTextRes)
+            (binding.emptyView as TextView).setText(
+                when {
+                    !isSearchPage -> category!!.emptyTextRes
+                    viewModel.isChoosingDestination -> R.string.lf_search_page_hint_folders
+                    else -> R.string.lf_search_page_hint
+                }
+            )
         }
-        binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
+        // The recent searches stand in for the hint, except the one saying only folders are found.
+        val hasRecents = searchPageRecents
+            ?.show(!isSearching && !viewModel.isChoosingDestination) == true
+        binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles && !hasRecents)
         if (stateful is Success && !hasFiles) {
             shell.onListEmpty()
         }
@@ -1101,7 +1159,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         viewModel.onShowHiddenFilesChanged()
         updateAdapterFileList()
         val stateful = viewModel.fileListStateful
-        if (stateful is Success) {
+        // An idle search page lists nothing, and its hint and recent searches stay as they are.
+        if (stateful is Success && (!isSearchPage || viewModel.searchState.isSearching)) {
             val shown = shownFiles(stateful.value)
             shell.setSubtitle(getSubtitle(shown))
             binding.emptyView.fadeToVisibilityUnsafe(shown.isEmpty())
@@ -1768,6 +1827,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     }
 
     override fun tapFile(file: FileItem) {
+        rememberSearch()
         val action = PreviewPolicy.tapAction(
             isDirectory = file.attributes.isDirectory,
             opensInApp = file.isListable && !file.mimeType.isApk,
@@ -1809,6 +1869,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     }
 
     override fun openFile(file: FileItem) {
+        rememberSearch()
         val pickOptions = viewModel.pickOptions
         if (pickOptions != null) {
             if (file.attributes.isDirectory) {

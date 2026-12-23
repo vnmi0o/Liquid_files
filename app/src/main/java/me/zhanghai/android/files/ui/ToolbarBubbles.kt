@@ -41,6 +41,8 @@ object ToolbarBubbles {
         val edge = toolbar.resources.getDimension(R.dimen.screen_edge_margin)
         for (child in toolbar.children) {
             when {
+                child.id == R.id.lfHistoryButtons ->
+                    child.background = BubbleDrawable(fill, size, circle = false)
                 child is ActionMenuView -> {
                     child.background = BubbleDrawable(fill, size, circle = false)
                     val side = (4 * density).toInt()

@@ -86,6 +86,10 @@ class FileListViewModel(
     fun search(query: String) {
         val trimmedQuery = query.trim()
         if (trimmedQuery.isEmpty()) {
+            // The search page empties with its field.
+            if (category?.isSearch == true) {
+                stopSearching()
+            }
             return
         }
         val movedFolders = if (isChoosingDestination) {
@@ -267,7 +271,8 @@ class FileListViewModel(
 
     /** Files wait to be pasted, so a search is for the folder to paste them into. */
     val isChoosingDestination: Boolean
-        get() = category == null && pickOptions == null && pasteState.files.isNotEmpty()
+        get() = (category == null || category.isSearch) && pickOptions == null &&
+            pasteState.files.isNotEmpty()
 
     fun addToPasteState(copy: Boolean, files: FileItemSet) {
         val pasteState = _pasteStateLiveData.valueCompat
@@ -345,7 +350,7 @@ class FileListViewModel(
                 }
                 return
             }
-            if (category != null) {
+            if (category != null && !category.isSearch) {
                 updateCategorySource(category)
                 return
             }
@@ -357,6 +362,8 @@ class FileListViewModel(
             val searchState = searchStateLiveData.valueCompat
             val liveData = if (searchState.isSearching) {
                 SearchFileListLiveData(path, searchState.query, searchState.movedFolders)
+            } else if (category != null) {
+                EmptyFileListLiveData()
             } else if (path == fileViewPathLiveData.value) {
                 FileViewLiveData(path, sortOptions)
             } else {
@@ -385,6 +392,7 @@ class FileListViewModel(
                 is FileViewLiveData -> liveData.loadValue()
                 is CategoryFileListLiveData -> liveData.loadValue()
                 is RecentsFileListLiveData -> liveData.loadValue()
+                is EmptyFileListLiveData -> liveData.loadValue()
             }
         }
 

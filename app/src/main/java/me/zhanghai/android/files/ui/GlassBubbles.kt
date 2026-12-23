@@ -16,6 +16,7 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
 import com.example.liquidglass.LiquidGlassView
 import com.google.android.material.appbar.AppBarLayout
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.GlassStyle
 
 /**
@@ -35,6 +36,8 @@ class GlassBubbles(
     }
     private val capsule = newGlass()
     private val circle = newGlass()
+    // Only the Files toolbar of a wide window has the back and forward buttons.
+    private var history: LiquidGlassView? = null
     private val anchorLocation = IntArray(2)
     private val layerLocation = IntArray(2)
     private val height = (BUBBLE_HEIGHT_DP * toolbar.resources.displayMetrics.density).toInt()
@@ -111,8 +114,13 @@ class GlassBubbles(
     fun update() {
         var actions: View? = null
         var navigation: View? = null
+        var historyButtons: View? = null
         for (child in toolbar.children) {
             when {
+                child.id == R.id.lfHistoryButtons ->
+                    if (child.isShown && child.width > 0) {
+                        historyButtons = child
+                    }
                 child is ActionMenuView && child.isShown && child.width > 0 &&
                     child.childCount > 0 -> actions = child
                 child is ImageButton && child.isShown && child.width > 0 -> navigation = child
@@ -120,6 +128,12 @@ class GlassBubbles(
         }
         place(capsule, actions, circle = false)
         place(circle, navigation, circle = true)
+        if (history == null && historyButtons != null) {
+            history = newGlass().also {
+                layer.addView(it, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
+            }
+        }
+        history?.let { place(it, historyButtons, circle = false) }
     }
 
     private fun place(glass: LiquidGlassView, anchor: View?, circle: Boolean) {
