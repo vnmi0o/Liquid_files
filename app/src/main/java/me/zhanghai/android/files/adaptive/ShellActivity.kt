@@ -76,7 +76,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private lateinit var filesFragment: FileListFragment
     private lateinit var homeFragment: Fragment
     private lateinit var recentsFragment: RecentsFragment
-    private lateinit var syncFragment: Fragment
+    private lateinit var syncFragment: SyncFragment
 
     private var selectedTabId = R.id.shellTabFiles
     private var pillVisible = true
@@ -172,7 +172,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             homeFragment = fragmentManager.findFragmentByTag(TAG_HOME) ?: HomeFragment()
             recentsFragment = fragmentManager.findFragmentByTag(TAG_RECENTS)
                 as RecentsFragment? ?: RecentsFragment()
-            syncFragment = fragmentManager.findFragmentByTag(TAG_SYNC) ?: SyncFragment()
+            syncFragment = fragmentManager.findFragmentByTag(TAG_SYNC) as SyncFragment?
+                ?: SyncFragment()
             // The activity may have been created compact (no sidebar container) and recreated
             // wide, for example by rotating a phone; the sidebar then has never been added.
             if (hasSidebar && fragmentManager.findFragmentByTag(TAG_SIDEBAR) == null) {
@@ -509,6 +510,15 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     override fun openFile(file: FileItem) {
         filesFragment.openFile(file)
+    }
+
+    /** Goes to the Sync tab to add [path], a folder of this device. */
+    fun syncFolder(path: Path) {
+        if (isPicking) {
+            return
+        }
+        syncFragment.requestFolder(path.toFile().path)
+        openTab(R.id.shellTabSync)
     }
 
     override val selectedDestinationId: Int

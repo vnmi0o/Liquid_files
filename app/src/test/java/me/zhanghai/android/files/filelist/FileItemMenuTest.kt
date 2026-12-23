@@ -46,6 +46,18 @@ class FileItemMenuTest {
     }
 
     @Test
+    fun onlyFoldersThatCanBeSyncedOfferIt() {
+        fun offered(isDirectory: Boolean, canSync: Boolean, isPicking: Boolean = false) =
+            R.id.action_sync_folder in
+                FileItemMenu.ids(isDirectory, false, false, false, isPicking, canSync)
+
+        assertTrue(offered(isDirectory = true, canSync = true))
+        assertTrue(!offered(isDirectory = false, canSync = true))
+        assertTrue(!offered(isDirectory = true, canSync = false))
+        assertTrue(!offered(isDirectory = true, canSync = true, isPicking = true))
+    }
+
+    @Test
     fun nothingChangesWhatIsReadOnly() {
         val ids = ids(isReadOnly = true, isArchivePath = true)
         val changing = setOf(

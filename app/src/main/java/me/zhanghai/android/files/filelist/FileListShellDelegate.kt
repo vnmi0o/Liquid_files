@@ -437,7 +437,7 @@ class FileListShellDelegate(
         val more = popup.menu
         if (singleFile != null) {
             popup.inflate(R.menu.file_item)
-            FileItemMenu.prepare(more, singleFile, false)
+            FileItemMenu.prepare(more, singleFile, false, fragment.canSyncFolders)
             for (id in FileItemMenu.BAR_IDS) {
                 more.findItem(id).isVisible = false
             }
