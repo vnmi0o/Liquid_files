@@ -6,6 +6,7 @@
     <string name="shell_tab_sync">Sync</string>
     <string name="sync_add">Add</string>
     <string name="sync_add_folder">Add folder</string>
+    <string name="sync_this_folder">Sync this folder</string>
     <string name="sync_add_device">Add device</string>
     <string name="sync_setup_help">Sync is a remote control for Syncthing-Fork on this device. In Syncthing-Fork, open the Web GUI, then Actions, Settings, and copy the API Key.</string>
     <string name="sync_address">Address</string>

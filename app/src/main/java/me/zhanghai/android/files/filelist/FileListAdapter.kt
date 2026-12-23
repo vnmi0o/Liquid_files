@@ -366,7 +366,7 @@ class FileListAdapter(
             val menu = accessibilityMenu
                 ?: PopupMenu(host.context, host).apply { inflate(R.menu.file_item) }.menu
                     .also { accessibilityMenu = it }
-            FileItemMenu.prepare(menu, file, pickOptions != null)
+            FileItemMenu.prepare(menu, file, pickOptions != null, listener.canSyncFolders)
             for (item in menu.items) {
                 if (item.isVisible) {
                     info.addAction(AccessibilityActionCompat(item.itemId, item.title))
@@ -862,5 +862,7 @@ class FileListAdapter(
         fun addFavorite(file: FileItem)
         fun createShortcut(file: FileItem)
         fun showPropertiesDialog(file: FileItem)
+        val canSyncFolders: Boolean
+        fun syncFolder(file: FileItem)
     }
 }

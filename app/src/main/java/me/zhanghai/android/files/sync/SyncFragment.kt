@@ -69,6 +69,9 @@ class SyncFragment : Fragment() {
     /** The offered folder that a place is being picked for, or null for a new folder. */
     private var pickingFor: String? = null
 
+    /** A folder that Files asked to sync, kept until Syncthing has answered. */
+    private var requestedPath: String? = null
+
     private lateinit var message: TextView
     private lateinit var setup: View
     private lateinit var content: View
@@ -88,12 +91,14 @@ class SyncFragment : Fragment() {
         super.onCreate(savedInstanceState)
 
         pickingFor = savedInstanceState?.getString(STATE_PICKING_FOR)
+        requestedPath = savedInstanceState?.getString(STATE_REQUESTED_PATH)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
         outState.putString(STATE_PICKING_FOR, pickingFor)
+        outState.putString(STATE_REQUESTED_PATH, requestedPath)
     }
 
     override fun onCreateView(
@@ -160,6 +165,7 @@ class SyncFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     viewModel.refresh()
+                    offerRequestedFolder()
                     delay(REFRESH_MILLIS)
                 }
             }
@@ -172,6 +178,23 @@ class SyncFragment : Fragment() {
         dialog?.dismiss()
         dialog = null
         toolbar = null
+        // Leaving the tab gives up on it.
+        requestedPath = null
+    }
+
+    fun requestFolder(path: String) {
+        requestedPath = path
+    }
+
+    /** Called right after a refresh, so the folders it is compared with are current. */
+    private fun offerRequestedFolder() {
+        val path = requestedPath ?: return
+        if (overview == null) {
+            return
+        }
+        requestedPath = null
+        pickingFor = null
+        onFolderPicked(Paths.get(path))
     }
 
     private fun bind(state: SyncState) {
@@ -586,6 +609,7 @@ class SyncFragment : Fragment() {
 
     private companion object {
         const val STATE_PICKING_FOR = "picking_for"
+        const val STATE_REQUESTED_PATH = "requested_path"
         const val REFRESH_MILLIS = 4000L
         val APP_PACKAGES = listOf(
             "com.github.catfriend1.syncthingandroid", "com.github.catfriend1.syncthingfork",

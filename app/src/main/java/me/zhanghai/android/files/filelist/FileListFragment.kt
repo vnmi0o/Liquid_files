@@ -56,6 +56,7 @@ import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.ScrollEdgeBlur
 import me.zhanghai.android.files.adaptive.FavoriteFolders
+import me.zhanghai.android.files.adaptive.ShellActivity
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.compat.checkSelfPermissionCompat
@@ -2265,6 +2266,16 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
 
     override fun addBookmark(file: FileItem) {
         addBookmark(file.path)
+    }
+
+    /** The search page is an activity of its own, without the Sync tab. */
+    override val canSyncFolders: Boolean
+        get() = activity is ShellActivity
+
+    override fun syncFolder(file: FileItem) {
+        // As in navigateTo: a search left open would keep the dock hidden on the other tab.
+        collapseSearchView()
+        (activity as? ShellActivity)?.syncFolder(file.path)
     }
 
     override fun addFavorite(file: FileItem) {

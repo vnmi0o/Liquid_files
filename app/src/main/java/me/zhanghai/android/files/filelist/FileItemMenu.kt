@@ -10,6 +10,7 @@ import android.view.MenuItem
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 
 /** What the menu of one file offers and does, for the selection bar and the preview pane. */
 object FileItemMenu {
@@ -23,7 +24,8 @@ object FileItemMenu {
         isReadOnly: Boolean,
         isArchivePath: Boolean,
         isArchiveFile: Boolean,
-        isPicking: Boolean
+        isPicking: Boolean,
+        canSync: Boolean = false
     ): Set<Int> = buildSet {
         if (!isDirectory) add(R.id.action_preview)
         add(R.id.action_open_with)
@@ -43,20 +45,22 @@ object FileItemMenu {
             add(R.id.action_add_bookmark)
             add(R.id.action_add_favorite)
             add(R.id.action_folder_color)
+            if (canSync && !isPicking) add(R.id.action_sync_folder)
         }
         add(R.id.action_create_shortcut)
         add(R.id.action_properties)
     }
 
-    fun ids(file: FileItem, isPicking: Boolean): Set<Int> =
+    /** [canSync] is whether the screen asking can lead to the Sync tab. */
+    fun ids(file: FileItem, isPicking: Boolean, canSync: Boolean = false): Set<Int> =
         ids(
             file.attributes.isDirectory, file.path.fileSystem.isReadOnly, file.path.isArchivePath,
-            file.isArchiveFile, isPicking
+            file.isArchiveFile, isPicking, canSync && file.path.isLinuxPath
         )
 
     /** For [menu] inflated from R.menu.file_item. */
-    fun prepare(menu: Menu, file: FileItem, isPicking: Boolean) {
-        val ids = ids(file, isPicking)
+    fun prepare(menu: Menu, file: FileItem, isPicking: Boolean, canSync: Boolean) {
+        val ids = ids(file, isPicking, canSync)
         for (item in menu.items) {
             item.isVisible = item.itemId in ids
         }
@@ -88,6 +92,7 @@ object FileItemMenu {
             R.id.action_add_bookmark -> listener.addBookmark(file)
             R.id.action_add_favorite -> listener.addFavorite(file)
             R.id.action_folder_color -> listener.showFolderColorDialog(file)
+            R.id.action_sync_folder -> listener.syncFolder(file)
             R.id.action_create_shortcut -> listener.createShortcut(file)
             R.id.action_properties -> listener.showPropertiesDialog(file)
             else -> return false

@@ -195,7 +195,7 @@ class PreviewPane(
 
     private fun showMore(anchor: View, file: FileItem) {
         val menu = PopupMenu(context, anchor).apply { inflate(R.menu.file_item) }.menu
-        FileItemMenu.prepare(menu, file, false)
+        FileItemMenu.prepare(menu, file, false, listener.canSyncFolders)
         for (id in BUTTON_ITEM_IDS) {
             menu.findItem(id).isVisible = false
         }
