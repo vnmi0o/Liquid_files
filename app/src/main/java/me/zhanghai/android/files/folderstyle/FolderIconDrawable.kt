@@ -76,6 +76,6 @@ class FolderIconDrawable(
         const val HEIGHT = 20f
         const val GLYPH_SIZE = 10.5f
         const val GLYPH_CENTER_Y = 12.4f
-        const val GLYPH_SHADE = 0.45f
+        const val GLYPH_SHADE = 0.55f
     }
 }

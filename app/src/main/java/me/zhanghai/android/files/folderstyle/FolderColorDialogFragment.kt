@@ -165,8 +165,12 @@ class FolderColorDialogFragment : AppCompatDialogFragment() {
         val ripple = MaterialColors.getColor(
             context, androidx.appcompat.R.attr.colorControlHighlight, Color.GRAY
         )
+        // The mask needs a colour of its own, or nothing of the ripple shows.
         val mask = InsetDrawable(
-            GradientDrawable().apply { shape = GradientDrawable.OVAL },
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            },
             context.dpToDimensionPixelSize(4)
         )
         return RippleDrawable(ColorStateList.valueOf(ripple), content, mask)

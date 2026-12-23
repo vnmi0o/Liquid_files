@@ -17,6 +17,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.asMimeTypeOrNull
+import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.filelist.OpenFileActivity
 import me.zhanghai.android.files.folderstyle.FolderStyles
@@ -33,7 +34,7 @@ import java.util.concurrent.TimeUnit
  */
 object FileShortcuts {
     /** [key] is that of [FolderStyles.key]. */
-    private class Pin(val id: String, var key: String, val mimeType: MimeType, var label: String)
+    private class Pin(val id: String, var key: String, var mimeType: MimeType, var label: String)
 
     private const val UPDATE_DELAY_MS = 500L
 
@@ -87,9 +88,12 @@ object FileShortcuts {
         executor.execute {
             for (pin in loadedPins().values) {
                 val key = ShortcutKeys.moved(pin.key, from, to) ?: continue
-                // Only a rename of the target itself changes its name.
+                // Only a rename of the target itself changes its name, and maybe its type.
                 if (pin.key == from) {
                     pathOf(key)?.fileName?.let { pin.label = it.toString() }
+                    if (pin.mimeType != MimeType.DIRECTORY && extension(from) != extension(key)) {
+                        pin.mimeType = MimeType.guessFromPath(key)
+                    }
                 }
                 pin.key = key
                 changedIds += pin.id
@@ -97,6 +101,9 @@ object FileShortcuts {
             scheduleUpdate()
         }
     }
+
+    private fun extension(key: String): String =
+        key.substringAfterLast('/').substringAfterLast('.', "").lowercase()
 
     private fun loadedPins(): MutableMap<String, Pin> =
         pins ?: queryPins(application).associateByTo(mutableMapOf()) { it.id }.also { pins = it }
@@ -143,14 +150,28 @@ object FileShortcuts {
     private fun update() {
         isUpdateScheduled = false
         val pins = loadedPins()
-        val infos = changedIds.mapNotNull { pins[it] }.mapNotNull { pin ->
-            runCatching { createShortcutInfo(application, pin) }
-                .onFailure { it.printStackTrace() }
-                .getOrNull()
+        val infos = changedIds.toList().mapNotNull { id ->
+            val info = pins[id]?.let { pin ->
+                runCatching { createShortcutInfo(application, pin) }
+                    .onFailure { it.printStackTrace() }
+                    .getOrNull()
+            }
+            // What cannot be drawn now never will be.
+            if (info == null) {
+                changedIds -= id
+            }
+            info
         }
-        changedIds.clear()
-        runCatching { ShortcutManagerCompat.updateShortcuts(application, infos) }
-            .onFailure { it.printStackTrace() }
+        if (infos.isEmpty()) {
+            return
+        }
+        val isUpdated = runCatching {
+            ShortcutManagerCompat.updateShortcuts(application, infos)
+        }.onFailure { it.printStackTrace() }.getOrDefault(false)
+        // Otherwise they stay, and go along with the next change.
+        if (isUpdated) {
+            infos.forEach { changedIds -= it.id }
+        }
     }
 
     private fun createShortcutInfo(context: Context, pin: Pin): ShortcutInfoCompat {
