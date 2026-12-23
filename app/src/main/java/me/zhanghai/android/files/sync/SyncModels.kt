@@ -23,7 +23,9 @@ data class SyncFolderStatus(
     val state: String,
     val globalBytes: Long,
     val needBytes: Long,
-    val failedItems: Int
+    val failedItems: Int,
+    /** Also counts deletions, folders and empty files, which need no bytes. */
+    val needItems: Long = 0
 )
 
 data class SyncDevice(
@@ -67,14 +69,14 @@ object SyncParser {
                 SyncFolderState.SCANNING
             status.failedItems > 0 -> SyncFolderState.FAILED
             status.state != "idle" -> SyncFolderState.UNKNOWN
-            status.needBytes > 0 -> SyncFolderState.OUT_OF_SYNC
+            status.needBytes > 0 || status.needItems > 0 -> SyncFolderState.OUT_OF_SYNC
             else -> SyncFolderState.UP_TO_DATE
         }
 
     /** Never 100 while something is still missing. */
     fun percent(status: SyncFolderStatus): Int {
         if (status.globalBytes <= 0 || status.needBytes <= 0) {
-            return 100
+            return if (status.needItems > 0) 99 else 100
         }
         val done = (status.globalBytes - status.needBytes).coerceAtLeast(0)
         return (done * 100.0 / status.globalBytes).toInt().coerceIn(0, 99)
@@ -100,7 +102,8 @@ object SyncParser {
             status.optString("state"),
             status.optLong("globalBytes"),
             status.optLong("needBytes"),
-            status.optInt("pullErrors")
+            status.optInt("pullErrors"),
+            status.optLong("needTotalItems")
         )
     }
 
@@ -147,17 +150,27 @@ object SyncParser {
 
     /**
      * The devices of a folder after a change. Entries that stay are kept as they were, as they can
-     * hold an encryption password.
+     * hold an encryption password. New ones name every such field, as Syncthing reads a patched
+     * list over the old one and would leave a neighbour's password in a field that is missing.
      */
     fun sharedDevices(folderJson: String, deviceIds: Collection<String>): JSONArray {
         val existing = JSONObject(folderJson).optJSONArray("devices")?.objects()
             ?.associateBy { it.getString("deviceID") } ?: emptyMap()
         val result = JSONArray()
         for (id in deviceIds) {
-            result.put(existing[id] ?: JSONObject().put("deviceID", id))
+            result.put(
+                existing[id] ?: JSONObject()
+                    .put("deviceID", id)
+                    .put("introducedBy", "")
+                    .put("encryptionPassword", "")
+            )
         }
         return result
     }
+
+    fun deviceIds(folderJson: String): List<String> =
+        JSONObject(folderJson).optJSONArray("devices")?.objects()?.map { it.getString("deviceID") }
+            ?: emptyList()
 
     private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
 }

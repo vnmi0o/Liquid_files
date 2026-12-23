@@ -38,6 +38,11 @@ class SyncException(val kind: Kind, message: String? = null, cause: Throwable? =
     enum class Kind { UNREACHABLE, BAD_KEY, CERTIFICATE, FAILED }
 }
 
+object SyncKeys {
+    /** Anything else cannot go into a header. */
+    fun isValid(key: String): Boolean = key.isNotEmpty() && key.all { it in '!'..'~' }
+}
+
 object SyncAddresses {
     const val DEFAULT = "127.0.0.1:8384"
 
@@ -119,9 +124,17 @@ class SyncClient(config: SyncConfig) {
     fun overview(): SyncOverview {
         val myId = myId()
         val folders = SyncParser.folders(get("config/folders"))
-        val statuses = folders.filterNot { it.paused }.associate {
-            it.id to SyncParser.folderStatus(get("db/status?folder=${encode(it.id)}"))
-        }
+        val statuses = folders.filterNot { it.paused }.mapNotNull {
+            try {
+                it.id to SyncParser.folderStatus(get("db/status?folder=${encode(it.id)}"))
+            } catch (e: SyncException) {
+                // The folder may have just gone; the rest can still be shown.
+                if (e.kind != SyncException.Kind.FAILED) {
+                    throw e
+                }
+                null
+            }
+        }.toMap()
         return SyncOverview(
             myId,
             folders,
@@ -140,8 +153,9 @@ class SyncClient(config: SyncConfig) {
         send("PATCH", "config/devices/${encode(id)}", JSONObject().put("paused", paused))
     }
 
+    /** Syncthing answers only once the scan is over. */
     fun scan(folderId: String) {
-        request("POST", "db/scan?folder=${encode(folderId)}")
+        request("POST", "db/scan?folder=${encode(folderId)}", readTimeout = SCAN_TIMEOUT_MILLIS)
     }
 
     fun removeFolder(id: String) {
@@ -156,20 +170,31 @@ class SyncClient(config: SyncConfig) {
     fun checkDeviceId(id: String): String? =
         JSONObject(get("svc/deviceid?id=${encode(id)}")).optString("id").ifEmpty { null }
 
-    fun addDevice(id: String, name: String) {
+    /** False if it is there already, as adding would reset all of its settings. */
+    fun addDevice(id: String, name: String): Boolean {
+        if (get("config/devices").let { JSONArray(it) }.let { devices ->
+                (0 until devices.length()).any { devices.getJSONObject(it).getString("deviceID") == id }
+            }) {
+            return false
+        }
         val device = JSONObject(get("config/defaults/device"))
             .put("deviceID", id)
             .put("name", name)
         send("POST", "config/devices", device)
+        return true
     }
 
+    /** False if the ID is taken, as adding would replace that folder. */
     fun addFolder(
         id: String,
         label: String,
         path: String,
         deviceIds: Collection<String>,
         receiveEncrypted: Boolean = false
-    ) {
+    ): Boolean {
+        if (SyncParser.folders(get("config/folders")).any { it.id == id }) {
+            return false
+        }
         val folder = JSONObject(get("config/defaults/folder"))
             .put("id", id)
             .put("label", label)
@@ -179,12 +204,15 @@ class SyncClient(config: SyncConfig) {
             folder.put("type", "receiveencrypted")
         }
         send("POST", "config/folders", folder)
+        return true
     }
 
-    fun setFolderDevices(id: String, deviceIds: Collection<String>) {
+    /** Only the named devices change, as others may have been added since the screen was read. */
+    fun changeFolderDevices(id: String, add: Collection<String>, remove: Collection<String>) {
         val path = "config/folders/${encode(id)}"
-        val devices: JSONArray = SyncParser.sharedDevices(get(path), deviceIds)
-        send("PATCH", path, JSONObject().put("devices", devices))
+        val folder = get(path)
+        val deviceIds = (SyncParser.deviceIds(folder) - remove.toSet() + add).distinct()
+        send("PATCH", path, JSONObject().put("devices", SyncParser.sharedDevices(folder, deviceIds)))
     }
 
     fun ignoreDevice(id: String) {
@@ -204,7 +232,12 @@ class SyncClient(config: SyncConfig) {
         request(method, path, body.toString())
     }
 
-    private fun request(method: String, path: String, body: String? = null): String {
+    private fun request(
+        method: String,
+        path: String,
+        body: String? = null,
+        readTimeout: Int = READ_TIMEOUT_MILLIS
+    ): String {
         val scheme = if (config.plain) "http" else "https"
         try {
             val url = URL("$scheme://${config.address}/rest/$path")
@@ -216,7 +249,7 @@ class SyncClient(config: SyncConfig) {
                     connection.setHostnameVerifier { _, _ -> true }
                 }
                 connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
-                connection.readTimeout = READ_TIMEOUT_MILLIS
+                connection.readTimeout = readTimeout
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
                 connection.requestMethod = method
@@ -246,6 +279,9 @@ class SyncClient(config: SyncConfig) {
             }
         } catch (e: SyncException) {
             throw e
+        } catch (e: IllegalArgumentException) {
+            // Its message can hold the header it refused, so it is not passed on.
+            throw SyncException(SyncException.Kind.BAD_KEY)
         } catch (e: IOException) {
             val changed = generateSequence<Throwable>(e) { it.cause }
                 .any { it is CertificateChanged }
@@ -262,5 +298,6 @@ class SyncClient(config: SyncConfig) {
     private companion object {
         const val CONNECT_TIMEOUT_MILLIS = 4000
         const val READ_TIMEOUT_MILLIS = 10000
+        const val SCAN_TIMEOUT_MILLIS = 30 * 60 * 1000
     }
 }

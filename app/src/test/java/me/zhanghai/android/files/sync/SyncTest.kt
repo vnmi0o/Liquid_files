@@ -73,5 +73,23 @@ class SyncTest {
         assertEquals(2, devices.length())
         assertEquals("x", devices.getJSONObject(0).getString("encryptionPassword"))
         assertEquals("NEW", devices.getJSONObject(1).getString("deviceID"))
+        // Named, so that the old entry at that place does not lend its values.
+        assertEquals("", devices.getJSONObject(1).getString("encryptionPassword"))
+    }
+
+    @Test
+    fun missingItemsWithoutBytesAreNotUpToDate() {
+        val folder = SyncFolder("a", "", "/p", false, emptyList())
+        val status = SyncFolderStatus("idle", 100, 0, 0, needItems = 3)
+        assertEquals(SyncFolderState.OUT_OF_SYNC, SyncParser.folderState(folder, status))
+        assertEquals(99, SyncParser.percent(status))
+    }
+
+    @Test
+    fun keysThatCannotBeSentAreRefused() {
+        assertEquals(true, SyncKeys.isValid("abcDEF-123_"))
+        assertEquals(false, SyncKeys.isValid("abc\ndef"))
+        assertEquals(false, SyncKeys.isValid("abc def"))
+        assertEquals(false, SyncKeys.isValid(""))
     }
 }

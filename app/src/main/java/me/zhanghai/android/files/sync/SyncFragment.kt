@@ -69,6 +69,9 @@ class SyncFragment : Fragment() {
     /** The offered folder that a place is being picked for, or null for a new folder. */
     private var pickingFor: String? = null
 
+    /** A folder picked while there was nothing to check it against yet. */
+    private var pickedPath: String? = null
+
     /** A folder that Files asked to sync, kept until Syncthing has answered. */
     private var requestedPath: String? = null
 
@@ -91,6 +94,7 @@ class SyncFragment : Fragment() {
         super.onCreate(savedInstanceState)
 
         pickingFor = savedInstanceState?.getString(STATE_PICKING_FOR)
+        pickedPath = savedInstanceState?.getString(STATE_PICKED_PATH)
         requestedPath = savedInstanceState?.getString(STATE_REQUESTED_PATH)
     }
 
@@ -98,6 +102,7 @@ class SyncFragment : Fragment() {
         super.onSaveInstanceState(outState)
 
         outState.putString(STATE_PICKING_FOR, pickingFor)
+        outState.putString(STATE_PICKED_PATH, pickedPath)
         outState.putString(STATE_REQUESTED_PATH, requestedPath)
     }
 
@@ -139,7 +144,9 @@ class SyncFragment : Fragment() {
             addressLayout.error =
                 if (normalized == null) getString(R.string.sync_invalid_address) else null
             val apiKey = key.text.toString().trim()
-            if (normalized != null && apiKey.isNotEmpty()) {
+            if (apiKey.isNotEmpty() && !SyncKeys.isValid(apiKey)) {
+                showToast(R.string.sync_bad_key)
+            } else if (normalized != null && apiKey.isNotEmpty()) {
                 key.text = null
                 WindowCompat.getInsetsController(requireActivity().window, key)
                     .hide(WindowInsetsCompat.Type.ime())
@@ -156,7 +163,7 @@ class SyncFragment : Fragment() {
         viewModel.state.observe(viewLifecycleOwner) { bind(it) }
         viewModel.error.observe(viewLifecycleOwner) {
             if (it != null) {
-                showToast(it)
+                showToast(describe(it))
                 viewModel.error.value = null
             }
         }
@@ -166,6 +173,7 @@ class SyncFragment : Fragment() {
                 while (true) {
                     viewModel.refresh()
                     offerRequestedFolder()
+                    offerPickedFolder()
                     delay(REFRESH_MILLIS)
                 }
             }
@@ -202,13 +210,12 @@ class SyncFragment : Fragment() {
         val text = when {
             state is SyncState.Connecting -> getString(R.string.sync_connecting)
             failure == null -> null
-            failure.kind == SyncException.Kind.UNREACHABLE -> getString(R.string.sync_unreachable)
-            failure.kind == SyncException.Kind.BAD_KEY -> getString(R.string.sync_bad_key)
-            failure.kind == SyncException.Kind.CERTIFICATE ->
-                getString(R.string.sync_certificate_changed)
-            else -> getString(R.string.sync_failed, failure.message)
+            else -> describe(failure)
         }
-        message.text = text
+        // Set only when it changes, or a screen reader would repeat it with every refresh.
+        if (message.text.toString() != text.orEmpty()) {
+            message.text = text
+        }
         message.isVisible = text != null
         val needsSetup = state is SyncState.NotSetUp || (failure != null &&
             (!viewModel.isSetUp || failure.kind == SyncException.Kind.BAD_KEY ||
@@ -223,6 +230,14 @@ class SyncFragment : Fragment() {
             bindOverview(overview)
         }
     }
+
+    private fun describe(failure: SyncState.Failed): String =
+        when (failure.kind) {
+            SyncException.Kind.UNREACHABLE -> getString(R.string.sync_unreachable)
+            SyncException.Kind.BAD_KEY -> getString(R.string.sync_bad_key)
+            SyncException.Kind.CERTIFICATE -> getString(R.string.sync_certificate_changed)
+            SyncException.Kind.FAILED -> getString(R.string.sync_failed, failure.message)
+        }
 
     private class Row(
         val key: String,
@@ -301,7 +316,7 @@ class SyncFragment : Fragment() {
                     viewModel.perform { setFolderPaused(folder.id, false) }
                 }
             } else {
-                items += R.string.sync_rescan to { viewModel.perform { scan(folder.id) } }
+                items += R.string.sync_rescan to { viewModel.scan(folder.id) }
                 items += R.string.sync_pause to {
                     viewModel.perform { setFolderPaused(folder.id, true) }
                 }
@@ -363,7 +378,7 @@ class SyncFragment : Fragment() {
             val accept = if (existing != null) {
                 R.string.sync_accept to {
                     viewModel.perform {
-                        setFolderDevices(existing.id, existing.deviceIds + offer.deviceId)
+                        changeFolderDevices(existing.id, listOf(offer.deviceId), emptyList())
                     }
                 }
             } else {
@@ -427,6 +442,14 @@ class SyncFragment : Fragment() {
         )
     }
 
+    private fun offerPickedFolder() {
+        val path = pickedPath ?: return
+        if (overview != null) {
+            pickedPath = null
+            onFolderPicked(Paths.get(path))
+        }
+    }
+
     private fun startPicking(offerId: String?) {
         pickingFor = offerId
         pickFolder.launch(null)
@@ -438,7 +461,12 @@ class SyncFragment : Fragment() {
             return
         }
         val directory = path.toFile()
-        val overview = overview ?: return
+        val overview = overview
+        if (overview == null) {
+            // Back from the picker before Syncthing has answered again.
+            pickedPath = directory.path
+            return
+        }
         if (overview.folders.any { it.path.trimEnd('/') == directory.path }) {
             showToast(R.string.sync_folder_taken)
             return
@@ -455,7 +483,12 @@ class SyncFragment : Fragment() {
         val label = offers.first().label.ifEmpty { directory.name }
         val deviceIds = offers.map { it.deviceId }
         val encrypted = offers.any { it.receiveEncrypted }
-        viewModel.perform { addFolder(offerId, label, directory.path, deviceIds, encrypted) }
+        val taken = getString(R.string.sync_folder_id_taken)
+        viewModel.perform {
+            if (!addFolder(offerId, label, directory.path, deviceIds, encrypted)) {
+                throw SyncException(SyncException.Kind.FAILED, taken)
+            }
+        }
     }
 
     private fun askNewFolder(overview: SyncOverview, path: String, directoryName: String) {
@@ -475,7 +508,12 @@ class SyncFragment : Fragment() {
                     } else if (folderId.isNotEmpty()) {
                         val label = name.text.toString().trim()
                         val deviceIds = checks.filter { it.first.isChecked }.map { it.second }
-                        viewModel.perform { addFolder(folderId, label, path, deviceIds) }
+                        val taken = getString(R.string.sync_folder_id_taken)
+                        viewModel.perform {
+                            if (!addFolder(folderId, label, path, deviceIds)) {
+                                throw SyncException(SyncException.Kind.FAILED, taken)
+                            }
+                        }
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -491,16 +529,20 @@ class SyncFragment : Fragment() {
             check.isChecked = device.id in folder.deviceIds
             check to device.id
         }
-        // This device is in the list too, and is not offered here.
-        val others = folder.deviceIds.filterNot { id -> devices.any { it.id == id } }
         showDialog(
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.sync_share_with)
                 .setView(form.scrolling())
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    val deviceIds =
-                        others + checks.filter { it.first.isChecked }.map { it.second }
-                    viewModel.perform { setFolderDevices(folder.id, deviceIds) }
+                    val add = checks.filter {
+                        it.first.isChecked && it.second !in folder.deviceIds
+                    }.map { it.second }
+                    val remove = checks.filter {
+                        !it.first.isChecked && it.second in folder.deviceIds
+                    }.map { it.second }
+                    if (add.isNotEmpty() || remove.isNotEmpty()) {
+                        viewModel.perform { changeFolderDevices(folder.id, add, remove) }
+                    }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
         )
@@ -512,6 +554,7 @@ class SyncFragment : Fragment() {
         val id = form.addField(R.string.sync_device_id, "")
         val name = form.addField(R.string.sync_device_name, "")
         val invalid = getString(R.string.sync_invalid_device_id)
+        val taken = getString(R.string.sync_device_taken)
         showDialog(
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.sync_add_device)
@@ -522,7 +565,9 @@ class SyncFragment : Fragment() {
                     viewModel.perform {
                         val deviceId = checkDeviceId(typedId)
                             ?: throw SyncException(SyncException.Kind.FAILED, invalid)
-                        addDevice(deviceId, typedName)
+                        if (!addDevice(deviceId, typedName)) {
+                            throw SyncException(SyncException.Kind.FAILED, taken)
+                        }
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -609,6 +654,7 @@ class SyncFragment : Fragment() {
 
     private companion object {
         const val STATE_PICKING_FOR = "picking_for"
+        const val STATE_PICKED_PATH = "picked_path"
         const val STATE_REQUESTED_PATH = "requested_path"
         const val REFRESH_MILLIS = 4000L
         val APP_PACKAGES = listOf(

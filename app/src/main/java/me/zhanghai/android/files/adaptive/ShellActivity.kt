@@ -709,6 +709,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             KeyCommand.HOME -> R.id.shellTabHome
             KeyCommand.FILES -> R.id.shellTabFiles
             KeyCommand.RECENTS -> R.id.shellTabRecents
+            KeyCommand.SYNC -> R.id.shellTabSync
             KeyCommand.SETTINGS -> R.id.shellTabSettings
             KeyCommand.SWITCH_PANE -> return switchPane()
             else -> return false

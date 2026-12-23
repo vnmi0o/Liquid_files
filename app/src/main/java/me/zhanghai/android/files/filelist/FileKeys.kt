@@ -136,8 +136,12 @@ enum class KeyCommand(
         R.string.shell_tab_recents, null, listOf(KeyCombo(KeyEvent.KEYCODE_3, CTRL)),
         inCategory = false
     ),
+    SYNC(
+        R.string.shell_tab_sync, null, listOf(KeyCombo(KeyEvent.KEYCODE_4, CTRL)),
+        inCategory = false
+    ),
     SETTINGS(
-        R.string.shell_tab_settings, null, listOf(KeyCombo(KeyEvent.KEYCODE_4, CTRL)),
+        R.string.shell_tab_settings, null, listOf(KeyCombo(KeyEvent.KEYCODE_5, CTRL)),
         listOf(KeyCombo(KeyEvent.KEYCODE_COMMA, CTRL)), inCategory = false
     ),
     SWITCH_PANE(

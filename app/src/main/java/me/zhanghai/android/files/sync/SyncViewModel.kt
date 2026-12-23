@@ -35,7 +35,7 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         get() = _state
 
     /** A problem with something that was asked for; null once it has been shown. */
-    val error = MutableLiveData<String?>()
+    val error = MutableLiveData<SyncState.Failed?>()
 
     private val mutex = Mutex()
 
@@ -48,6 +48,8 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     fun connect(address: String, apiKey: String) {
         val newClient = SyncClient(SyncConfig(address, apiKey))
         _state.value = SyncState.Connecting
+        // Polling with the old key would cover up what went wrong with the new one.
+        client = null
         viewModelScope.launch {
             mutex.withLock {
                 try {
@@ -103,9 +105,25 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
                 try {
                     withContext(Dispatchers.IO) { client.action() }
                 } catch (e: Exception) {
-                    error.value = failure(e).let { it.message ?: it.kind.name }
+                    error.value = failure(e)
                 }
                 load()
+            }
+        }
+    }
+
+    /** Outside the lock, as a scan can take long and the list should keep moving. */
+    fun scan(folderId: String) {
+        val client = client ?: return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { client.scan(folderId) }
+            } catch (e: Exception) {
+                val failure = failure(e)
+                // No answer yet only means that the scan goes on.
+                if (failure.kind != SyncException.Kind.UNREACHABLE) {
+                    error.value = failure
+                }
             }
         }
     }
