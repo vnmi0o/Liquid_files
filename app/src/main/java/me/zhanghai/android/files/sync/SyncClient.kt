@@ -198,9 +198,9 @@ class SyncClient(config: SyncConfig) {
         )
     }
 
-    private fun get(path: String): String = request("GET", path)
+    internal fun get(path: String): String = request("GET", path)
 
-    private fun send(method: String, path: String, body: JSONObject) {
+    internal fun send(method: String, path: String, body: JSONObject) {
         request(method, path, body.toString())
     }
 
@@ -256,7 +256,7 @@ class SyncClient(config: SyncConfig) {
         }
     }
 
-    private fun encode(value: String): String =
+    internal fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     private companion object {

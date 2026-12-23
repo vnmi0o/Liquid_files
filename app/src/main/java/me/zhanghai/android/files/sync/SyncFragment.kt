@@ -51,6 +51,8 @@ import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.IconTileDrawable
 import me.zhanghai.android.files.util.copyText
+import me.zhanghai.android.files.util.createIntent
+import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.startActivitySafe
 import kotlin.random.Random
@@ -245,7 +247,13 @@ class SyncFragment : Fragment() {
         val thisDevice = Row(
             "self", R.drawable.device_icon_white_24dp, getString(R.string.sync_this_device),
             SyncParser.shortId(overview.myId)
-        ) { showDeviceId(overview.myId) }
+        ) { anchor ->
+            showMenu(
+                anchor,
+                R.string.sync_device_id to { showDeviceId(overview.myId) },
+                R.string.sync_settings_options to { openOptions() }
+            )
+        }
         bindRows(devices, listOf(thisDevice) + overview.devices.map { deviceRow(it) })
     }
 
@@ -283,6 +291,9 @@ class SyncFragment : Fragment() {
                     viewModel.perform { setFolderPaused(folder.id, true) }
                 }
             }
+            items += R.string.sync_settings to {
+                openSettings(SyncSettingsTarget.Kind.FOLDER, folder.id, folder.name)
+            }
             items += R.string.sync_remove to {
                 confirm(
                     R.string.sync_remove,
@@ -317,6 +328,9 @@ class SyncFragment : Fragment() {
                     viewModel.perform { setDevicePaused(device.id, !device.paused) }
                 },
                 R.string.sync_device_id to { showDeviceId(device.id) },
+                R.string.sync_settings to {
+                    openSettings(SyncSettingsTarget.Kind.DEVICE, device.id, device.displayName)
+                },
                 R.string.sync_remove to {
                     confirm(
                         R.string.sync_remove,
@@ -400,6 +414,7 @@ class SyncFragment : Fragment() {
             anchor,
             R.string.sync_add_folder to { startPicking(null) },
             R.string.sync_add_device to { askNewDevice() },
+            R.string.sync_settings_options to { openOptions() },
             R.string.sync_open_app to { openSyncthing() }
         )
     }
@@ -570,6 +585,19 @@ class SyncFragment : Fragment() {
         val characters = "abcdefghijkmnpqrstuvwxyz23456789"
         fun group() = String(CharArray(5) { characters[Random.nextInt(characters.length)] })
         return "${group()}-${group()}"
+    }
+
+    private fun openOptions() {
+        openSettings(
+            SyncSettingsTarget.Kind.OPTIONS, "", getString(R.string.sync_settings_options)
+        )
+    }
+
+    private fun openSettings(kind: SyncSettingsTarget.Kind, id: String, title: String) {
+        startActivitySafe(
+            SyncSettingsActivity::class.createIntent()
+                .putArgs(SyncSettingsActivity.Args(SyncSettingsTarget(kind, id), title))
+        )
     }
 
     private fun openSyncthing() {
