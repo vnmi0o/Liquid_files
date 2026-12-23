@@ -11,6 +11,22 @@
     <!-- Cell size relative to the default one; 1 keeps the default number of columns. -->
     <item name="pref_default_value_grid_zoom" type="dimen" format="float">1.0</item>
 
+    <!-- The rows of the Files list. -->
+    <dimen name="lf_file_row_min_height">64dp</dimen>
+    <dimen name="lf_file_row_thumbnail_size">40dp</dimen>
+    <dimen name="lf_file_row_name_size">16sp</dimen>
+    <dimen name="lf_file_row_detail_size">13sp</dimen>
+    <!-- How far a selected row stays from the edges of the list. -->
+    <dimen name="lf_file_row_highlight_inset">8dp</dimen>
+    <!-- Where dividers end; at the edge of a phone, and with the columns on wide windows. -->
+    <dimen name="lf_file_row_divider_end">0dp</dimen>
+
+    <declare-styleable name="TileImageView">
+        <attr name="tileCornerRadius" format="dimension" />
+    </declare-styleable>
+
+    <string name="lf_grid_reset_tile_size">Reset tile size</string>
+
     <string name="lf_column_date">Date</string>
     <string name="lf_column_kind">Kind</string>
     <string name="lf_column_no_size" translatable="false">\u2013</string>

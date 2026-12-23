@@ -48,16 +48,6 @@
 
     <style name="ShapeAppearanceOverlay.LiquidFiles" parent="" />
 
-    <style name="ShapeAppearanceOverlay.LiquidFiles.GridThumbnail">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">14dp</item>
-    </style>
-
-    <style name="ShapeAppearanceOverlay.LiquidFiles.ListThumbnail">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">8dp</item>
-    </style>
-
     <!-- Applied over the activity's theme, so the chosen accent colour stays. -->
     <style name="ThemeOverlay.LiquidFiles.Preview" parent="">
         <item name="android:windowIsFloating">false</item>

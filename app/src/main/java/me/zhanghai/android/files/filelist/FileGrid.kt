@@ -21,10 +21,14 @@ import kotlin.math.roundToInt
 enum class GridDetail { NAME, SIZE, DATE_AND_SIZE }
 
 object FileGridMath {
+    /** Of the tiles in file_item_grid.xml. */
+    const val TILE_ASPECT_RATIO = 1.2f
+
     private const val CELL_DP = 140f
     private const val MAX_CELL_DP = 340f
     private const val MIN_SIZE_TILE_DP = 76f
     private const val MIN_DATE_TILE_DP = 160f
+    private val THUMBNAIL_WIDTHS = intArrayOf(192, 288, 432, 648, 972)
 
     /** Larger text gets wider cells, so names stay readable. */
     private fun fontFactor(fontScale: Float): Float =
@@ -45,6 +49,13 @@ object FileGridMath {
             tileDp < MIN_DATE_TILE_DP * fontScale -> GridDetail.SIZE
             else -> GridDetail.DATE_AND_SIZE
         }
+
+    /**
+     * How wide to load the picture for a tile of [tileWidth], both in pixels. In steps, so that
+     * nearly equal tiles share what is stored.
+     */
+    fun thumbnailWidth(tileWidth: Int): Int =
+        THUMBNAIL_WIDTHS.firstOrNull { it >= tileWidth } ?: THUMBNAIL_WIDTHS.last()
 
     /** The columns one can pinch to; the default is always among them. */
     fun columnRange(widthDp: Int, fontScale: Float, minCellDp: Float): IntRange {
@@ -94,6 +105,18 @@ object FileGridSize {
         val zoom = setting.valueCompat.takeIf { it > 0f } ?: 1f
         return FileGridMath.columns(widthDp, fontScale, zoom)
             .coerceIn(columnRange(widthDp, resources))
+    }
+
+    fun isDefault(
+        widthDp: Int,
+        resources: Resources,
+        setting: SettingLiveData<Float> = folderZoom
+    ): Boolean =
+        columns(widthDp, resources, setting) ==
+            FileGridMath.columns(widthDp, resources.configuration.fontScale)
+
+    fun reset(setting: SettingLiveData<Float> = folderZoom) {
+        setting.putValue(1f)
     }
 
     fun setColumns(

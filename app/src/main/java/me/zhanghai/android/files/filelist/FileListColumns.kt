@@ -7,6 +7,7 @@ package me.zhanghai.android.files.filelist
 
 import android.content.Context
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -95,6 +96,12 @@ class FileColumnCells(row: ViewGroup) {
                 )
             )
             setTextColor(context.getColorStateListByAttr(android.R.attr.textColorSecondary))
+            setTextSize(
+                TypedValue.COMPLEX_UNIT_PX,
+                context.resources.getDimension(R.dimen.lf_file_row_detail_size)
+            )
+            // Digits of one width, so that dates and sizes line up from row to row.
+            fontFeatureSettings = "tnum"
             gravity = side or Gravity.CENTER_VERTICAL
             isDuplicateParentStateEnabled = true
             maxLines = 1
@@ -276,6 +283,10 @@ class FileListColumns(
                 context.getResourceIdByAttr(
                     androidx.appcompat.R.attr.textAppearanceListItemSecondary
                 )
+            )
+            setTextSize(
+                TypedValue.COMPLEX_UNIT_PX,
+                context.resources.getDimension(R.dimen.lf_file_row_detail_size)
             )
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END

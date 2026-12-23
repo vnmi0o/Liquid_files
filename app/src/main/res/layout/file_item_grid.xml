@@ -28,7 +28,7 @@
             android:background="@drawable/lf_grid_tile"
             android:duplicateParentState="true" />
 
-        <me.zhanghai.android.files.ui.DisabledAlphaImageView
+        <me.zhanghai.android.files.ui.TileImageView
             android:id="@+id/directoryThumbnailImage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -37,7 +37,7 @@
             android:src="@drawable/file_directory_thumbnail" />
 
         <!-- Sized by FileGridCell. -->
-        <me.zhanghai.android.files.ui.DisabledAlphaImageView
+        <me.zhanghai.android.files.ui.TileImageView
             android:id="@+id/thumbnailIconImage"
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -45,24 +45,13 @@
             android:duplicateParentState="true"
             android:scaleType="centerCrop" />
 
-        <!--
-          ~ Can't use ShapeableImageView stroke support due to
-          ~ https://github.com/material-components/material-components-android/issues/1329
-          -->
-        <me.zhanghai.android.files.ui.DisabledAlphaImageView
+        <me.zhanghai.android.files.ui.TileImageView
             android:id="@+id/thumbnailImage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:duplicateParentState="true"
             android:scaleType="centerCrop"
-            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.LiquidFiles.GridThumbnail" />
-
-        <View
-            android:id="@+id/thumbnailOutlineView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/lf_grid_tile_outline"
-            android:duplicateParentState="true" />
+            app:tileCornerRadius="14dp" />
 
         <TextView
             android:id="@+id/extensionText"
@@ -101,15 +90,7 @@
             android:duplicateParentState="true"
             android:padding="@dimen/touch_target_large_icon_padding">
 
-            <me.zhanghai.android.files.ui.DisabledAlphaImageView
-                android:id="@+id/iconImage"
-                android:layout_width="@dimen/icon_size"
-                android:layout_height="@dimen/icon_size"
-                android:layout_gravity="center"
-                android:duplicateParentState="true"
-                android:scaleType="centerCrop" />
-
-            <me.zhanghai.android.files.ui.DisabledAlphaImageView
+            <me.zhanghai.android.files.ui.TileImageView
                 android:id="@+id/appIconBadgeImage"
                 android:layout_width="@dimen/badge_size_plus_1dp"
                 android:layout_height="@dimen/badge_size_plus_1dp"
@@ -120,7 +101,7 @@
                 android:layout_marginBottom="-0.5dp"
                 android:duplicateParentState="true" />
 
-            <me.zhanghai.android.files.ui.DisabledAlphaImageView
+            <me.zhanghai.android.files.ui.TileImageView
                 android:id="@+id/badgeImage"
                 android:layout_width="@dimen/badge_size"
                 android:layout_height="@dimen/badge_size"
@@ -128,7 +109,7 @@
                 android:background="@drawable/badge_background_18dp"
                 android:duplicateParentState="true" />
 
-            <me.zhanghai.android.files.ui.DisabledAlphaImageView
+            <me.zhanghai.android.files.ui.TileImageView
                 android:layout_width="@dimen/badge_size"
                 android:layout_height="@dimen/badge_size"
                 android:layout_gravity="end|bottom"
@@ -141,11 +122,11 @@
         android:id="@+id/nameText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:breakStrategy="balanced"
+        android:breakStrategy="simple"
         android:duplicateParentState="true"
         android:ellipsize="end"
         android:gravity="center_horizontal"
-        android:hyphenationFrequency="normal"
+        android:hyphenationFrequency="none"
         android:maxLines="2"
         android:paddingTop="6dp"
         android:textAppearance="?textAppearanceListItemSecondary" />

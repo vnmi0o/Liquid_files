@@ -13,6 +13,9 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.isVisible
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.file.fileSize
+import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.ui.AspectRatioFrameLayout
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import kotlin.math.roundToInt
@@ -33,8 +36,7 @@ class FileGridCell(
     private var tileWidth = 0
     private var detail = GridDetail.SIZE
 
-    private var size: CharSequence? = null
-    private var dateAndSize: CharSequence? = null
+    private var file: FileItem? = null
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -48,18 +50,25 @@ class FileGridCell(
         nameSize = nameText.textSize
     }
 
-    /** Null for folders. */
-    fun setDescription(size: CharSequence?, dateAndSize: CharSequence?) {
-        this.size = size
-        this.dateAndSize = dateAndSize
+    /** Folders are only named. */
+    fun setFile(file: FileItem) {
+        this.file = file
         updateDescription()
     }
 
+    // Formats only what is shown, which on the smallest tiles is nothing.
     private fun updateDescription() {
-        val text = when (detail) {
-            GridDetail.NAME -> null
-            GridDetail.SIZE -> size
-            GridDetail.DATE_AND_SIZE -> dateAndSize
+        val attributes = file?.attributes?.takeIf { !it.isDirectory }
+        val text = if (attributes == null || detail == GridDetail.NAME) {
+            null
+        } else {
+            val size = attributes.fileSize.formatHumanReadable(context)
+            if (detail == GridDetail.SIZE) {
+                size
+            } else {
+                attributes.lastModifiedTime().toInstant().formatShort(context) +
+                    context.getString(R.string.file_item_description_separator) + size
+            }
         }
         descriptionText.isVisible = text != null
         descriptionText.text = text
