@@ -12,6 +12,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
@@ -95,7 +97,7 @@ class FileGridCell(
             if (extensionText.lineHeight + EXTENSION_MARGIN_DP * metrics.density <= room) 1f else 0f
 
         val newDetail = FileGridMath.detail(
-            tileWidth / metrics.density, resources.configuration.fontScale
+            columnTileWidth() / metrics.density, resources.configuration.fontScale
         )
         if (newDetail == detail) {
             return
@@ -114,6 +116,15 @@ class FileGridCell(
         (durationText.layoutParams as ViewGroup.MarginLayoutParams)
             .setMargins(margin, margin, margin, margin)
         updateDescription()
+    }
+
+    // The same for every column. The insets leave tiles a pixel or two apart, which must not give
+    // neighbours different text.
+    private fun columnTileWidth(): Int {
+        val grid = parent as? RecyclerView ?: return tileWidth
+        val columns = (grid.layoutManager as? GridLayoutManager)?.spanCount ?: return tileWidth
+        return (grid.width - grid.paddingLeft - grid.paddingRight) / columns -
+            resources.getDimensionPixelSize(R.dimen.lf_grid_gap)
     }
 
     private companion object {
