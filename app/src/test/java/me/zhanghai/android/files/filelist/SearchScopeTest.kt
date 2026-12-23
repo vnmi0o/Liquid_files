@@ -34,4 +34,11 @@ class SearchScopeTest {
         assertEquals(listOf(null), SearchScope.order("/storage/emulated/01", volumes, false))
         assertEquals(listOf(internal, card, null), SearchScope.order(null, volumes, true))
     }
+
+    @Test
+    fun folderOnlyNeverLeavesTheFolder() {
+        assertEquals(
+            listOf(null), SearchScope.order("$internal/Download", volumes, false, folderOnly = true)
+        )
+    }
 }

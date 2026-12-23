@@ -29,7 +29,8 @@ import java.util.concurrent.Future
 class SearchFileListLiveData(
     private val path: Path,
     private val query: String,
-    private val movedFolders: List<Path>? = null
+    private val movedFolders: List<Path>? = null,
+    private val folderOnly: Boolean = false
 ) : CloseableLiveData<Stateful<List<FileItem>>>() {
     private val foldersOnly = movedFolders != null
 
@@ -86,7 +87,7 @@ class SearchFileListLiveData(
     private fun searchRoots(): List<Path> =
         SearchScope.order(
             if (path.isLinuxPath) path.toString() else null, FileIndexer.mountedVolumes(),
-            foldersOnly
+            foldersOnly, folderOnly
         )
             .map { if (it != null) Paths.get(it) else path }
             .filterNot { foldersOnly && it.fileSystem.isReadOnly }

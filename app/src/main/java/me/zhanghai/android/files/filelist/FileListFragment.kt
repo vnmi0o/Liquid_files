@@ -224,6 +224,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private var pasteBubble: PasteBubble? = null
 
     private var searchPageRecents: SearchPageRecents? = null
+    private var searchScopeSwitch: SearchScopeSwitch? = null
 
     private lateinit var bottomActionMode: ToolbarActionMode
 
@@ -492,8 +493,16 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             }
         }
         viewModel.currentPathLiveData.observe(viewLifecycleOwner) { onCurrentPathChanged(it) }
+        searchScopeSwitch = if (category == null) {
+            SearchScopeSwitch(
+                layoutInflater, binding.root.findViewById(R.id.titleBlock)
+            ) { viewModel.isSearchFolderOnly = it }
+        } else {
+            null
+        }
         viewModel.searchViewExpandedLiveData.observe(viewLifecycleOwner) {
             onSearchViewExpandedChanged(it)
+            updateSearchScopeSwitch()
         }
         viewModel.searchStateLiveData.observe(viewLifecycleOwner) { updatePasteBubble() }
         viewModel.breadcrumbLiveData.observe(viewLifecycleOwner) {
@@ -602,7 +611,15 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     /** Returns true when another screen does the searching instead. */
     protected open fun openOtherSearch(): Boolean = false
 
+    private fun updateSearchScopeSwitch() {
+        searchScopeSwitch?.bind(
+            viewModel.isSearchViewExpanded && !viewModel.isChoosingDestination,
+            viewModel.isSearchFolderOnly
+        )
+    }
+
     private fun updateSearchHint() {
+        updateSearchScopeSwitch()
         if (!this::menuBinding.isInitialized) {
             return
         }

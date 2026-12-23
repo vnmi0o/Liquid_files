@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <item name="shellTabSync" type="id" />
+
+    <string name="shell_tab_sync">Sync</string>
+    <string name="sync_add">Add</string>
+    <string name="sync_add_folder">Add folder</string>
+    <string name="sync_add_device">Add device</string>
+    <string name="sync_setup_help">Sync is a remote control for Syncthing-Fork on this device. In Syncthing-Fork, open the Web GUI, then Actions, Settings, and copy the API Key.</string>
+    <string name="sync_address">Address</string>
+    <string name="sync_api_key">API key</string>
+    <string name="sync_connect">Connect</string>
+    <string name="sync_connecting">Connecting…</string>
+    <string name="sync_open_app">Open Syncthing-Fork</string>
+    <string name="sync_app_missing">Syncthing-Fork is not installed</string>
+    <string name="sync_change_key">Disconnect</string>
+    <string name="sync_disconnect_message">Forget the API key on this device? Syncing carries on.</string>
+    <string name="sync_invalid_address">Only this device can be used, for example 127.0.0.1:8384</string>
+    <string name="sync_unreachable">Syncthing is not answering. It may be stopped, or waiting for its run conditions.</string>
+    <string name="sync_bad_key">The API key was not accepted.</string>
+    <string name="sync_certificate_changed">Syncthing\'s certificate changed, so the key was not sent. If you reinstalled Syncthing, connect again.</string>
+    <string name="sync_failed">Something went wrong: %1$s</string>
+    <string name="sync_requests">Requests</string>
+    <string name="sync_folders">Folders</string>
+    <string name="sync_devices">Devices</string>
+    <string name="sync_no_folders">No folders yet. Use + to add one.</string>
+    <string name="sync_device_wants">%1$s wants to connect</string>
+    <string name="sync_folder_offered">Folder “%1$s” from %2$s</string>
+    <string name="sync_accept">Accept</string>
+    <string name="sync_accept_choose">Choose where to put it</string>
+    <string name="sync_ignore">Ignore</string>
+    <string name="sync_up_to_date">Up to date</string>
+    <string name="sync_out_of_sync">Out of sync</string>
+    <string name="sync_scanning">Scanning</string>
+    <string name="sync_syncing">Syncing %1$d%%</string>
+    <string name="sync_paused">Paused</string>
+    <string name="sync_folder_failed">Has errors</string>
+    <string name="sync_unknown">Waiting</string>
+    <string name="sync_folder_subtitle">%1$s · %2$s</string>
+    <string name="sync_connected">Connected</string>
+    <string name="sync_disconnected">Not connected</string>
+    <string name="sync_this_device">This device</string>
+    <string name="sync_open_folder">Open folder</string>
+    <string name="sync_rescan">Rescan</string>
+    <string name="sync_share_with">Share with</string>
+    <string name="sync_pause">Pause</string>
+    <string name="sync_resume">Resume</string>
+    <string name="sync_remove">Remove</string>
+    <string name="sync_remove_folder_message">Stop syncing “%1$s” on this device? Its files stay where they are.</string>
+    <string name="sync_remove_device_message">Remove “%1$s”? Folders are no longer synced with it.</string>
+    <string name="sync_device_id">Device ID</string>
+    <string name="sync_device_name">Name</string>
+    <string name="sync_invalid_device_id">That is not a device ID</string>
+    <string name="sync_copy">Copy</string>
+    <string name="sync_folder_name">Folder name</string>
+    <string name="sync_folder_id">Folder ID (must match on both sides)</string>
+    <string name="sync_folder_taken">This folder is already synced</string>
+    <string name="sync_folder_unsupported">Choose a folder in this device\'s storage</string>
+    <string name="sync_folder_id_taken">A folder with this ID already exists</string>
+</resources>

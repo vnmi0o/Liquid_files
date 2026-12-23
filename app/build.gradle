@@ -110,6 +110,8 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 
     testImplementation 'junit:junit:4.13.2'
+    // The JSON classes of Android are only stubs in unit tests.
+    testImplementation 'org.json:json:20250517'
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

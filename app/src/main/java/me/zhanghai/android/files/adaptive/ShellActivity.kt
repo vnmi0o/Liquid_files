@@ -53,6 +53,7 @@ import me.zhanghai.android.files.filelist.FileListFragment
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.selection.SelectionBar
 import me.zhanghai.android.files.settings.SettingsActivity
+import me.zhanghai.android.files.sync.SyncFragment
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.ListEnterMotion
 import me.zhanghai.android.files.util.createIntent
@@ -75,6 +76,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private lateinit var filesFragment: FileListFragment
     private lateinit var homeFragment: Fragment
     private lateinit var recentsFragment: RecentsFragment
+    private lateinit var syncFragment: Fragment
 
     private var selectedTabId = R.id.shellTabFiles
     private var pillVisible = true
@@ -152,12 +154,14 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             filesFragment = FileListFragment().putArgs(FileListFragment.Args(intent))
             homeFragment = HomeFragment()
             recentsFragment = RecentsFragment()
+            syncFragment = SyncFragment()
             fragmentManager.commit {
                 setReorderingAllowed(true)
                 add(R.id.shellContent, filesFragment, TAG_FILES)
                 if (!isPicking) {
                     add(R.id.shellContent, homeFragment, TAG_HOME)
                     add(R.id.shellContent, recentsFragment, TAG_RECENTS)
+                    add(R.id.shellContent, syncFragment, TAG_SYNC)
                 }
                 if (hasSidebar) {
                     add(R.id.shellNav, createSidebarFragment(), TAG_SIDEBAR)
@@ -168,6 +172,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             homeFragment = fragmentManager.findFragmentByTag(TAG_HOME) ?: HomeFragment()
             recentsFragment = fragmentManager.findFragmentByTag(TAG_RECENTS)
                 as RecentsFragment? ?: RecentsFragment()
+            syncFragment = fragmentManager.findFragmentByTag(TAG_SYNC) ?: SyncFragment()
             // The activity may have been created compact (no sidebar container) and recreated
             // wide, for example by rotating a phone; the sidebar then has never been added.
             if (hasSidebar && fragmentManager.findFragmentByTag(TAG_SIDEBAR) == null) {
@@ -239,6 +244,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                 R.string.shell_tab_files),
             ShellPill.Tab(R.id.shellTabRecents, R.drawable.recents_icon_white_24dp,
                 R.string.shell_tab_recents),
+            ShellPill.Tab(R.id.shellTabSync, R.drawable.sync_icon_white_24dp,
+                R.string.shell_tab_sync),
             ShellPill.Tab(R.id.shellTabSettings, R.drawable.settings_icon_white_24dp,
                 R.string.shell_tab_settings)
         )
@@ -300,6 +307,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         val fragment = when (tabId) {
             R.id.shellTabHome -> homeFragment
             R.id.shellTabRecents -> recentsFragment
+            R.id.shellTabSync -> syncFragment
             else -> null
         }
         if (selected && fragment != null) {
@@ -332,13 +340,14 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             when (tabId) {
                 R.id.shellTabHome -> homeFragment
                 R.id.shellTabRecents -> recentsFragment
+                R.id.shellTabSync -> syncFragment
                 else -> filesFragment
             }
         }
         val managed = if (isPicking) {
             listOf(filesFragment)
         } else {
-            listOf(filesFragment, homeFragment, recentsFragment)
+            listOf(filesFragment, homeFragment, recentsFragment, syncFragment)
         }
         // What is selected there must not wait out of sight, while its bar is still its own.
         if (target !== recentsFragment && recentsFragment.view != null) {
@@ -535,7 +544,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     private fun showFilesRememberingTab(path: Path?) {
         val from = selectedTabId
         showFiles()
-        if (from == R.id.shellTabHome || from == R.id.shellTabRecents) {
+        if (from != R.id.shellTabFiles) {
             returnTarget.arm(from, path)
             updateBackEnabled()
         }
@@ -626,6 +635,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         val root = when (selectedTabId) {
             R.id.shellTabHome -> homeFragment.view
             R.id.shellTabRecents -> recentsFragment.view
+            R.id.shellTabSync -> syncFragment.view
             else -> {
                 returnTarget.clear()
                 updateBackEnabled()
@@ -736,11 +746,13 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         const val HIGH_REFRESH_RATE = 120f
         const val PRELOAD_DELAY_MILLIS = 1500L
         val TAB_IDS = listOf(
-            R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSettings
+            R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSync,
+            R.id.shellTabSettings
         )
         const val TAG_FILES = "shell_files"
         const val TAG_HOME = "shell_home"
         const val TAG_RECENTS = "shell_recents"
+        const val TAG_SYNC = "shell_sync"
         const val TAG_SIDEBAR = "shell_sidebar"
         const val STATE_TAB = "shell_tab"
         const val STATE_SIDEBAR_VISIBLE = "shell_sidebar_visible"

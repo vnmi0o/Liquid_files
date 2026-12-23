@@ -14,5 +14,6 @@ import java8.nio.file.Path
 data class SearchState(
     val isSearching: Boolean,
     val query: String,
-    val movedFolders: List<Path>? = null
+    val movedFolders: List<Path>? = null,
+    val folderOnly: Boolean = false
 )

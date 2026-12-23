@@ -20,6 +20,7 @@ object NavigationIconColors {
             R.drawable.home_icon_white_24dp -> R.color.tile_indigo
             R.drawable.directory_icon_white_24dp -> R.color.tile_blue
             R.drawable.recents_icon_white_24dp -> R.color.tile_amber
+            R.drawable.sync_icon_white_24dp -> R.color.tile_green
             R.drawable.camera_icon_white_24dp -> R.color.tile_red
             R.drawable.document_icon_white_24dp -> R.color.tile_green
             R.drawable.download_icon_white_24dp -> R.color.tile_teal

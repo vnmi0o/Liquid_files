@@ -101,12 +101,24 @@ class FileListViewModel(
         } else {
             null
         }
-        val searchState = SearchState(true, trimmedQuery, movedFolders)
+        // A destination is looked for everywhere.
+        val searchState = SearchState(
+            true, trimmedQuery, movedFolders, isSearchFolderOnly && movedFolders == null
+        )
         if (_searchStateLiveData.valueCompat == searchState) {
             return
         }
         _searchStateLiveData.value = searchState
     }
+
+    /** Whether searches of this screen stay inside the current folder. */
+    var isSearchFolderOnly = false
+        set(value) {
+            field = value
+            if (searchState.isSearching) {
+                search(searchState.query)
+            }
+        }
 
     fun stopSearching() {
         val searchState = _searchStateLiveData.valueCompat
@@ -365,7 +377,9 @@ class FileListViewModel(
             val path = pathLiveData.valueCompat
             val searchState = searchStateLiveData.valueCompat
             val liveData = if (searchState.isSearching) {
-                SearchFileListLiveData(path, searchState.query, searchState.movedFolders)
+                SearchFileListLiveData(
+                    path, searchState.query, searchState.movedFolders, searchState.folderOnly
+                )
             } else if (category != null) {
                 EmptyFileListLiveData()
             } else if (path == fileViewPathLiveData.value) {

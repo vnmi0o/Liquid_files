@@ -6,10 +6,12 @@
 package me.zhanghai.android.files.adaptive
 
 import android.view.LayoutInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.ColorInt
+import androidx.annotation.MenuRes
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import com.google.android.material.appbar.AppBarLayout
@@ -27,7 +29,13 @@ object TabSearch {
      * Returns [screen] with the button pinned over its top end. The glass samples [screen], which
      * must hold [background], the colour of the page.
      */
-    fun addButton(fragment: Fragment, screen: View, @ColorInt background: Int): View {
+    fun addButton(
+        fragment: Fragment,
+        screen: View,
+        @ColorInt background: Int,
+        @MenuRes menu: Int = R.menu.tab_search,
+        onClick: (Toolbar, MenuItem) -> Unit = { _, _ -> open(fragment) }
+    ): View {
         screen.setBackgroundColor(background)
         val root = FrameLayout(screen.context)
         val appBar = LayoutInflater.from(screen.context)
@@ -42,9 +50,9 @@ object TabSearch {
             fragment, appBar.findViewById(R.id.tabSidebarToolbar), appBar, screen
         )
         val toolbar = appBar.findViewById<Toolbar>(R.id.tabToolbar)
-        toolbar.inflateMenu(R.menu.tab_search)
+        toolbar.inflateMenu(menu)
         toolbar.setOnMenuItemClickListener {
-            open(fragment)
+            onClick(toolbar, it)
             true
         }
         toolbar.post {

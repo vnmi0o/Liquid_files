@@ -1,0 +1,163 @@
+/*
+ * Copyright (c) 2026 LiquidFiles contributors
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.sync
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class SyncFolder(
+    val id: String,
+    val label: String,
+    val path: String,
+    val paused: Boolean,
+    val deviceIds: List<String>
+) {
+    val name: String
+        get() = label.ifEmpty { id }
+}
+
+data class SyncFolderStatus(
+    val state: String,
+    val globalBytes: Long,
+    val needBytes: Long,
+    val failedItems: Int
+)
+
+data class SyncDevice(
+    val id: String,
+    val name: String,
+    val paused: Boolean,
+    val connected: Boolean
+) {
+    val displayName: String
+        get() = name.ifEmpty { SyncParser.shortId(id) }
+}
+
+data class SyncPendingDevice(val id: String, val name: String)
+
+data class SyncPendingFolder(
+    val id: String,
+    val label: String,
+    val deviceId: String,
+    val receiveEncrypted: Boolean
+)
+
+data class SyncOverview(
+    val myId: String,
+    val folders: List<SyncFolder>,
+    val statuses: Map<String, SyncFolderStatus>,
+    val devices: List<SyncDevice>,
+    val pendingDevices: List<SyncPendingDevice>,
+    val pendingFolders: List<SyncPendingFolder>
+)
+
+enum class SyncFolderState { PAUSED, UP_TO_DATE, OUT_OF_SYNC, SCANNING, SYNCING, FAILED, UNKNOWN }
+
+object SyncParser {
+    fun folderState(folder: SyncFolder, status: SyncFolderStatus?): SyncFolderState =
+        when {
+            folder.paused -> SyncFolderState.PAUSED
+            status == null -> SyncFolderState.UNKNOWN
+            status.state == "error" -> SyncFolderState.FAILED
+            status.state.startsWith("sync") -> SyncFolderState.SYNCING
+            status.state.startsWith("scan") || status.state.startsWith("clean") ->
+                SyncFolderState.SCANNING
+            status.failedItems > 0 -> SyncFolderState.FAILED
+            status.state != "idle" -> SyncFolderState.UNKNOWN
+            status.needBytes > 0 -> SyncFolderState.OUT_OF_SYNC
+            else -> SyncFolderState.UP_TO_DATE
+        }
+
+    /** Never 100 while something is still missing. */
+    fun percent(status: SyncFolderStatus): Int {
+        if (status.globalBytes <= 0 || status.needBytes <= 0) {
+            return 100
+        }
+        val done = (status.globalBytes - status.needBytes).coerceAtLeast(0)
+        return (done * 100.0 / status.globalBytes).toInt().coerceIn(0, 99)
+    }
+
+    fun shortId(id: String): String = id.substringBefore('-')
+
+    fun folders(json: String): List<SyncFolder> =
+        JSONArray(json).objects().map { folder ->
+            SyncFolder(
+                folder.getString("id"),
+                folder.optString("label"),
+                folder.optString("path"),
+                folder.optBoolean("paused"),
+                folder.optJSONArray("devices")?.objects()?.map { it.getString("deviceID") }
+                    ?: emptyList()
+            )
+        }
+
+    fun folderStatus(json: String): SyncFolderStatus {
+        val status = JSONObject(json)
+        return SyncFolderStatus(
+            status.optString("state"),
+            status.optLong("globalBytes"),
+            status.optLong("needBytes"),
+            status.optInt("pullErrors")
+        )
+    }
+
+    /** This device is listed among the devices; it is left out. */
+    fun devices(json: String, connectionsJson: String, myId: String): List<SyncDevice> {
+        val connections = JSONObject(connectionsJson).optJSONObject("connections")
+        return JSONArray(json).objects().mapNotNull { device ->
+            val id = device.getString("deviceID")
+            if (id == myId) {
+                return@mapNotNull null
+            }
+            SyncDevice(
+                id,
+                device.optString("name"),
+                device.optBoolean("paused"),
+                connections?.optJSONObject(id)?.optBoolean("connected") == true
+            )
+        }
+    }
+
+    fun pendingDevices(json: String): List<SyncPendingDevice> {
+        val devices = JSONObject(json)
+        return devices.keys().asSequence().map { id ->
+            SyncPendingDevice(id, devices.optJSONObject(id)?.optString("name").orEmpty())
+        }.toList().sortedBy { it.id }
+    }
+
+    fun pendingFolders(json: String): List<SyncPendingFolder> {
+        val folders = JSONObject(json)
+        return folders.keys().asSequence().flatMap { folderId ->
+            val offeredBy = folders.optJSONObject(folderId)?.optJSONObject("offeredBy")
+                ?: return@flatMap emptySequence()
+            offeredBy.keys().asSequence().map { deviceId ->
+                val offer = offeredBy.getJSONObject(deviceId)
+                SyncPendingFolder(
+                    folderId,
+                    offer.optString("label"),
+                    deviceId,
+                    offer.optBoolean("receiveEncrypted")
+                )
+            }
+        }.toList().sortedWith(compareBy({ it.id }, { it.deviceId }))
+    }
+
+    /**
+     * The devices of a folder after a change. Entries that stay are kept as they were, as they can
+     * hold an encryption password.
+     */
+    fun sharedDevices(folderJson: String, deviceIds: Collection<String>): JSONArray {
+        val existing = JSONObject(folderJson).optJSONArray("devices")?.objects()
+            ?.associateBy { it.getString("deviceID") } ?: emptyMap()
+        val result = JSONArray()
+        for (id in deviceIds) {
+            result.put(existing[id] ?: JSONObject().put("deviceID", id))
+        }
+        return result
+    }
+
+    private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+}

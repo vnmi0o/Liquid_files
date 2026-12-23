@@ -21,16 +21,15 @@ import me.zhanghai.android.files.adaptive.LensMotion
 import me.zhanghai.android.files.adaptive.Spring
 import me.zhanghai.android.files.ui.GlassMenuMath
 import me.zhanghai.android.files.ui.GlassMenuPress
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * A finger sliding over the sidebar's rows, like over a glass menu: a highlight behind the rows
- * springs from row to row and letting go on a row clicks it. A list that scrolls needs a short
- * hold first, so that a swipe still scrolls it. A long press acts on release, so that holding to
- * start a slide can never remove a favorite by itself.
+ * springs from row to row and letting go on a row clicks it. It starts with a short hold, so that a
+ * swipe only ever scrolls the list. A long press acts on release, so that holding to start a slide
+ * can never remove a favorite by itself.
  */
 internal class NavigationSlide(
     private val list: RecyclerView,
@@ -73,9 +72,6 @@ internal class NavigationSlide(
     private var scrollRest = 0f
     private val autoScroller = Runnable { autoScroll() }
 
-    private val canScroll: Boolean
-        get() = list.canScrollVertically(-1) || list.canScrollVertically(1)
-
     init {
         list.addItemDecoration(this)
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -101,7 +97,7 @@ internal class NavigationSlide(
                     !GlassMenuPress.isExploringByTouch(list.context) && y >= topInset() &&
                     list.findChildViewUnder(x, y)?.isClickable == true
                 if (pressed) {
-                    list.postDelayed(hold, GlassMenuPress.HOLD_MS)
+                    list.postDelayed(hold, HOLD_MS)
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -112,12 +108,7 @@ internal class NavigationSlide(
                     if (sliding) {
                         move()
                     } else if (pressed && hypot(x - downX, y - downY) > slop) {
-                        // A sideways swipe is left to whoever else wants it.
-                        if (!canScroll && abs(y - downY) >= abs(x - downX)) {
-                            begin()
-                        } else {
-                            release()
-                        }
+                        release()
                     }
                 }
             }
@@ -170,7 +161,7 @@ internal class NavigationSlide(
         if (pressed && list.isAttachedToWindow) {
             begin()
             list.postDelayed(
-                longPress, ViewConfiguration.getLongPressTimeout() - GlassMenuPress.HOLD_MS
+                longPress, ViewConfiguration.getLongPressTimeout() - HOLD_MS
             )
         }
     }
@@ -330,6 +321,9 @@ internal class NavigationSlide(
     }
 
     private companion object {
+        /** Longer than the menus', as a slow start of a swipe must still scroll. */
+        const val HOLD_MS = 250L
+
         // The glass menu's follow spring and timings.
         const val STIFFNESS = 650f
         const val DAMPING = 0.72f

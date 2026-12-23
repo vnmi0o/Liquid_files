@@ -142,6 +142,10 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
                     DestinationItem(
                         R.id.shellTabRecents, R.string.shell_tab_recents,
                         R.drawable.recents_icon_white_24dp
+                    ),
+                    DestinationItem(
+                        R.id.shellTabSync, R.string.shell_tab_sync,
+                        R.drawable.sync_icon_white_24dp
                     )
                 )
             } else {
