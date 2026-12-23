@@ -76,6 +76,7 @@ class FileListShellDelegate(
     private lateinit var overlayToolbar: Toolbar
     private var selectionBubbles: GlassBubbles? = null
     private lateinit var speedDial: SpeedDialView
+    private var historyButtons: HistoryButtons? = null
     private var lastPath: Path? = null
     private var appBarOffset = 0
     /** How far the list's frame reaches above where the app bar would otherwise put it. */
@@ -104,6 +105,7 @@ class FileListShellDelegate(
         // The view is rebuilt after a tab switch; the bubbles belong to the old one.
         glassBubbles = null
         selectionBubbles = null
+        historyButtons = null
         // The selection bar lives in the shell, so it has to go when this view does.
         fragment.viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
@@ -175,6 +177,9 @@ class FileListShellDelegate(
         if (shellHost?.hasSidebar == true) {
             toolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
             toolbar.setNavigationContentDescription(R.string.shell_toggle_sidebar)
+            if (viewModel.category == null) {
+                attachHistoryButtons(activity)
+            }
         }
         if (viewModel.category != null) {
             activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -234,6 +239,35 @@ class FileListShellDelegate(
         }
         shellHost?.expandDock()
         shellHost?.onFilesPathChanged(path)
+        // After the shell, which may just have dropped the tab to return to.
+        updateHistoryButtons()
+    }
+
+    private fun attachHistoryButtons(activity: AppCompatActivity) {
+        // Back is system Back, so the two can never disagree.
+        historyButtons = HistoryButtons(
+            toolbar, { activity.onBackPressedDispatcher.onBackPressed() }, ::goForward
+        )
+        val owner = fragment.viewLifecycleOwner
+        viewModel.breadcrumbLiveData.observe(owner) { updateHistoryButtons() }
+        viewModel.fileViewPathLiveData.observe(owner) { updateHistoryButtons() }
+    }
+
+    private fun goForward() {
+        val breadcrumbs = viewModel.breadcrumbLiveData.valueCompat
+        HistoryRules.forward(breadcrumbs.paths, breadcrumbs.selectedIndex)
+            ?.let { fragment.navigateTo(it) }
+    }
+
+    private fun updateHistoryButtons() {
+        val buttons = historyButtons ?: return
+        val breadcrumbs = viewModel.breadcrumbLiveData.value ?: return
+        buttons.update(
+            HistoryRules.canGoBack(
+                breadcrumbs.selectedIndex > 0, viewModel.isFileView, returnsToPreviousTab
+            ),
+            HistoryRules.forward(breadcrumbs.paths, breadcrumbs.selectedIndex) != null
+        )
     }
 
     /** Back at the top of a folder opened from Home or Recents returns there first. */
