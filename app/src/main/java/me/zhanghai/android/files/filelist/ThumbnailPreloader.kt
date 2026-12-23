@@ -20,10 +20,21 @@ class ThumbnailPreloader(
     private val createRequest: (position: Int) -> ImageRequest?
 ) : RecyclerView.OnScrollListener() {
     private val requests = LinkedHashMap<Int, Disposable?>()
+    private var isForward = true
 
     override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-        // What a fast fling passes would be off the screen again before it is ready.
-        if (dy == 0 || abs(dy) > recyclerView.height / MAX_SPEED_DIVISOR) {
+        if (dy == 0) {
+            return
+        }
+        // What a fast fling passes would be off the screen again before it is ready. What is still
+        // waiting from before, or from the other direction, would be made ahead of the tiles on
+        // the screen.
+        val isFast = abs(dy) > recyclerView.height / MAX_SPEED_DIVISOR
+        if (isFast || (dy > 0) != isForward) {
+            clear()
+        }
+        isForward = dy > 0
+        if (isFast) {
             return
         }
         val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return

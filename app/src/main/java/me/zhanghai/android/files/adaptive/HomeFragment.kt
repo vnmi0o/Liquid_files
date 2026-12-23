@@ -172,12 +172,21 @@ class HomeFragment : Fragment() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+
+        // Built behind another tab: the lists are then there before the first visit.
+        if (isHidden) {
+            viewModel.preload()
+        }
+    }
+
     // Hidden tabs stay below RESUMED, so this runs again whenever Home is shown.
     override fun onResume() {
         super.onResume()
 
         // The new numbers should not arrive while the screen is still fading in.
-        viewModel.refresh(ENTRANCE_MILLIS)
+        viewModel.refreshIfOutdated(ENTRANCE_MILLIS)
         viewModel.refreshTrashSize()
     }
 
