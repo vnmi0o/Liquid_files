@@ -10,6 +10,7 @@ import com.google.android.material.appbar.AppBarLayout
 import androidx.recyclerview.widget.RecyclerView
 import androidx.core.widget.NestedScrollView
 import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import android.widget.ScrollView
 import android.view.ViewConfiguration
 import android.view.HapticFeedbackConstants
@@ -17,6 +18,7 @@ import android.graphics.Rect
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -363,15 +365,9 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
                     )
                 }
             }
-            if (animate && target !== filesFragment) {
-                // A fade without TabMotion's scaling, which would misplace the glass button.
-                runOnCommit {
-                    target.view?.let { ListEnterMotion.play(it, ListEnterMotion.FADE) }
-                }
+            if (animate) {
+                runOnCommit { target.view?.let { fadeIn(it) } }
             }
-        }
-        if (animate && target === filesFragment) {
-            TabMotion.animateIn(target.view)
         }
         lastAppliedTabId = tabId
         pillTabBar?.selectedTabId = tabId
@@ -380,6 +376,36 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         (supportFragmentManager.findFragmentByTag(TAG_SIDEBAR) as? NavigationFragment)
             ?.notifyDestinationChanged()
         updateBackEnabled()
+    }
+
+    /** Only a fade, as scaling would misplace the glass buttons. */
+    private fun fadeIn(view: View) {
+        view.animate().cancel()
+        view.alpha = 0f
+        // Start the clock after the screen's first layout, or its cost would eat the first frames.
+        view.doOnPreDraw { ListEnterMotion.play(view, ListEnterMotion.FADE) }
+    }
+
+    private var lastTouchTime = 0L
+
+    /**
+     * Builds Home's view behind the open tab once the app is at rest, so that the first visit does
+     * not wait for it. It then stays as if Home had been visited, which needs Android 11.
+     */
+    private val preloadHome = object : Runnable {
+        override fun run() {
+            if (isPicking || !homeFragment.isAdded || homeFragment.view != null ||
+                supportFragmentManager.isStateSaved) {
+                return
+            }
+            if (SystemClock.uptimeMillis() - lastTouchTime < PRELOAD_DELAY_MILLIS) {
+                content.postDelayed(this, PRELOAD_DELAY_MILLIS)
+                return
+            }
+            supportFragmentManager.commit {
+                setMaxLifecycle(homeFragment, Lifecycle.State.STARTED)
+            }
+        }
     }
 
     private fun updateBackEnabled() {
@@ -550,6 +576,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
     // endregion
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        lastTouchTime = SystemClock.uptimeMillis()
         GlassStyle.wakeAll()
         // A finger sliding in a menu must not read as scrolling under the dock.
         if (!GlassMenu.isOpen || event.actionMasked != MotionEvent.ACTION_MOVE) {
@@ -628,6 +655,15 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
         // Settings is its own screen: the lens followed the finger there, and comes back here.
         pillTabBar?.selectedTabId = selectedTabId
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            content.removeCallbacks(preloadHome)
+            content.postDelayed(preloadHome, PRELOAD_DELAY_MILLIS)
+        }
+    }
+
+    override fun onPause() {
+        content.removeCallbacks(preloadHome)
+        super.onPause()
     }
 
     // Files stays alive behind the other tabs.
@@ -698,6 +734,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
     private companion object {
         const val HIGH_REFRESH_RATE = 120f
+        const val PRELOAD_DELAY_MILLIS = 1500L
         val TAB_IDS = listOf(
             R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSettings
         )
