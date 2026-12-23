@@ -5,10 +5,12 @@
         <exclude domain="external" path="crash-logs" />
         <exclude domain="file" path="crash-logs" />
         <exclude domain="sharedpref" path="home_storage_cache.xml" />
+        <exclude domain="sharedpref" path="recent_searches.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="external" path="crash-logs" />
         <exclude domain="file" path="crash-logs" />
         <exclude domain="sharedpref" path="home_storage_cache.xml" />
+        <exclude domain="sharedpref" path="recent_searches.xml" />
     </device-transfer>
 </data-extraction-rules>

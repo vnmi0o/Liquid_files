@@ -8,4 +8,7 @@
 <resources>
     <string name="lf_search_page_hint">Search all your files</string>
     <string name="lf_search_page_hint_folders">Search for the folder to paste into</string>
+    <string name="lf_search_page_recent">Recent searches</string>
+    <string name="lf_search_page_clear">Clear</string>
+    <string name="lf_search_page_clear_recent">Clear recent searches</string>
 </resources>

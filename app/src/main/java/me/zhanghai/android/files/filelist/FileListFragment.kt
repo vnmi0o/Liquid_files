@@ -217,6 +217,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private var pasteBubble: PasteBubble? = null
 
+    private var searchPageRecents: SearchPageRecents? = null
+
     private lateinit var bottomActionMode: ToolbarActionMode
 
     private lateinit var layoutManager: GridLayoutManager
@@ -339,6 +341,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     R.id.action_create_directory -> showCreateDirectoryDialog()
                 }
             }
+        }
+
+        searchPageRecents = if (isSearchPage) {
+            SearchPageRecents(
+                binding.contentLayout, binding.recyclerView, ::searchAgain
+            ) { onFileListChanged(viewModel.fileListStateful) }
+        } else {
+            null
         }
 
         val viewLifecycleOwner = viewLifecycleOwner
@@ -555,6 +565,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 debouncedSearchRunnable.cancel()
                 viewModel.search(query)
                 if (isSearchPage) {
+                    rememberSearch()
                     // Puts the keyboard away from the results.
                     searchView.clearFocus()
                 }
@@ -588,6 +599,19 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun collapseSearchView() {
         if (this::menuBinding.isInitialized && menuBinding.searchItem.isActionViewExpanded) {
             menuBinding.searchItem.collapseActionView()
+        }
+    }
+
+    private fun searchAgain(query: String) {
+        if (this::menuBinding.isInitialized) {
+            (menuBinding.searchItem.actionView as SearchView).setQuery(query, true)
+        }
+    }
+
+    /** A search that was sent or led to a file is offered again; what was typed on the way is not. */
+    private fun rememberSearch() {
+        if (isSearchPage && viewModel.searchState.isSearching) {
+            RecentSearches.add(requireContext(), viewModel.searchState.query)
         }
     }
 
@@ -956,7 +980,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             )
         }
-        binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
+        // The recent searches stand in for the hint.
+        val hasRecents = searchPageRecents?.show(!isSearching) == true
+        binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles && !hasRecents)
         if (stateful is Success && !hasFiles) {
             shell.onListEmpty()
         }
@@ -1781,6 +1807,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun tapFile(file: FileItem) {
+        rememberSearch()
         val action = PreviewPolicy.tapAction(
             isDirectory = file.attributes.isDirectory,
             opensInApp = file.isListable && !file.mimeType.isApk,
@@ -1822,6 +1849,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun openFile(file: FileItem) {
+        rememberSearch()
         val pickOptions = viewModel.pickOptions
         if (pickOptions != null) {
             if (file.attributes.isDirectory) {
