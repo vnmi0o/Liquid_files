@@ -23,23 +23,23 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePaddingRelative
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
-import coil.size.Dimension
+import coil.request.ImageRequest
 import coil.size.Precision
-import coil.size.Size
-import coil.size.SizeResolver
-import coil.size.ViewSizeResolver
+import coil.size.Scale
 import java8.nio.file.Path
+import java8.nio.file.attribute.BasicFileAttributes
+import java8.nio.file.attribute.FileTime
 import me.zhanghai.android.fastscroll.PopupTextProvider
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.coil.AppIconPackageName
 import me.zhanghai.android.files.coil.MediaDurations
+import me.zhanghai.android.files.coil.ThumbnailCache
 import me.zhanghai.android.files.compat.getColorCompat
 import me.zhanghai.android.files.compat.isSingleLineCompat
 import me.zhanghai.android.files.databinding.FileItemGridBinding
@@ -51,6 +51,7 @@ import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.file.isApk
+import me.zhanghai.android.files.file.isAudio
 import me.zhanghai.android.files.file.isPdf
 import me.zhanghai.android.files.file.isVideo
 import me.zhanghai.android.files.filelist.FileItemMenu.items
@@ -62,9 +63,11 @@ import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
 import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.util.dpToDimensionPixelSize
+import me.zhanghai.android.files.util.getDimensionPixelSize
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class FileListAdapter(
     private val listener: Listener
@@ -85,6 +88,7 @@ class FileListAdapter(
         get() = _viewType
         set(value) {
             _viewType = value
+            preloader.clear()
             if (!isSearching) {
                 super.replace(list, true)
             }
@@ -113,6 +117,12 @@ class FileListAdapter(
     private var accessibilityMenu: Menu? = null
 
     private val filePositionMap = mutableMapOf<Path, Int>()
+
+    private var recyclerView: RecyclerView? = null
+    private var gridColumns = 1
+    private var gridThumbnailWidth = FileGridMath.thumbnailWidth(0)
+    private val sharpenRunnable = Runnable { sharpenThumbnails() }
+    private val preloader = ThumbnailPreloader(::createPreloadRequest)
 
     private lateinit var _nameEllipsize: TextUtils.TruncateAt
     var nameEllipsize: TextUtils.TruncateAt
@@ -246,6 +256,7 @@ class FileListAdapter(
     }
 
     private fun rebuildFilePositionMap() {
+        preloader.clear()
         filePositionMap.clear()
         for (index in 0..<itemCount) {
             val file = getItem(index)
@@ -274,6 +285,51 @@ class FileListAdapter(
             }
             itemLayout.background = createItemBackground(viewType, parent.context)
             ViewCompat.setAccessibilityDelegate(itemLayout, AccessibilityDelegate(this))
+            setListeners(this)
+        }
+    }
+
+    // The file of the last binding may have been replaced by one that looks the same.
+    private fun currentFile(holder: ViewHolder): FileItem =
+        holder.bindingAdapterPosition.takeIf { it in 0..<itemCount }?.let { getItem(it) }
+            ?: holder.file
+
+    private fun setListeners(holder: ViewHolder) {
+        holder.itemLayout.apply {
+            setOnClickListener {
+                val file = currentFile(holder)
+                if (selectedFiles.isEmpty()) {
+                    listener.tapFile(file)
+                } else {
+                    selectFile(file)
+                }
+            }
+            setOnLongClickListener {
+                val file = currentFile(holder)
+                if (pickOptions?.allowMultiple != false && isFileSelectable(file)) {
+                    if (file !in selectedFiles) {
+                        selectFile(file)
+                    }
+                    listener.startDragSelect(holder.bindingAdapterPosition)
+                } else if (selectedFiles.isEmpty()) {
+                    selectFile(file)
+                } else {
+                    listener.openFile(file)
+                }
+                true
+            }
+            // A right click, where there is a mouse.
+            setOnContextClickListener {
+                val file = currentFile(holder)
+                if (file !in selectedFiles) {
+                    selectFile(file)
+                }
+                true
+            }
+        }
+        // In the grid it only carries badges, so taps fall through to the card.
+        if (!holder.isGrid) {
+            holder.iconLayout.setOnClickListener { selectFile(currentFile(holder)) }
         }
     }
 
@@ -335,11 +391,14 @@ class FileListAdapter(
                 setColor(context.getColorCompat(R.color.ios_fill))
             }
         )
-        val checked = CheckableItemBackground.create(0f, if (isGrid) 20f else 0f, context)
+        val checked = CheckableItemBackground.create(0f, if (isGrid) 20f else 12f, context)
         return LayerDrawable(arrayOf(previewed, checked)).apply {
             if (!isGrid) {
-                val inset = context.dpToDimensionPixelSize(8)
-                setLayerInset(0, inset, 0, inset, 0)
+                val inset = context.getDimensionPixelSize(R.dimen.lf_file_row_highlight_inset)
+                val gap = context.dpToDimensionPixelSize(1)
+                for (index in 0..<numberOfLayers) {
+                    setLayerInset(index, inset, gap, inset, gap)
+                }
             }
         }
     }
@@ -350,6 +409,7 @@ class FileListAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: List<Any>) {
         val file = getItem(position)
+        holder.file = file
         val isDirectory = file.attributes.isDirectory
         val isEnabled = isFileSelectable(file) || isDirectory
         holder.itemLayout.isEnabled = isEnabled
@@ -364,121 +424,17 @@ class FileListAdapter(
                 isSelected = nameEllipsize == TextUtils.TruncateAt.MARQUEE
             }
         }
+        if (isDirectory) {
+            holder.directoryThumbnailImage.setColorFilter(
+                FolderStyles.iconColor(holder.directoryThumbnailImage, path)
+            )
+        }
         if (payloads.isNotEmpty()) {
-            if (isDirectory) {
-                val folderColor = FolderStyles.iconColor(holder.iconImage, path)
-                holder.iconImage.setColorFilter(folderColor)
-                holder.directoryThumbnailImage?.setColorFilter(folderColor)
-            }
             return
         }
         bindViewHolderAnimation(holder)
-        holder.itemLayout.apply {
-            setOnClickListener {
-                if (selectedFiles.isEmpty()) {
-                    listener.tapFile(file)
-                } else {
-                    selectFile(file)
-                }
-            }
-            setOnLongClickListener {
-                if (pickOptions?.allowMultiple != false && isFileSelectable(file)) {
-                    if (file !in selectedFiles) {
-                        selectFile(file)
-                    }
-                    listener.startDragSelect(holder.bindingAdapterPosition)
-                } else if (selectedFiles.isEmpty()) {
-                    selectFile(file)
-                } else {
-                    listener.openFile(file)
-                }
-                true
-            }
-        }
-        // A right click, where there is a mouse.
-        holder.itemLayout.setOnContextClickListener {
-            if (file !in selectedFiles) {
-                selectFile(file)
-            }
-            true
-        }
-        holder.iconLayout.setOnClickListener { selectFile(file) }
-        // In the grid it only carries badges, so taps fall through to the card.
-        if (holder.directoryThumbnailImage != null) {
-            holder.iconLayout.isClickable = false
-        }
-        val iconRes = file.mimeType.iconRes
-        val iconColor = if (isDirectory) {
-            FolderStyles.iconColor(holder.iconImage, path)
-        } else {
-            CategoryColors.colorForMime(holder.iconImage.context, file.mimeType.value)
-        }
-        holder.iconImage.apply {
-            // Grid tiles already show a large type icon in the card.
-            isVisible = holder.directoryThumbnailImage == null
-            setImageResource(iconRes)
-            if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
-        }
-        holder.directoryThumbnailImage?.apply {
-            isVisible = isDirectory
-            if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
-        }
-        val supportsThumbnail = file.supportsThumbnail
-        val shouldLoadThumbnailIcon = supportsThumbnail && holder.thumbnailIconImage != null &&
-            file.mimeType.isApk
-        val attributes = file.attributes
-        holder.thumbnailTile?.isVisible = !isDirectory
-        holder.thumbnailOutlineView?.isVisible = !isDirectory
-        holder.durationText?.isVisible = false
-        holder.extensionText?.apply {
-            val extension = file.extension
-            isVisible = !isDirectory && extension.length in 1..MAX_EXTENSION_LABEL_LENGTH
-            text = extension.uppercase(Locale.ROOT)
-        }
-        holder.thumbnailIconImage?.apply {
-            dispose()
-            isVisible = !isDirectory
-            setImageResource(iconRes)
-            if (iconColor != null) setColorFilter(iconColor) else clearColorFilter()
-            if (shouldLoadThumbnailIcon) {
-                load(path to attributes) {
-                    placeholder(iconRes)
-                    error(iconRes)
-                    // The app's own icon keeps its own colours.
-                    listener(onSuccess = { _, _ -> clearColorFilter() })
-                }
-            }
-        }
-        holder.thumbnailImage.apply {
-            dispose()
-            setImageDrawable(null)
-            val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon
-            isVisible = shouldLoadThumbnail
-            if (holder.thumbnailTile != null) {
-                // A page is shown whole, as paper on the tile; its top half alone says little.
-                val isPage = file.mimeType.isPdf
-                scaleType =
-                    if (isPage) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                val padding = if (isPage) context.dpToDimensionPixelSize(6) else 0
-                setPadding(padding, padding, padding, padding)
-            }
-            if (shouldLoadThumbnail) {
-                load(path to attributes) {
-                    if (holder.thumbnailTile != null) {
-                        size(GridThumbnailSize(this@apply))
-                        precision(Precision.INEXACT)
-                    }
-                    listener(
-                        onSuccess = { _, _ ->
-                            val iconImage = holder.thumbnailIconImage ?: holder.iconImage
-                            iconImage.isVisible = false
-                            holder.extensionText?.isVisible = false
-                            bindDuration(holder, file)
-                        }
-                    )
-                }
-            }
-        }
+        holder.directoryThumbnailImage.isVisible = isDirectory
+        bindThumbnail(holder, file)
         holder.appIconBadgeImage.apply {
             dispose()
             setImageDrawable(null)
@@ -516,37 +472,227 @@ class FileListAdapter(
         if (columnCells != null && columnWidths != null) {
             columnCells.bind(file, columnWidths)
         }
-        val gridCell = holder.itemLayout as? FileGridCell
-        if (isDirectory || columnCells != null) {
-            holder.descriptionText?.text = null
-            gridCell?.setDescription(null, null)
-        } else {
-            val context = holder.itemLayout.context
-            val lastModificationTime = attributes.lastModifiedTime().toInstant()
-                .formatShort(context)
-            val size = attributes.fileSize.formatHumanReadable(context)
-            val descriptionSeparator = context.getString(R.string.file_item_description_separator)
-            val description =
-                listOf(lastModificationTime, size).joinToString(descriptionSeparator)
-            holder.descriptionText?.text = description
-            gridCell?.setDescription(size, description)
+        (holder.itemLayout as? FileGridCell)?.setFile(file)
+        holder.descriptionText?.apply {
+            text = if (columnCells != null) {
+                null
+            } else {
+                val lastModificationTime = file.attributes.lastModifiedTime().toInstant()
+                    .formatShort(context)
+                if (isDirectory) {
+                    lastModificationTime
+                } else {
+                    lastModificationTime +
+                        context.getString(R.string.file_item_description_separator) +
+                        file.attributes.fileSize.formatHumanReadable(context)
+                }
+            }
         }
     }
 
-    /**
-     * Pinching enlarges tiles without loading their pictures again, so small ones get enough
-     * pixels for that from the start.
-     */
-    private class GridThumbnailSize(view: ImageView) : SizeResolver {
-        private val viewSize = ViewSizeResolver(view)
-        private val minWidth = view.context.dpToDimensionPixelSize(MIN_THUMBNAIL_WIDTH_DP)
-
-        override suspend fun size(): Size {
-            val size = viewSize.size()
-            val width = (size.width as? Dimension.Pixels)?.px ?: return size
-            val height = (size.height as? Dimension.Pixels)?.px ?: return size
-            return if (width >= minWidth) size else Size(minWidth, height * minWidth / width)
+    /** The picture of a file, over the icon of its type until there is one. */
+    private fun bindThumbnail(holder: ViewHolder, file: FileItem) {
+        val path = file.path
+        val attributes = file.attributes
+        val thumbnailKey = path to attributes.lastModifiedTime()
+        val isShown = holder.shownThumbnail == thumbnailKey
+        val width = thumbnailWidth(holder.itemLayout.context)
+        if (isShown && holder.thumbnailWidth >= width) {
+            return
         }
+        holder.thumbnailWidth = width
+        val isDirectory = attributes.isDirectory
+        val isAppIcon = file.mimeType.isApk
+        val iconImage = holder.iconImage
+        val hasThumbnail = file.hasThumbnail
+        // Only grid tiles have room for an icon larger than that of a type.
+        val isIconThumbnail = hasThumbnail && isAppIcon && holder.isGrid
+        if (!isShown) {
+            holder.shownThumbnail = null
+            holder.thumbnailTile.isVisible = !isDirectory
+            iconImage.dispose()
+            iconImage.isVisible = !isDirectory
+            if (!isDirectory) {
+                val iconRes = file.mimeType.iconRes
+                val iconColor =
+                    CategoryColors.colorForMime(iconImage.context, file.mimeType.value)
+                iconImage.setImageResource(iconRes)
+                if (iconColor != null) {
+                    iconImage.setColorFilter(iconColor)
+                } else {
+                    iconImage.clearColorFilter()
+                }
+                if (isIconThumbnail) {
+                    iconImage.load(path to attributes) {
+                        size(iconImage.context.getDimensionPixelSize(R.dimen.lf_large_app_icon_size))
+                        precision(Precision.INEXACT)
+                        placeholder(iconRes)
+                        error(iconRes)
+                        // The app's own icon keeps its own colours.
+                        listener(onSuccess = { _, _ -> iconImage.clearColorFilter() })
+                    }
+                }
+            }
+            holder.durationText?.isVisible = false
+            holder.extensionText?.apply {
+                val extension = file.extension
+                val hasLabel = !isDirectory && extension.length in 1..MAX_EXTENSION_LABEL_LENGTH
+                isVisible = hasLabel
+                text = if (hasLabel) extension.uppercase(Locale.ROOT) else ""
+            }
+        }
+        holder.thumbnailImage.apply {
+            // A larger picture replaces the one that is there.
+            val shownDrawable = if (isShown) drawable else null
+            dispose()
+            val hasPicture = hasThumbnail && !isIconThumbnail
+            isInvisible = !hasPicture
+            if (!hasPicture) {
+                setImageDrawable(null)
+                return
+            }
+            if (holder.isGrid) {
+                // A page is shown whole, as paper on the tile; its top half alone says little.
+                val isPage = file.mimeType.isPdf
+                scaleType =
+                    if (isPage) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+                val padding = if (isPage) context.dpToDimensionPixelSize(6) else 0
+                setPadding(padding, padding, padding, padding)
+            }
+            setImageDrawable(shownDrawable)
+            load(path to attributes) {
+                size(width, thumbnailHeight(width))
+                precision(Precision.INEXACT)
+                placeholder(shownDrawable)
+                error(shownDrawable)
+                // Coil starts over whenever a tile comes back to the screen, by clearing the image.
+                val showIcon = {
+                    if (shownDrawable == null) {
+                        holder.shownThumbnail = null
+                        holder.thumbnailTile.isInvisible = false
+                        iconImage.isInvisible = false
+                        holder.extensionText?.apply { isInvisible = text.isEmpty() }
+                    }
+                }
+                listener(
+                    onStart = { showIcon() },
+                    onSuccess = { _, _ ->
+                        holder.shownThumbnail = thumbnailKey
+                        iconImage.isInvisible = true
+                        holder.extensionText?.isInvisible = true
+                        // An app's icon has a shape of its own.
+                        holder.thumbnailTile.isInvisible = isAppIcon
+                        bindDuration(holder, file)
+                    },
+                    onError = { _, _ -> showIcon() }
+                )
+            }
+        }
+    }
+
+    private val FileItem.hasThumbnail: Boolean
+        get() = supportsThumbnail &&
+            !(mimeType.isAudio && ThumbnailCache.hasNoPicture(path, attributes))
+
+    // In fixed sizes that do not need a layout to be known, and that are the same when a tile comes
+    // back, so that its picture is found in the caches.
+    private fun thumbnailWidth(context: Context): Int =
+        if (viewType == FileViewType.GRID) {
+            gridThumbnailWidth
+        } else {
+            context.getDimensionPixelSize(R.dimen.lf_file_row_thumbnail_size)
+        }
+
+    private fun thumbnailHeight(width: Int): Int =
+        if (viewType == FileViewType.GRID) {
+            (width / FileGridMath.TILE_ASPECT_RATIO).roundToInt()
+        } else {
+            width
+        }
+
+    private fun createPreloadRequest(position: Int): ImageRequest? {
+        val context = recyclerView?.context ?: return null
+        val file = getItem(position)
+        val isGrid = viewType == FileViewType.GRID
+        if (file.attributes.isDirectory || !file.hasThumbnail ||
+            (isGrid && file.mimeType.isApk)) {
+            return null
+        }
+        val width = thumbnailWidth(context)
+        return ImageRequest.Builder(context)
+            .data(file.path to file.attributes)
+            .size(width, thumbnailHeight(width))
+            // As for the scale type that the tile will have.
+            .scale(if (isGrid && file.mimeType.isPdf) Scale.FIT else Scale.FILL)
+            .precision(Precision.INEXACT)
+            .build()
+    }
+
+    /** For a grid of [columns] tiles that are [tileWidth] pixels wide. */
+    fun setGridSize(columns: Int, tileWidth: Int) {
+        val oldWidth = gridThumbnailWidth
+        gridThumbnailWidth = FileGridMath.thumbnailWidth(tileWidth)
+        if (gridColumns != columns) {
+            gridColumns = columns
+            updateViewCaches()
+            preloader.clear()
+        }
+        if (gridThumbnailWidth > oldWidth) {
+            // After the pinch, which stretches the pictures that there are.
+            recyclerView?.apply {
+                removeCallbacks(sharpenRunnable)
+                postDelayed(sharpenRunnable, SHARPEN_DELAY_MILLIS)
+            }
+        }
+    }
+
+    private fun sharpenThumbnails() {
+        val recyclerView = recyclerView ?: return
+        for (index in 0..<recyclerView.childCount) {
+            sharpenThumbnail(
+                recyclerView.getChildViewHolder(recyclerView.getChildAt(index)) as ViewHolder
+            )
+        }
+    }
+
+    private fun sharpenThumbnail(holder: ViewHolder) {
+        if (holder.isGrid && viewType == FileViewType.GRID && holder.shownThumbnail != null &&
+            holder.thumbnailWidth < gridThumbnailWidth) {
+            bindThumbnail(holder, holder.file)
+        }
+    }
+
+    override fun onViewAttachedToWindow(holder: ViewHolder) {
+        super.onViewAttachedToWindow(holder)
+
+        sharpenThumbnail(holder)
+    }
+
+    // The defaults suit a list. A row of a dozen small tiles leaves the screen at once, and with
+    // room for five of them the others are thrown away and inflated again for the next row.
+    private fun updateViewCaches() {
+        val recyclerView = recyclerView ?: return
+        recyclerView.recycledViewPool.setMaxRecycledViews(
+            FileViewType.GRID.ordinal, (gridColumns * 4).coerceAtLeast(5)
+        )
+        recyclerView.setItemViewCacheSize((gridColumns * 2).coerceAtLeast(2))
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+
+        this.recyclerView = recyclerView
+        recyclerView.addOnScrollListener(preloader)
+        updateViewCaches()
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+
+        recyclerView.removeOnScrollListener(preloader)
+        recyclerView.removeCallbacks(sharpenRunnable)
+        preloader.clear()
+        this.recyclerView = null
     }
 
     private fun bindDuration(holder: ViewHolder, file: FileItem) {
@@ -578,25 +724,6 @@ class FileListAdapter(
         }
         holder.locationText.isVisible = location != null
         holder.locationText.text = location
-        // Grid cards already wrap their content; a list row has to grow for the extra line.
-        if (holder.descriptionText == null) {
-            return
-        }
-        val resources = context.resources
-        val rowHeight = if (location != null) {
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        } else {
-            resources.getDimensionPixelSize(R.dimen.two_line_list_item_height)
-        }
-        if (holder.itemLayout.layoutParams.height != rowHeight) {
-            holder.itemLayout.updateLayoutParams { height = rowHeight }
-            val padding = if (location != null) {
-                resources.getDimensionPixelSize(R.dimen.lf_search_row_padding)
-            } else {
-                0
-            }
-            holder.itemLayout.updatePaddingRelative(top = padding, bottom = padding)
-        }
     }
 
     override fun getPopupText(view: View, position: Int): CharSequence {
@@ -615,7 +742,7 @@ class FileListAdapter(
 
     companion object {
         private const val MAX_EXTENSION_LABEL_LENGTH = 5
-        private const val MIN_THUMBNAIL_WIDTH_DP = 160
+        private const val SHARPEN_DELAY_MILLIS = 400L
 
         private val VIEW_TYPE_COLUMNS = FileViewType.entries.size
 
@@ -626,19 +753,30 @@ class FileListAdapter(
                 oldItem.path == newItem.path
 
             override fun areContentsTheSame(oldItem: FileItem, newItem: FileItem): Boolean =
-                oldItem == newItem
+                oldItem === newItem || (oldItem.mimeType == newItem.mimeType &&
+                    oldItem.isHidden == newItem.isHidden &&
+                    oldItem.symbolicLinkTarget == newItem.symbolicLinkTarget &&
+                    isSame(oldItem.attributes, newItem.attributes) &&
+                    isSame(oldItem.attributesNoFollowLinks, newItem.attributesNoFollowLinks))
         }
+
+        // Attributes of local files are only equal to themselves, so comparing the items would
+        // rebind every row, and load its picture again, whenever the folder is read again.
+        private fun isSame(old: BasicFileAttributes, new: BasicFileAttributes): Boolean =
+            old === new || (old.lastModifiedTime() == new.lastModifiedTime() &&
+                old.size() == new.size() && old.isDirectory == new.isDirectory &&
+                old.isSymbolicLink == new.isSymbolicLink &&
+                old.isEncrypted() == new.isEncrypted())
     }
 
     class ViewHolder private constructor(
         root: View,
+        val isGrid: Boolean,
         val itemLayout: CheckableForegroundLinearLayout,
         val iconLayout: View,
+        val thumbnailTile: View,
+        val directoryThumbnailImage: ImageView,
         val iconImage: ImageView,
-        val thumbnailTile: View?,
-        val directoryThumbnailImage: ImageView?,
-        val thumbnailOutlineView: View?,
-        val thumbnailIconImage: ImageView?,
         val thumbnailImage: ImageView,
         val extensionText: TextView?,
         val durationText: TextView?,
@@ -650,13 +788,12 @@ class FileListAdapter(
     ) : RecyclerView.ViewHolder(root) {
         constructor(binding: FileItemListBinding) : this(
             binding.root,
+            false,
             binding.itemLayout,
             binding.iconLayout,
+            binding.thumbnailTile,
+            binding.directoryThumbnailImage,
             binding.iconImage,
-            null,
-            null,
-            null,
-            null,
             binding.thumbnailImage,
             null,
             null,
@@ -669,12 +806,11 @@ class FileListAdapter(
 
         constructor(binding: FileItemGridBinding) : this(
             binding.root,
+            true,
             binding.itemLayout,
             binding.iconLayout,
-            binding.iconImage,
             binding.thumbnailTile,
             binding.directoryThumbnailImage,
-            binding.thumbnailOutlineView,
             binding.thumbnailIconImage,
             binding.thumbnailImage,
             binding.extensionText,
@@ -685,6 +821,12 @@ class FileListAdapter(
             binding.locationText,
             null
         )
+
+        lateinit var file: FileItem
+
+        /** The path and time of the file whose picture has arrived, and how wide it was wanted. */
+        var shownThumbnail: Pair<Path, FileTime>? = null
+        var thumbnailWidth = 0
 
         var columnCells: FileColumnCells? = null
     }

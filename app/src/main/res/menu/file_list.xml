@@ -43,6 +43,10 @@
                     android:id="@+id/action_view_grid"
                     android:title="@string/file_list_action_view_grid" />
             </group>
+            <item
+                android:id="@+id/action_reset_tile_size"
+                android:title="@string/lf_grid_reset_tile_size"
+                android:visible="false" />
             <group
                 android:id="@+id/group_sort"
                 android:checkableBehavior="single">

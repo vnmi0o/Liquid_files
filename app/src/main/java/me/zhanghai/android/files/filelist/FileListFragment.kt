@@ -672,6 +672,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 viewModel.viewType = FileViewType.GRID
                 true
             }
+            R.id.action_reset_tile_size -> {
+                FileGridSize.reset(gridZoom)
+                updateSpanCount()
+                true
+            }
             R.id.action_sort_by_name -> {
                 viewModel.setSortBy(By.NAME)
                 true
@@ -1188,8 +1193,23 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             FileViewType.LIST -> 1
             FileViewType.GRID -> FileGridSize.columns(shell.listWidthDp(), resources, gridZoom)
         }
+        if (viewModel.viewType == FileViewType.GRID) {
+            val listWidth = requireContext().dpToDimensionPixelSize(shell.listWidthDp())
+            adapter.setGridSize(
+                layoutManager.spanCount, listWidth / layoutManager.spanCount -
+                    resources.getDimensionPixelSize(R.dimen.lf_grid_gap)
+            )
+        }
+        updateResetTileSizeMenuItem()
         if (!binding.recyclerView.isComputingLayout) {
             binding.recyclerView.invalidateItemDecorations()
+        }
+    }
+
+    private fun updateResetTileSizeMenuItem() {
+        if (this::menuBinding.isInitialized) {
+            menuBinding.resetTileSizeItem.isVisible = viewModel.viewType == FileViewType.GRID &&
+                !FileGridSize.isDefault(shell.listWidthDp(), resources, gridZoom)
         }
     }
 
@@ -1246,6 +1266,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             FileViewType.GRID -> menuBinding.viewGridItem
         }
         checkedViewTypeItem.isChecked = true
+        updateResetTileSizeMenuItem()
         val sortOptions = viewModel.sortOptions
         val checkedSortByItem = when (sortOptions.by) {
             By.NAME -> menuBinding.sortByNameItem
@@ -2539,6 +2560,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         val viewSortItem: MenuItem,
         val viewListItem: MenuItem,
         val viewGridItem: MenuItem,
+        val resetTileSizeItem: MenuItem,
         val sortByNameItem: MenuItem,
         val sortByTypeItem: MenuItem,
         val sortBySizeItem: MenuItem,
@@ -2555,6 +2577,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 return MenuBinding(
                     menu, menu.findItem(R.id.action_search), menu.findItem(R.id.action_view_sort),
                     menu.findItem(R.id.action_view_list), menu.findItem(R.id.action_view_grid),
+                    menu.findItem(R.id.action_reset_tile_size),
                     menu.findItem(R.id.action_sort_by_name),
                     menu.findItem(R.id.action_sort_by_type),
                     menu.findItem(R.id.action_sort_by_size),

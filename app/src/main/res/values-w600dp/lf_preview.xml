@@ -12,4 +12,8 @@
     <!-- Fills the touch target, so names start where they did. -->
     <dimen name="lf_list_thumbnail_size">48dp</dimen>
     <dimen name="lf_list_thumbnail_padding">0dp</dimen>
+
+    <dimen name="lf_file_row_min_height">56dp</dimen>
+    <dimen name="lf_file_row_highlight_inset">12dp</dimen>
+    <dimen name="lf_file_row_divider_end">@dimen/screen_edge_margin</dimen>
 </resources>

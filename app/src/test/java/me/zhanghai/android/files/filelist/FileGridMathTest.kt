@@ -36,6 +36,14 @@ class FileGridMathTest {
     }
 
     @Test
+    fun picturesComeInAFewSizes() {
+        assertEquals(192, FileGridMath.thumbnailWidth(0))
+        assertEquals(192, FileGridMath.thumbnailWidth(192))
+        assertEquals(288, FileGridMath.thumbnailWidth(193))
+        assertEquals(972, FileGridMath.thumbnailWidth(5000))
+    }
+
+    @Test
     fun cellsAreEquallySpaced() {
         val columns = 5
         val insets = (0 until columns).map { FileGridMath.insets(it, columns, 1752, 32, 16) }
