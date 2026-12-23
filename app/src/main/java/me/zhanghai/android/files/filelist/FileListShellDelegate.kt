@@ -245,9 +245,15 @@ class FileListShellDelegate(
 
     private fun attachHistoryButtons(activity: AppCompatActivity) {
         // Back is system Back, so the two can never disagree.
-        historyButtons = HistoryButtons(
-            toolbar, { activity.onBackPressedDispatcher.onBackPressed() }, ::goForward
-        )
+        historyButtons = HistoryButtons(toolbar, {
+            // The tab to return to can be dropped without anything here changing, and system Back
+            // with nowhere to go would leave the app.
+            if (canGoBack()) {
+                activity.onBackPressedDispatcher.onBackPressed()
+            } else {
+                updateHistoryButtons()
+            }
+        }, ::goForward)
         val owner = fragment.viewLifecycleOwner
         viewModel.breadcrumbLiveData.observe(owner) { updateHistoryButtons() }
         viewModel.fileViewPathLiveData.observe(owner) { updateHistoryButtons() }
@@ -263,12 +269,15 @@ class FileListShellDelegate(
         val buttons = historyButtons ?: return
         val breadcrumbs = viewModel.breadcrumbLiveData.value ?: return
         buttons.update(
-            HistoryRules.canGoBack(
-                breadcrumbs.selectedIndex > 0, viewModel.isFileView, returnsToPreviousTab
-            ),
+            canGoBack(),
             HistoryRules.forward(breadcrumbs.paths, breadcrumbs.selectedIndex) != null
         )
     }
+
+    private fun canGoBack(): Boolean =
+        HistoryRules.canGoBack(
+            viewModel.canNavigateUpBreadcrumb, viewModel.isFileView, returnsToPreviousTab
+        )
 
     /** Back at the top of a folder opened from Home or Recents returns there first. */
     fun onBack(): Boolean = shellHost?.returnToPreviousTab() == true

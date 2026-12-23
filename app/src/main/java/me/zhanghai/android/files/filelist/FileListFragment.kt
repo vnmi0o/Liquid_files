@@ -980,8 +980,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             )
         }
-        // The recent searches stand in for the hint.
-        val hasRecents = searchPageRecents?.show(!isSearching) == true
+        // The recent searches stand in for the hint, except the one saying only folders are found.
+        val hasRecents = searchPageRecents
+            ?.show(!isSearching && !viewModel.isChoosingDestination) == true
         binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles && !hasRecents)
         if (stateful is Success && !hasFiles) {
             shell.onListEmpty()
@@ -1152,7 +1153,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.onShowHiddenFilesChanged()
         updateAdapterFileList()
         val stateful = viewModel.fileListStateful
-        if (stateful is Success) {
+        // An idle search page lists nothing, and its hint and recent searches stay as they are.
+        if (stateful is Success && (!isSearchPage || viewModel.searchState.isSearching)) {
             val shown = shownFiles(stateful.value)
             shell.setSubtitle(getSubtitle(shown))
             binding.emptyView.fadeToVisibilityUnsafe(shown.isEmpty())
