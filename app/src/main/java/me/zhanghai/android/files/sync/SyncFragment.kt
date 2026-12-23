@@ -169,6 +169,8 @@ class SyncFragment : Fragment() {
         disconnect.setOnClickListener {
             confirm(R.string.sync_change_key, getString(R.string.sync_disconnect_message)) {
                 viewModel.disconnect()
+                // Not the address of the connection that was just forgotten.
+                addressField.setText(viewModel.address)
             }
         }
 
