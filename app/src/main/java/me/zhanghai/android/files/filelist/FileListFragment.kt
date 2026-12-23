@@ -48,8 +48,13 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.leinardi.android.speeddial.SpeedDialView
+import java.io.IOException
+import java8.nio.file.Files
 import java8.nio.file.Path
 import java8.nio.file.Paths
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.folderstyle.FolderColorDialogFragment
 import me.zhanghai.android.files.folderstyle.FolderStyles
@@ -2333,8 +2338,25 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         CreateDirectoryDialogFragment.show(this)
     }
 
+    /** A folder made while choosing one is almost always the one wanted. */
+    private fun createAndOpenDirectory(path: Path) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { Files.createDirectory(path) }
+            } catch (e: IOException) {
+                showToast(e.toString())
+                return@launch
+            }
+            navigateTo(path)
+        }
+    }
+
     override fun createDirectory(name: String) {
         val path = currentPath.resolve(name)
+        if (viewModel.pickOptions?.mode == PickOptions.Mode.OPEN_DIRECTORY) {
+            createAndOpenDirectory(path)
+            return
+        }
         FileJobService.create(path, true, requireContext())
         // As in Explorer, the new folder is under the cursor when it appears.
         keyboard.follow(null, path)
