@@ -358,6 +358,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         }
         GlassFab.install(binding.speedDialView, binding.root) { fab ->
             val menu = PopupMenu(fab.context, fab).apply { inflate(R.menu.file_list_speed_dial) }.menu
+            // Someone picking a file or folder is not there to scan.
+            menu.findItem(R.id.action_scan_to_pdf).isVisible = viewModel.pickOptions == null
             GlassMenu.show(fab, menu) {
                 when (it.itemId) {
                     R.id.action_create_file -> showCreateFileDialog()
@@ -1504,6 +1506,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         updateOverlayToolbar()
         updateBottomToolbar()
         adapter.pickOptions = pickOptions
+        if (pickOptions != null) {
+            binding.speedDialView.removeActionItemById(R.id.action_scan_to_pdf)
+        }
         updatePreviewPane()
     }
 
