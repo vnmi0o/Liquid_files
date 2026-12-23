@@ -33,6 +33,22 @@ class PreviewLayoutMathTest {
     }
 
     @Test
+    fun aWholePageFits() {
+        // A4 in a wide box is as high as the box, in a tall box as wide as it.
+        assertEquals(707, PreviewLayoutMath.fitPageWidth(1600, 1000, 1.414f))
+        assertEquals(1000, PreviewLayoutMath.fitPageWidth(1000, 2000, 1.414f))
+        // A landscape page.
+        assertEquals(1000, PreviewLayoutMath.fitPageWidth(1000, 800, 0.707f))
+    }
+
+    @Test
+    fun aVeryLongPageOrAnUnknownHeightGetsTheWidth() {
+        assertEquals(1000, PreviewLayoutMath.fitPageWidth(1000, 800, 6f))
+        assertEquals(1000, PreviewLayoutMath.fitPageWidth(1000, 0, 1.414f))
+        assertEquals(1000, PreviewLayoutMath.fitPageWidth(1000, -50, 1.414f))
+    }
+
+    @Test
     fun paneNeedsRoom() {
         assertEquals(0, PreviewLayoutMath.paneWidthDp(366, 800))
         assertEquals(0, PreviewLayoutMath.paneWidthDp(800, 366))
