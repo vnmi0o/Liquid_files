@@ -12,13 +12,16 @@ import androidx.core.view.isVisible
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.SlidingSelectionLayout
 
-/** The Everywhere / This folder switch under the title of Files while it searches. */
+/**
+ * The Everywhere / This folder switch of Files while it searches. It goes below the collapsing
+ * header of the app bar, which would otherwise take it up behind the search field.
+ */
 class SearchScopeSwitch(
     inflater: LayoutInflater,
-    titleBlock: ViewGroup,
+    appBar: ViewGroup,
     onChange: (folderOnly: Boolean) -> Unit
 ) {
-    private val view = inflater.inflate(R.layout.search_scope, titleBlock, false)
+    private val view = inflater.inflate(R.layout.search_scope, appBar, false)
         as SlidingSelectionLayout
 
     init {
@@ -32,7 +35,7 @@ class SearchScopeSwitch(
         view.listenToChoices()
         view.onSelect = { onChange(it == 1) }
         view.isVisible = false
-        titleBlock.addView(view)
+        appBar.addView(view)
     }
 
     fun bind(visible: Boolean, folderOnly: Boolean) {

@@ -495,7 +495,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         viewModel.currentPathLiveData.observe(viewLifecycleOwner) { onCurrentPathChanged(it) }
         searchScopeSwitch = if (category == null) {
             SearchScopeSwitch(
-                layoutInflater, binding.root.findViewById(R.id.titleBlock)
+                layoutInflater, binding.root.findViewById(R.id.appBarLayout)
             ) { viewModel.isSearchFolderOnly = it }
         } else {
             null
@@ -577,6 +577,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 }
                 viewModel.isSearchViewExpanded = false
                 viewModel.stopSearching()
+                // The next search starts wide again.
+                viewModel.isSearchFolderOnly = false
+                updateSearchScopeSwitch()
                 return true
             }
         })
