@@ -114,12 +114,15 @@ object TrashManager {
         }
     }
 
-    /** An item that cannot be moved stays where it is; it is never deleted instead. */
+    /**
+     * An item that cannot be moved stays where it is; it is never deleted instead. [onFinished]
+     * runs on the main thread with the items that did move.
+     */
     @MainThread
-    fun moveToTrash(paths: List<Path>) {
-        launchWork {
+    fun moveToTrash(paths: List<Path>, onFinished: (Set<Path>) -> Unit = {}) {
+        val moved = mutableSetOf<Path>()
+        launchWork({ onFinished(moved) }) {
             val resolver = Resolver(getVolumes())
-            val moved = mutableSetOf<Path>()
             var failed = 0
             for (path in paths) {
                 if (generateSequence(path.parent) { it.parent }.any { it in moved }) {
@@ -207,11 +210,12 @@ object TrashManager {
         }
     }
 
-    private fun launchWork(work: () -> Unit) {
+    private fun launchWork(onFinished: () -> Unit = {}, work: () -> Unit) {
         mutableRunning.value = mutableRunning.valueCompat + 1
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { work() }
+                onFinished()
             } finally {
                 mutableRunning.value = mutableRunning.valueCompat - 1
                 mutableChanges.value = mutableChanges.valueCompat + 1

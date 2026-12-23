@@ -88,6 +88,7 @@ import me.zhanghai.android.files.home.CategoryMenu
 import me.zhanghai.android.files.home.CategoryMonths
 import me.zhanghai.android.files.home.CategoryFilesActivity
 import me.zhanghai.android.files.home.FileCategory
+import me.zhanghai.android.files.home.HiddenPaths
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.NavigationFragment
@@ -1357,12 +1358,18 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         updateShowHiddenFilesMenuItem()
     }
 
-    private fun shownFiles(files: List<FileItem>): List<FileItem> =
+    private fun shownFiles(files: List<FileItem>): List<FileItem> {
         if (Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
-            files
-        } else {
-            files.filterNot { it.isHidden }
+            return files
         }
+        // A search also reaches into dot folders, which browsing would not show.
+        val searchRoot =
+            if (viewModel.searchState.isSearching) viewModel.currentPath.toString() else null
+        return files.filterNot {
+            it.isHidden || searchRoot != null &&
+                HiddenPaths.isHiddenBelow(it.path.toString(), searchRoot)
+        }
+    }
 
     private fun updateAdapterFileList() {
         val files = viewModel.fileListStateful.value ?: return

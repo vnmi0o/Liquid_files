@@ -78,7 +78,7 @@ private fun initializeNightMode() {
 }
 
 private fun initializeFileIndex() {
-    FileIndexer.initialize(application)
+    FileIndexer.initialize()
 }
 
 private fun createNotificationChannels() {

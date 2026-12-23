@@ -15,6 +15,7 @@ import me.zhanghai.android.files.home.PrivatePaths
 import me.zhanghai.android.files.provider.common.search
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.trash.TrashPaths
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
@@ -144,7 +145,8 @@ class SearchFileListLiveData(
     }
 
     private fun loadFileItemOrNull(path: Path): FileItem? {
-        if (PrivatePaths.isPrivate(path.toString()) ||
+        // Deleting from the Trash is permanent, so it is never searched.
+        if (PrivatePaths.isPrivate(path.toString()) || TrashPaths.isInTrash(path.toString()) ||
             movedFolders?.any { path.startsWith(it) } == true) {
             return null
         }

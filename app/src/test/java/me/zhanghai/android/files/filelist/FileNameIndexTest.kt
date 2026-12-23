@@ -6,7 +6,9 @@
 package me.zhanghai.android.files.filelist
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
@@ -41,10 +43,42 @@ class FileNameIndexTest {
         assertEquals(
             listOf(
                 "$root/Download/Report.pdf", "$root/Zebra/report-z.txt",
-                "$root/.cache/report.bin", "$root/Android/media/report.jpg"
+                "$root/Android/media/report.jpg"
             ),
             build().search(root, "REPORT", false, 100)
         )
+    }
+
+    @Test
+    fun skipsDotFoldersUnlessShownOrSearchedFromInside() {
+        val hidden = "$root/.cache/report.bin"
+        assertTrue(hidden in build().search(root, "report", true, 100))
+        assertFalse(hidden in build().search(root, "report", false, 100))
+        assertEquals(listOf(hidden), build().search("$root/.cache", "report", false, 100))
+    }
+
+    @Test
+    fun neverGivesTheTrash() {
+        val trash = "$root/.LiquidFilesTrash"
+        val tree = mapOf(
+            root to listOf(folder(".LiquidFilesTrash")),
+            trash to listOf(file("report.pdf"))
+        )
+        val built = FileNameIndex.build(root, 100, { tree[it] })!!
+        assertEquals(emptyList<String>(), built.folders.flatMap { it.names })
+        // As stored by an earlier version.
+        val stored = FileNameIndex(
+            root, 100,
+            listOf(
+                FileNameIndex.Folder("", listOf(".LiquidFilesTrash"), booleanArrayOf(true)),
+                FileNameIndex.Folder(
+                    ".LiquidFilesTrash", listOf("report.pdf"), booleanArrayOf(false)
+                )
+            )
+        )
+        assertEquals(emptyList<String>(), stored.search(root, "report", true, 100))
+        assertEquals(emptyList<String>(), stored.search(root, "Trash", true, 100))
+        assertEquals(emptyList<String>(), stored.search(trash, "report", true, 100))
     }
 
     @Test

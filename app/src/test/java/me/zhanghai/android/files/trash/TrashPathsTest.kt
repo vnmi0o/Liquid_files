@@ -19,6 +19,14 @@ class TrashPathsTest {
     }
 
     @Test
+    fun theTrashAndItsContentsAreInTrash() {
+        assertTrue(TrashPaths.isInTrash("/storage/emulated/0/.LiquidFilesTrash"))
+        assertTrue(TrashPaths.isInTrash("/storage/1234-ABCD/.liquidfilestrash/1/files/a.jpg"))
+        assertFalse(TrashPaths.isInTrash("/storage/emulated/0/.LiquidFilesTrash2/a.jpg"))
+        assertFalse(TrashPaths.isInTrash("/storage/emulated/0/a.LiquidFilesTrash"))
+    }
+
+    @Test
     fun theTrashItself_isNeverTrashable() {
         assertFalse(TrashPaths.isTrashable(TrashPaths.DIRECTORY))
         assertFalse(TrashPaths.isTrashable("${TrashPaths.DIRECTORY}/1-a/files/x"))
