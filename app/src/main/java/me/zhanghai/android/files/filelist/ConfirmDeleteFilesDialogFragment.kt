@@ -57,9 +57,9 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
         return MaterialAlertDialogBuilder(requireContext(), theme)
             .setMessage(
                 if (TrashManager.isEnabled) {
-                    "$message\n\n${getString(R.string.lf_trash_delete_unavailable)}"
+                    "$message$noteText\n\n${getString(R.string.lf_trash_delete_unavailable)}"
                 } else {
-                    message
+                    "$message$noteText"
                 }
             )
             .setPositiveButton(R.string.delete) { _, _ -> listener.deleteFiles(files) }
@@ -72,6 +72,9 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
                 }
             }
     }
+
+    private val noteText: String
+        get() = args.note?.let { "\n\n$it" }.orEmpty()
 
     private fun createTrashDialog(trashFiles: FileItemSet, deleteFiles: FileItemSet): Dialog {
         val deletesAny = deleteFiles.isNotEmpty()
@@ -88,7 +91,7 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
             getString(R.string.lf_trash_move_detail)
         }
         return MaterialAlertDialogBuilder(requireContext(), theme)
-            .setMessage("$question\n\n$detail")
+            .setMessage("$question$noteText\n\n$detail")
             .setPositiveButton(
                 if (deletesAny) R.string.lf_trash_move_and_delete else R.string.lf_trash_move
             ) { _, _ ->
@@ -110,13 +113,13 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
     }
 
     companion object {
-        fun show(files: FileItemSet, fragment: Fragment) {
-            ConfirmDeleteFilesDialogFragment().putArgs(Args(files)).show(fragment)
+        fun show(files: FileItemSet, fragment: Fragment, note: String? = null) {
+            ConfirmDeleteFilesDialogFragment().putArgs(Args(files, note)).show(fragment)
         }
     }
 
     @Parcelize
-    class Args(val files: FileItemSet) : ParcelableArgs
+    class Args(val files: FileItemSet, val note: String? = null) : ParcelableArgs
 
     interface Listener {
         fun deleteFiles(files: FileItemSet)

@@ -78,6 +78,9 @@ class FileListAdapter(
     /** Rows say which folder their file is in, as search results do. */
     var showsLocation = false
 
+    /** For a list with an order of its own. */
+    var createComparator: (FileSortOptions) -> Comparator<FileItem> = { it.createComparator() }
+
     private lateinit var _viewType: FileViewType
     var viewType: FileViewType
         get() = _viewType
@@ -94,7 +97,7 @@ class FileListAdapter(
         set(value) {
             _sortOptions = value
             if (!isSearching) {
-                val sortedList = list.sortedWith(value.createComparator())
+                val sortedList = list.sortedWith(createComparator(value))
                 super.replace(sortedList, true)
                 rebuildFilePositionMap()
             }
@@ -238,7 +241,7 @@ class FileListAdapter(
         val clear = this.isSearching != isSearching || this.searchRoot != searchRoot
         this.isSearching = isSearching
         this.searchRoot = searchRoot
-        val sortedList = if (!isSearching) list.sortedWith(sortOptions.createComparator()) else list
+        val sortedList = if (!isSearching) list.sortedWith(createComparator(sortOptions)) else list
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
     }

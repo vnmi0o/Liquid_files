@@ -7,9 +7,11 @@ package me.zhanghai.android.files.home
 
 import android.os.Environment
 import android.os.Parcelable
+import androidx.annotation.StringRes
 import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlinx.parcelize.Parcelize
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.LargestFilesQuery
 import me.zhanghai.android.files.adaptive.MediaFilesQuery
 import me.zhanghai.android.files.filelist.FileSortOptions
@@ -18,10 +20,14 @@ import me.zhanghai.android.files.settings.PathSettings
 
 /**
  * What the Files screen lists instead of a folder: the files of one [kind] from all over the
- * storage, or without a kind the biggest files.
+ * storage, or without a kind the biggest files. [isRecents] lists the recent files and folders.
  */
 @Parcelize
-class FileCategory(val kind: StorageCategory?, val title: String) : Parcelable {
+class FileCategory(
+    val kind: StorageCategory?,
+    val title: String,
+    val isRecents: Boolean = false
+) : Parcelable {
     /** Null when there is nothing to list. */
     val selection: String?
         get() =
@@ -40,6 +46,10 @@ class FileCategory(val kind: StorageCategory?, val title: String) : Parcelable {
     val isMedia: Boolean
         get() = kind == StorageCategory.IMAGES || kind == StorageCategory.VIDEOS
 
+    @get:StringRes
+    val emptyTextRes: Int
+        get() = if (isRecents) R.string.shell_recents_empty else R.string.category_files_empty
+
     /** Stands in for the current folder, which a category does not have. */
     val rootPath: Path
         get() {
@@ -52,14 +62,15 @@ class FileCategory(val kind: StorageCategory?, val title: String) : Parcelable {
      * are filled in the first time, because without them changes go to the general settings.
      */
     fun prepareSettingsPath(): Path {
-        val path = Paths.get("/lf-category/${kind?.name ?: "LARGEST"}")
+        val name = if (isRecents) "RECENTS" else kind?.name ?: "LARGEST"
+        val path = Paths.get("/lf-category/$name")
         val viewType = PathSettings.getFileListViewType(path)
         if (viewType.value == null) {
             viewType.putValue(if (isMedia) FileViewType.GRID else FileViewType.LIST)
         }
         val sortOptions = PathSettings.getFileListSortOptions(path)
         if (sortOptions.value == null) {
-            val by = if (kind == null) {
+            val by = if (kind == null && !isRecents) {
                 FileSortOptions.By.SIZE
             } else {
                 FileSortOptions.By.LAST_MODIFIED

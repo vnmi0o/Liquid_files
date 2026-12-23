@@ -9,20 +9,8 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:paddingTop="4dp"
     android:orientation="vertical">
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/screen_edge_margin"
-        android:paddingTop="56dp"
-        android:paddingEnd="@dimen/screen_edge_margin"
-        android:paddingBottom="8dp"
-        android:accessibilityHeading="true"
-        android:text="@string/shell_tab_recents"
-        android:textColor="?android:textColorPrimary"
-        android:textSize="34sp"
-        android:textStyle="bold" />
 
     <me.zhanghai.android.files.adaptive.SlidingSelectionLayout
         android:id="@+id/recentsModes"

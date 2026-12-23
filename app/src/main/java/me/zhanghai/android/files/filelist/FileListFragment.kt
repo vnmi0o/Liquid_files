@@ -86,6 +86,7 @@ import me.zhanghai.android.files.home.CategoryMonths
 import me.zhanghai.android.files.home.FileCategory
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
+import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.filelist.FileItemMenu.items
 import me.zhanghai.android.files.preview.PreviewDialogFragment
@@ -97,6 +98,7 @@ import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.selection.DragSelect
+import me.zhanghai.android.files.selection.OutermostItems
 import me.zhanghai.android.files.selection.PasteBubble
 import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.settings.Settings
@@ -151,7 +153,7 @@ import me.zhanghai.android.files.util.viewModels
 import me.zhanghai.android.files.util.withChooser
 import me.zhanghai.android.files.viewer.image.ImageViewerActivity
 
-class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.Listener,
+open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.Listener,
     ConfirmReplaceFileDialogFragment.Listener, OpenApkDialogFragment.Listener,
     PreviewDialogFragment.Listener,
     ConfirmDeleteFilesDialogFragment.Listener, CreateArchiveDialogFragment.Listener,
@@ -185,7 +187,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val args by args<Args>()
     private val argsPath by lazy { args.intent.extraPath }
 
-    private val viewModel by viewModels { { FileListViewModel(args.category) } }
+    protected val viewModel by viewModels { { FileListViewModel(args.category) } }
     private val previewViewModel by viewModels { { PreviewPaneViewModel() } }
 
     /** Shown instead of a folder, so there is nowhere here to create or paste files. */
@@ -218,7 +220,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var layoutManager: GridLayoutManager
 
-    private lateinit var adapter: FileListAdapter
+    protected lateinit var adapter: FileListAdapter
+        private set
 
     private val debouncedSearchRunnable = DebouncedRunnable(Handler(Looper.getMainLooper()), 300) {
         if (!isResumed || !viewModel.isSearchViewExpanded) {
@@ -531,7 +534,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         // SearchView.OnCloseListener.onClose() is not always called.
         menuBinding.searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-            override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
+            override fun onMenuItemActionExpand(item: MenuItem): Boolean = !openOtherSearch()
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 viewModel.isSearchViewExpanded = false
@@ -561,6 +564,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menuBinding.searchItem.expandActionView()
         }
     }
+
+    /** Returns true when another screen does the searching instead. */
+    protected open fun openOtherSearch(): Boolean = false
 
     private fun updateSearchHint() {
         if (!this::menuBinding.isInitialized) {
@@ -923,7 +929,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         EmptyStateStyle.apply(binding.emptyView as TextView, isSearching)
         if (category != null && !isSearching) {
-            (binding.emptyView as TextView).setText(R.string.category_files_empty)
+            (binding.emptyView as TextView).setText(category!!.emptyTextRes)
         }
         binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
         if (stateful is Success && !hasFiles) {
@@ -931,7 +937,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         if (files != null) {
             // Files found later may belong above the first ones.
-            val staysAtTop = isFileView && adapter.itemCount > 0 &&
+            val staysAtTop = (isFileView || category != null) && adapter.itemCount > 0 &&
                 !binding.recyclerView.canScrollVertically(-1)
             updateAdapterFileList()
             if (staysAtTop) {
@@ -1179,7 +1185,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun navigateTo(path: Path) {
         if (category != null) {
             // Folders and archives open in Files; Back returns here.
-            startActivitySafe(FileListActivity.createViewIntent(path))
+            val host = activity as? NavigationFragment.Listener
+            if (host != null) {
+                host.navigateTo(path)
+            } else {
+                startActivitySafe(FileListActivity.createViewIntent(path))
+            }
             return
         }
         // Home can open a folder before this screen has ever been laid out.
@@ -1480,11 +1491,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun confirmDeleteFiles(files: FileItemSet) {
-        ConfirmDeleteFilesDialogFragment.show(files, this)
+        ConfirmDeleteFilesDialogFragment.show(files, this, getDeleteNote(files))
     }
 
+    /** Said in addition when asking whether to delete [files]. */
+    protected open fun getDeleteNote(files: FileItemSet): String? = null
+
     override fun deleteFiles(files: FileItemSet) {
-        FileJobService.delete(makePathListForJob(files), requireContext())
+        FileJobService.delete(makeOutermostPathListForJob(files), requireContext())
         viewModel.selectFiles(files, false)
     }
 
@@ -1720,7 +1734,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             )
         } else {
             FileJobService.move(
-                makePathListForJob(pasteState.files), targetDirectory, requireContext()
+                makeOutermostPathListForJob(pasteState.files), targetDirectory, requireContext()
             )
         }
         viewModel.clearPasteState()
@@ -1728,6 +1742,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun makePathListForJob(files: FileItemSet): List<Path> =
         files.map { it.path }.sortedBy { it.toUri() }
+
+    /** Files inside a folder that is there too go along with it, and are gone by their turn. */
+    private fun makeOutermostPathListForJob(files: FileItemSet): List<Path> =
+        OutermostItems.of(makePathListForJob(files)) { it.parent }
 
     private fun onFileNameEllipsizeChanged(fileNameEllipsize: TextUtils.TruncateAt) {
         adapter.nameEllipsize = fileNameEllipsize

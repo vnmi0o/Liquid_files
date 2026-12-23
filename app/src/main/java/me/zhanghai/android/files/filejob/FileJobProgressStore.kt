@@ -33,6 +33,13 @@ object FileJobProgressStore {
     /** Oldest job first. */
     val liveData: LiveData<List<FileJobProgress>> = mutableLiveData
 
+    private val mutableFinishedJobs = MutableLiveData(0)
+
+    /** Changes whenever a job of any kind has ended. */
+    val finishedJobs: LiveData<Int> = mutableFinishedJobs
+
+    private var finishedJobCount = 0
+
     /** Called on the job's thread with what it has just put in its notification. */
     @Synchronized
     fun post(
@@ -64,6 +71,7 @@ object FileJobProgressStore {
         if (jobs.remove(id) != null) {
             publish()
         }
+        mutableFinishedJobs.postValue(++finishedJobCount)
     }
 
     /** The same cancellation as the notification's button. */
