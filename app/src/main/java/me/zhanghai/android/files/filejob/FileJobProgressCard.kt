@@ -23,6 +23,7 @@ import com.example.liquidglass.LiquidGlassView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.adaptive.GlassStyle
+import me.zhanghai.android.files.ui.RollingTextView
 import me.zhanghai.android.files.util.getDrawableByAttr
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -193,7 +194,10 @@ class FileJobProgressCard private constructor(
         view.layoutParams = params
     }
 
-    private fun newTextView(sizeSp: Float): TextView = TextView(context).apply {
+    private fun newTextView(
+        sizeSp: Float,
+        textView: TextView = TextView(context)
+    ): TextView = textView.apply {
         textSize = sizeSp
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -217,7 +221,8 @@ class FileJobProgressCard private constructor(
             trackCornerRadius = dp(2)
         }
 
-        private val detail = newTextView(DETAIL_SP).apply { alpha = 0.7f }
+        private val detail =
+            newTextView(DETAIL_SP, RollingTextView(context)).apply { alpha = 0.7f }
 
         private val cancelButton = ImageView(context).apply {
             setImageResource(R.drawable.close_icon_control_normal_24dp)
