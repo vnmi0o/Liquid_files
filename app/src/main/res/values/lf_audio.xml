@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_audio_pause">Pause</string>
+    <string name="lf_audio_position">Playback position</string>
+    <string name="lf_audio_position_format">%1$s of %2$s</string>
+    <string name="lf_audio_elapsed_format">%1$s elapsed</string>
+    <string name="lf_audio_remaining_format">%1$s remaining</string>
+    <string name="lf_audio_failed">This file could not be played</string>
+</resources>

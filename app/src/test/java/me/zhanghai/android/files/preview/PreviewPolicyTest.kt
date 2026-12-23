@@ -43,7 +43,7 @@ class PreviewPolicyTest {
         assertEquals(PreviewKind.PDF, PreviewPolicy.kind("application/pdf".asMimeType()))
         assertEquals(PreviewKind.VIDEO, PreviewPolicy.kind("video/mp4".asMimeType()))
         assertEquals(PreviewKind.TEXT, PreviewPolicy.kind("text/plain".asMimeType()))
-        assertEquals(PreviewKind.INFO, PreviewPolicy.kind("audio/mpeg".asMimeType()))
+        assertEquals(PreviewKind.AUDIO, PreviewPolicy.kind("audio/mpeg".asMimeType()))
         assertEquals(PreviewKind.INFO, PreviewPolicy.kind("application/zip".asMimeType()))
     }
 
