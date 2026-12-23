@@ -20,7 +20,9 @@ private const val ARCHIVE_ERRNO_MISC = -1
 fun ArchiveException.toFileSystemOrInterruptedIOException(file: Path): IOException =
     when {
         // See also ReadArchive.toArchiveException .
-        code == OsConstants.EINTR -> InterruptedIOException(message)
+        // libarchive's filters can put their own code over the interrupted read's.
+        code == OsConstants.EINTR || Thread.currentThread().isInterrupted ->
+            InterruptedIOException(message)
         // See also libarchive/archive_read_support_format_zip.c .
         code == ARCHIVE_ERRNO_MISC && (
             message == "Incorrect passphrase" || message == "Passphrase required for this entry"

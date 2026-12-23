@@ -1437,11 +1437,18 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         clipboardManager.copyText(path.toCopyablePath(), requireContext())
     }
 
-    private fun copyPaths(files: FileItemSet) {
-        clipboardManager.copyText(
-            files.joinToString("\n") { it.path.toCopyablePath() }, requireContext()
-        )
-    }
+    private fun copyPaths(files: FileItemSet): Boolean =
+        try {
+            clipboardManager.copyText(
+                files.joinToString("\n") { it.path.toCopyablePath() }, requireContext()
+            )
+            true
+        } catch (e: RuntimeException) {
+            // The clipboard goes over Binder, which holds about 1 MB.
+            e.printStackTrace()
+            showToast(R.string.lf_copy_paths_too_many)
+            false
+        }
 
     override fun showProperties(path: Path) {
         FolderProperties.show(path, this)
@@ -1633,8 +1640,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 true
             }
             R.id.action_copy_path -> {
-                copyPaths(viewModel.selectedFiles)
-                if (viewModel.pickOptions == null) {
+                if (copyPaths(viewModel.selectedFiles) && viewModel.pickOptions == null) {
                     viewModel.clearSelectedFiles()
                 }
                 true

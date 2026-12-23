@@ -14,4 +14,5 @@
     <string name="lf_pin_folder">Pin folder</string>
     <string name="lf_error_protected_folder">This folder is protected by the system and can\'t be opened.</string>
     <string name="lf_deselect_all">Deselect all</string>
+    <string name="lf_copy_paths_too_many">Too many paths to copy at once</string>
 </resources>
