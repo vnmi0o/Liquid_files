@@ -84,6 +84,8 @@ import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
 import me.zhanghai.android.files.fileproperties.LfPropertiesDialogFragment
 import me.zhanghai.android.files.fileproperties.FolderProperties
+import me.zhanghai.android.files.editcopy.ImageConvertDialogFragment
+import me.zhanghai.android.files.editcopy.PdfPasswordDialogFragment
 import me.zhanghai.android.files.filetools.FileTools
 import me.zhanghai.android.files.home.CategoryMenu
 import me.zhanghai.android.files.home.CategoryMonths
@@ -1623,6 +1625,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             menu.findItem(R.id.action_folder_color_selected).isVisible = areAllFilesDirectories
             val toolIds = FileTools.ids(files)
             FileTools.ITEMS.keys.forEach { menu.findItem(it).isVisible = it in toolIds }
+            menu.findItem(R.id.action_image_convert).isVisible =
+                ImageConvertDialogFragment.isApplicable(files)
         }
         shell.onSelectionChanged(
             overlayActionMode, files.size, useBar = pickOptions == null && !bottomActionMode.isActive,
@@ -1704,6 +1708,11 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             }
             in FileTools.ITEMS -> {
                 FileTools.open(item.itemId, viewModel.selectedFiles, requireContext())
+                viewModel.clearSelectedFiles()
+                true
+            }
+            R.id.action_image_convert -> {
+                ImageConvertDialogFragment.show(viewModel.selectedFiles.map { it.path }, this)
                 viewModel.clearSelectedFiles()
                 true
             }
@@ -2305,6 +2314,14 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
 
     override fun openFileTool(itemId: Int, file: FileItem) {
         FileTools.open(itemId, listOf(file), requireContext())
+    }
+
+    override fun convertImage(file: FileItem) {
+        ImageConvertDialogFragment.show(listOf(file.path), this)
+    }
+
+    override fun changePdfPassword(file: FileItem) {
+        PdfPasswordDialogFragment.show(file.path, this)
     }
 
     private fun scanToPdf() {

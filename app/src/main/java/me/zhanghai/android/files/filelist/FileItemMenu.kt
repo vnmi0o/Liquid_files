@@ -8,6 +8,8 @@ package me.zhanghai.android.files.filelist
 import android.view.Menu
 import android.view.MenuItem
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.editcopy.ImageConvertDialogFragment
+import me.zhanghai.android.files.editcopy.PdfPasswordDialogFragment
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.filetools.FileTools
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -57,7 +59,22 @@ object FileItemMenu {
         ids(
             file.attributes.isDirectory, file.path.fileSystem.isReadOnly, file.path.isArchivePath,
             file.isArchiveFile, isPicking, canSync && file.path.isLinuxPath
-        ) + if (isPicking) emptySet<Int>() else FileTools.ids(listOf(file))
+        ) + if (isPicking) {
+            emptySet()
+        } else {
+            FileTools.ids(listOf(file)) + editCopyIds(listOf(file))
+        }
+
+    /** The tools that save a changed copy beside the original. */
+    fun editCopyIds(files: Collection<FileItem>): Set<Int> =
+        buildSet {
+            if (ImageConvertDialogFragment.isApplicable(files)) {
+                add(R.id.action_image_convert)
+            }
+            if (PdfPasswordDialogFragment.isApplicable(files)) {
+                add(R.id.action_pdf_password)
+            }
+        }
 
     /** For [menu] inflated from R.menu.file_item. */
     fun prepare(menu: Menu, file: FileItem, isPicking: Boolean, canSync: Boolean) {
@@ -97,6 +114,8 @@ object FileItemMenu {
             R.id.action_create_shortcut -> listener.createShortcut(file)
             R.id.action_properties -> listener.showPropertiesDialog(file)
             in FileTools.ITEMS -> listener.openFileTool(itemId, file)
+            R.id.action_image_convert -> listener.convertImage(file)
+            R.id.action_pdf_password -> listener.changePdfPassword(file)
             else -> return false
         }
         return true

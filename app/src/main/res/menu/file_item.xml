@@ -48,6 +48,14 @@
         android:title="@string/file_tool_merge_pdfs" />
 
     <item
+        android:id="@+id/action_image_convert"
+        android:title="@string/edit_copy_image_title" />
+
+    <item
+        android:id="@+id/action_pdf_password"
+        android:title="@string/edit_copy_pdf_title" />
+
+    <item
         android:id="@+id/action_share"
         android:title="@string/share" />
 

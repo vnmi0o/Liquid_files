@@ -865,5 +865,7 @@ class FileListAdapter(
         val canSyncFolders: Boolean
         fun syncFolder(file: FileItem)
         fun openFileTool(itemId: Int, file: FileItem)
+        fun convertImage(file: FileItem)
+        fun changePdfPassword(file: FileItem)
     }
 }
