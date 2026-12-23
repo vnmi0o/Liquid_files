@@ -192,7 +192,10 @@ internal class AudioPreviewView(
         binding.audioErrorText.isVisible = state.hasError
         keepScreenOn = state.isPlaying
         if (state.isPlaying && isAttachedToWindow) {
-            postDelayed(tick, TICK_MILLIS)
+            postDelayed(
+                tick,
+                PlaybackTimes.tickDelayMillis(state.positionMillis.toLong(), TICK_MILLIS)
+            )
         }
     }
 

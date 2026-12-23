@@ -22,6 +22,10 @@ object PlaybackTimes {
         (durationMillis / 1000 - elapsedSeconds(positionMillis, durationMillis))
             .coerceAtLeast(0)
 
+    /** When to look again, so that the times change soon after their second does. */
+    fun tickDelayMillis(positionMillis: Long, maxMillis: Long): Long =
+        (1000 - positionMillis.coerceAtLeast(0) % 1000 + 15).coerceAtMost(maxMillis)
+
     fun format(seconds: Long, locale: Locale = Locale.getDefault()): String {
         val hours = seconds / 3600
         val minutes = seconds / 60 % 60
