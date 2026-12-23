@@ -8,7 +8,7 @@
 <resources>
     <string name="pref_key_folder_styles" translatable="false">key_folder_styles</string>
 
-    <string name="lf_folder_color">Folder color</string>
+    <string name="lf_folder_color">Customize folder</string>
     <string name="lf_folder_color_default">Default</string>
     <string name="lf_folder_color_red">Red</string>
     <string name="lf_folder_color_orange">Orange</string>

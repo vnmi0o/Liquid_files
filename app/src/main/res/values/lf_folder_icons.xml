@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_folder_icon_search">Search icons</string>
+    <string name="lf_folder_icon_none">No icon</string>
+    <string name="lf_folder_icon_no_match">No matching icons</string>
+    <string name="lf_folder_color_heading">Color</string>
+    <string name="lf_folder_icon_heading">Icon</string>
+    <string name="lf_shortcut_unsupported">This home screen does not accept shortcuts</string>
+
+    <string name="lf_folder_icon_star">Star</string>
+    <string name="lf_folder_icon_heart">Heart</string>
+    <string name="lf_folder_icon_bookmark">Bookmark</string>
+    <string name="lf_folder_icon_flag">Flag</string>
+    <string name="lf_folder_icon_home">Home</string>
+    <string name="lf_folder_icon_work">Work</string>
+    <string name="lf_folder_icon_school">School</string>
+    <string name="lf_folder_icon_book">Book</string>
+    <string name="lf_folder_icon_science">Science</string>
+    <string name="lf_folder_icon_idea">Idea</string>
+    <string name="lf_folder_icon_document">Document</string>
+    <string name="lf_folder_icon_pencil">Pencil</string>
+    <string name="lf_folder_icon_code">Code</string>
+    <string name="lf_folder_icon_archive">Archive</string>
+    <string name="lf_folder_icon_download">Download</string>
+    <string name="lf_folder_icon_cloud">Cloud</string>
+    <string name="lf_folder_icon_lock">Lock</string>
+    <string name="lf_folder_icon_key">Key</string>
+    <string name="lf_folder_icon_shield">Shield</string>
+    <string name="lf_folder_icon_person">Person</string>
+    <string name="lf_folder_icon_people">People</string>
+    <string name="lf_folder_icon_mail">Mail</string>
+    <string name="lf_folder_icon_chat">Chat</string>
+    <string name="lf_folder_icon_call">Call</string>
+    <string name="lf_folder_icon_smartphone">Smartphone</string>
+    <string name="lf_folder_icon_computer">Computer</string>
+    <string name="lf_folder_icon_apps">Apps</string>
+    <string name="lf_folder_icon_settings">Settings</string>
+    <string name="lf_folder_icon_tool">Tools</string>
+    <string name="lf_folder_icon_image">Pictures</string>
+    <string name="lf_folder_icon_camera">Camera</string>
+    <string name="lf_folder_icon_video">Video</string>
+    <string name="lf_folder_icon_movie">Movies</string>
+    <string name="lf_folder_icon_music">Music</string>
+    <string name="lf_folder_icon_headphones">Headphones</string>
+    <string name="lf_folder_icon_microphone">Microphone</string>
+    <string name="lf_folder_icon_game">Games</string>
+    <string name="lf_folder_icon_palette">Palette</string>
+    <string name="lf_folder_icon_brush">Brush</string>
+    <string name="lf_folder_icon_calendar">Calendar</string>
+    <string name="lf_folder_icon_clock">Clock</string>
+    <string name="lf_folder_icon_globe">Globe</string>
+    <string name="lf_folder_icon_pin">Place</string>
+    <string name="lf_folder_icon_plane">Plane</string>
+    <string name="lf_folder_icon_car">Car</string>
+    <string name="lf_folder_icon_bicycle">Bicycle</string>
+    <string name="lf_folder_icon_cart">Shopping</string>
+    <string name="lf_folder_icon_card">Card</string>
+    <string name="lf_folder_icon_receipt">Receipt</string>
+    <string name="lf_folder_icon_money">Money</string>
+    <string name="lf_folder_icon_bank">Bank</string>
+    <string name="lf_folder_icon_gift">Gift</string>
+    <string name="lf_folder_icon_cake">Cake</string>
+    <string name="lf_folder_icon_trophy">Trophy</string>
+    <string name="lf_folder_icon_restaurant">Food</string>
+    <string name="lf_folder_icon_coffee">Coffee</string>
+    <string name="lf_folder_icon_fitness">Fitness</string>
+    <string name="lf_folder_icon_health">Health</string>
+    <string name="lf_folder_icon_pets">Pets</string>
+    <string name="lf_folder_icon_leaf">Leaf</string>
+</resources>

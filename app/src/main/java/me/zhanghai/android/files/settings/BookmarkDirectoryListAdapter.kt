@@ -13,6 +13,7 @@ import me.zhanghai.android.files.compat.foregroundCompat
 import me.zhanghai.android.files.compat.isTransformedTouchPointInViewCompat
 import me.zhanghai.android.files.databinding.BookmarkDirectoryItemBinding
 import me.zhanghai.android.files.filelist.toUserFriendlyString
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.ui.SimpleAdapter
 import me.zhanghai.android.files.util.layoutInflater
@@ -39,6 +40,7 @@ class BookmarkDirectoryListAdapter(
         binding.root.setOnClickListener { listener.editBookmarkDirectory(bookmarkDirectory) }
         binding.nameText.text = bookmarkDirectory.name
         binding.pathText.text = bookmarkDirectory.path.toUserFriendlyString()
+        FolderStyles.applyGlyph(binding.iconImage, FolderStyles.key(bookmarkDirectory.path))
     }
 
     override fun onCheckCanStartDrag(holder: ViewHolder, position: Int, x: Int, y: Int): Boolean =

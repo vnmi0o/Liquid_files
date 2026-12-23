@@ -244,4 +244,11 @@
         <copyright>Copyright 2003 The Apache Software Foundation</copyright>
         <license>Apache Software License 2.0</license>
     </notice>
+
+    <notice>
+        <name>Material Design Icons</name>
+        <url>https://github.com/google/material-design-icons</url>
+        <copyright>Copyright Google LLC</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
 </notices>

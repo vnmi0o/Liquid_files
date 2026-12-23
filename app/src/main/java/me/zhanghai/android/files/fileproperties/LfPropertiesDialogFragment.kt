@@ -30,6 +30,7 @@ import me.zhanghai.android.files.filelist.getDisplayName
 import me.zhanghai.android.files.filelist.getMimeTypeName
 import me.zhanghai.android.files.filelist.supportsThumbnail
 import me.zhanghai.android.files.filelist.toCopyablePath
+import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
@@ -82,6 +83,11 @@ class LfPropertiesDialogFragment : AppCompatDialogFragment() {
             CategoryColors.colorForMime(context, file.mimeType.value)
                 ?: context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
         )
+        if (file.attributes.isDirectory) {
+            // The same folder, with the same colour and icon, as in the list.
+            icon.setImageResource(R.drawable.file_directory_thumbnail)
+            FolderStyles.applyTo(icon, file.path)
+        }
         view.findViewById<View>(R.id.propertiesTile).clipToOutline = true
         if (!file.attributes.isDirectory && file.supportsThumbnail) {
             view.findViewById<ImageView>(R.id.propertiesThumbnail)

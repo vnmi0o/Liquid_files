@@ -13,12 +13,16 @@ data class FolderStyle(val attributes: Map<String, String>) {
     val color: String?
         get() = attributes[COLOR]
 
+    val icon: String?
+        get() = attributes[ICON]
+
     /** This style with [name] set to [value], or without it when [value] is null. */
     fun with(name: String, value: String?): FolderStyle =
         FolderStyle(if (value != null) attributes + (name to value) else attributes - name)
 
     companion object {
         const val COLOR = "color"
+        const val ICON = "icon"
 
         val NONE = FolderStyle(emptyMap())
     }

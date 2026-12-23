@@ -24,14 +24,18 @@ abstract class NavigationItem {
 
     fun getTileIcon(context: Context): Drawable {
         val iconRes = iconRes!!
+        val folderPath = folderPath
         return IconTileDrawable(
-            context, context.getDrawableCompat(iconRes),
+            context,
+            context.getDrawableCompat(
+                folderPath?.let { FolderStyles.iconOf(it) }?.iconRes ?: iconRes
+            ),
             folderPath?.let { FolderStyles.colorOf(it) }?.argb
                 ?: context.getColorCompat(NavigationIconColors.colorRes(iconRes))
         )
     }
 
-    /** The folder this row stands for, so that it can take the colour chosen for it. */
+    /** The folder this row stands for, so that it can take the colour and icon chosen for it. */
     open val folderPath: Path?
         get() = null
 
