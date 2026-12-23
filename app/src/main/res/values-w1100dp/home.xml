@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<resources>
-    <!-- Side by side, the files column starts level with the storage card. -->
-    <dimen name="home_side_label_top">0dp</dimen>
-</resources>

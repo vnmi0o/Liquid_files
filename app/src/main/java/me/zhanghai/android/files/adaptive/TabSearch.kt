@@ -44,6 +44,9 @@ object TabSearch {
         root.addView(
             screen, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         )
+        TabSidebarButton.setUp(
+            fragment, appBar.findViewById(R.id.tabSidebarToolbar), appBar, screen
+        )
         val toolbar = appBar.findViewById<Toolbar>(R.id.tabToolbar)
         toolbar.inflateMenu(R.menu.tab_search)
         toolbar.setOnMenuItemClickListener {

@@ -12,12 +12,13 @@ import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -39,11 +40,11 @@ import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.home.CategoryFilesActivity
 import me.zhanghai.android.files.home.HomeViewModel
 import me.zhanghai.android.files.home.SegmentedBarView
-import me.zhanghai.android.files.home.SpringNumber
 import me.zhanghai.android.files.home.StorageCategory
 import me.zhanghai.android.files.home.StorageMath
 import me.zhanghai.android.files.home.StorageRingView
 import me.zhanghai.android.files.home.StorageSnapshot
+import me.zhanghai.android.files.home.TileGridLayout
 import me.zhanghai.android.files.home.loadMediaThumbnail
 import me.zhanghai.android.files.navigation.NavigationFragment
 import me.zhanghai.android.files.navigation.NavigationIconColors
@@ -66,10 +67,13 @@ class HomeFragment : Fragment() {
     private lateinit var updatedText: TextView
     private lateinit var categories: ViewGroup
     private lateinit var manage: LinearLayout
+    private lateinit var legend: TextView
     private var segments: SegmentedBarView? = null
     private var locations: LinearLayout? = null
     private var largestList: LinearLayout? = null
     private var recentList: LinearLayout? = null
+    private var shortcutsSection: View? = null
+    private var shortcuts: TileGridLayout? = null
 
     // What is already on screen, so that coming back to Home does not inflate it all again.
     private val categoryRows = mutableMapOf<StorageCategory, View>()
@@ -80,20 +84,6 @@ class HomeFragment : Fragment() {
 
     private var snapshot: StorageSnapshot? = null
     private var refreshing = false
-
-    // Stops once the text can no longer change, instead of redrawing it for seconds afterwards.
-    private val freeSpring = SpringNumber(stiffness = 90f, minimumVisibleChange = 5e6f) { bytes ->
-        if (view != null) {
-            freeText.text = getString(
-                R.string.home_free, bytes.toLong().asFileSize().formatHumanReadable(requireContext())
-            )
-        }
-    }
-    private val percentSpring = SpringNumber(stiffness = 140f, damping = 0.8f) { percent ->
-        if (view != null) {
-            ring.setCenterText("${percent.toInt().coerceIn(0, 100)}%")
-        }
-    }
 
     private val host: NavigationFragment.Listener
         get() = requireActivity() as NavigationFragment.Listener
@@ -132,10 +122,16 @@ class HomeFragment : Fragment() {
         updatedText = view.findViewById(R.id.homeUpdated)
         categories = view.findViewById(R.id.homeCategories)
         manage = view.findViewById(R.id.homeManage)
+        legend = view.findViewById(R.id.homeLegend)
         segments = view.findViewById(R.id.homeSegments)
         locations = view.findViewById(R.id.homeLocations)
         largestList = view.findViewById(R.id.homeLargest)
         recentList = view.findViewById(R.id.homeRecent)
+        shortcutsSection = view.findViewById(R.id.homeShortcutsSection)
+        shortcuts = view.findViewById<TileGridLayout>(R.id.homeShortcuts)?.apply {
+            minCellWidthDp = SHORTCUT_MIN_WIDTH_DP
+            fillsLastRow = false
+        }
         categoryRows.clear()
         locationSubtitles.clear()
         boundLargest = null
@@ -166,6 +162,9 @@ class HomeFragment : Fragment() {
         if (locations != null) {
             NavigationItemListLiveData.observe(viewLifecycleOwner) { bindLocations(it) }
         }
+        if (shortcuts != null) {
+            NavigationItemListLiveData.observe(viewLifecycleOwner) { bindShortcuts(it) }
+        }
         if (largestList != null) {
             viewModel.largest.observe(viewLifecycleOwner) { bindLargest(it) }
             viewModel.recent.observe(viewLifecycleOwner) { bindRecent(it) }
@@ -181,6 +180,16 @@ class HomeFragment : Fragment() {
         viewModel.refreshTrashSize()
     }
 
+    // Switching to this tab only shows the view again, so the storage fills up anew here.
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+
+        if (!hidden && view != null) {
+            ring.replay()
+            segments?.replay()
+        }
+    }
+
     private fun bindStorage() {
         val snapshot = snapshot
         if (snapshot == null) {
@@ -190,17 +199,16 @@ class HomeFragment : Fragment() {
         val context = requireContext()
         val free = snapshot.freeBytes.asFileSize().formatHumanReadable(context)
         val total = snapshot.totalBytes.asFileSize().formatHumanReadable(context)
-        // The headline numbers glide up to their values on a spring instead of just appearing.
-        freeSpring.animateTo(snapshot.freeBytes.toFloat())
-        percentSpring.animateTo(snapshot.freePercent.toFloat())
+        freeText.text = getString(R.string.home_free, free)
         totalText.text = getString(R.string.home_of_total, total)
         val order = StorageCategory.values()
         val bytes = order.map { snapshot.categoryBytes[it] ?: 0L }
         val fractions =
             bytes.map { if (snapshot.totalBytes > 0) it.toDouble() / snapshot.totalBytes else 0.0 }
         val colors = order.map { colorOf(it) }.toIntArray()
-        ring.setData(fractions, colors, "${snapshot.freePercent}%", getString(R.string.home_ring_free))
+        ring.setData(fractions, colors, snapshot.freePercent, getString(R.string.home_ring_free))
         segments?.setData(fractions, colors)
+        legend.text = legendOf(order.filter { bytes[it.ordinal] > 0 })
         ring.contentDescription =
             getString(R.string.home_ring_description, snapshot.freePercent, free, total)
         val largest = bytes.maxOrNull() ?: 0L
@@ -215,6 +223,14 @@ class HomeFragment : Fragment() {
                 size.asFileSize().formatHumanReadable(context)
             row.findViewById<CategoryBarView>(R.id.categoryBar)
                 .setBar(StorageMath.relativeToLargest(size, largest), colorOf(category))
+            // Only the wide tiles have room for it.
+            row.findViewById<TextView>(R.id.categoryCount)?.apply {
+                val count = snapshot.categoryCounts[category]
+                isVisible = count != null
+                if (count != null) {
+                    text = resources.getQuantityString(R.plurals.lf_home_items, count, count)
+                }
+            }
         }
         // The free space under each location moves with these numbers.
         for ((item, view) in locationSubtitles) {
@@ -223,17 +239,22 @@ class HomeFragment : Fragment() {
         bindUpdated()
     }
 
+    /** A dot in each category's colour before its name, wrapping as ordinary text. */
+    private fun legendOf(categories: List<StorageCategory>): CharSequence =
+        buildSpannedString {
+            for (category in categories) {
+                if (isNotEmpty()) {
+                    append("   ")
+                }
+                color(colorOf(category)) { append('\u25CF') }
+                // Non-breaking, so that a dot and its name stay on one line.
+                append('\u00A0').append(getString(nameOf(category)).replace(' ', '\u00A0'))
+            }
+        }
+
     private fun buildCategoryRows(shown: List<StorageCategory>) {
         categories.removeAllViews()
         categoryRows.clear()
-        (categories as? GridLayout)?.let {
-            // Large text needs wider tiles.
-            it.columnCount = if (resources.configuration.fontScale >= LARGE_FONT_SCALE) {
-                2
-            } else {
-                resources.getInteger(R.integer.home_category_columns)
-            }
-        }
         val inflater = LayoutInflater.from(requireContext())
         for (category in shown) {
             val row = inflater.inflate(R.layout.home_category_item, categories, false)
@@ -361,6 +382,31 @@ class HomeFragment : Fragment() {
         }
     }
 
+    private fun bindShortcuts(items: List<NavigationItem?>) {
+        val shortcuts = shortcuts ?: return
+        shortcuts.removeAllViews()
+        val context = requireContext()
+        val inflater = LayoutInflater.from(context)
+        for (item in items) {
+            if (item == null) {
+                break
+            }
+            // Only the rows of Favorites and Pinned can be reordered, so only they have a key.
+            if (item.orderKey == null) {
+                continue
+            }
+            val tile = inflater.inflate(R.layout.lf_home_shortcut, shortcuts, false)
+            tile.clipToOutline = true
+            tile.findViewById<ImageView>(R.id.shortcutIcon)
+                .setImageDrawable(item.getTileIcon(context))
+            tile.findViewById<TextView>(R.id.shortcutName).text = item.getTitle(context)
+            tile.setOnClickListener { item.onClick(itemListener) }
+            tile.setOnLongClickListener { item.onLongClick(itemListener) }
+            shortcuts.addView(tile)
+        }
+        shortcutsSection?.isVisible = shortcuts.childCount > 0
+    }
+
     private fun bindLargest(files: List<LargeFile>) {
         val container = largestList ?: return
         if (files == boundLargest) {
@@ -484,7 +530,7 @@ class HomeFragment : Fragment() {
         }
 
     private companion object {
-        const val LARGE_FONT_SCALE = 1.3f
+        const val SHORTCUT_MIN_WIDTH_DP = 168f
         const val ENTRANCE_MILLIS = 300L
     }
 }

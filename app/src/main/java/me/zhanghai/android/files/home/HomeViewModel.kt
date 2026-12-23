@@ -92,8 +92,8 @@ class HomeViewModel : ViewModel() {
 
     companion object {
         const val CACHE_NAME = "home_storage_cache"
-        private const val RECENT_COUNT = 5
-        private const val LARGEST_COUNT = 5
+        private const val RECENT_COUNT = 8
+        private const val LARGEST_COUNT = 8
         private const val CACHE_KEY = "snapshot"
     }
 }

@@ -12,6 +12,8 @@
     <string name="lf_sidebar_reorder">Reorder %1$s</string>
     <string name="lf_sidebar_move_up">Move up</string>
     <string name="lf_sidebar_move_down">Move down</string>
+    <string name="lf_sidebar_reset">Reset order</string>
     <string name="lf_sidebar_arrange_title">Arrange sidebar and Home</string>
     <string name="lf_sidebar_arrange_summary">Order of favorites, pinned folders and sections</string>
+    <string name="pref_key_lf_sidebar_visible" translatable="false">key_lf_sidebar_visible</string>
 </resources>

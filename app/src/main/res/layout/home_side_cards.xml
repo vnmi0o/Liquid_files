@@ -5,66 +5,76 @@
   ~ All Rights Reserved.
   -->
 
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+<!-- Two columns of HomeColumnsLayout, which stacks them when there is no room for both. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <TextView
-        style="@style/HomeSectionLabel"
-        android:layout_marginTop="@dimen/home_side_label_top"
-        android:text="@string/home_largest" />
-
-    <LinearLayout
-        android:id="@+id/homeLargest"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/home_card_background"
-        android:orientation="vertical"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp" />
-
-    <!--
-      ~ No baseline alignment and no negative margins here: with both, a large or wrapped label was
-      ~ pushed up into the card above.
-      -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:baselineAligned="false"
-        android:gravity="bottom"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
         <TextView
             style="@style/HomeSectionLabel"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:text="@string/home_recent" />
+            android:layout_marginTop="0dp"
+            android:text="@string/home_largest" />
 
-        <TextView
-            android:id="@+id/homeRecentSeeAll"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/homeLargest"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?selectableItemBackground"
-            android:stateListAnimator="@animator/press_scale"
-            android:minWidth="48dp"
-            android:minHeight="48dp"
-            android:gravity="bottom|center_horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="4dp"
-            android:paddingBottom="6dp"
-            android:text="@string/home_see_all"
-            android:textColor="@color/ios_label_secondary"
-            android:textSize="13sp" />
+            android:background="@drawable/home_card_background"
+            android:orientation="vertical"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp" />
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/homeRecent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/home_card_background"
-        android:orientation="vertical"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp" />
-</LinearLayout>
+        android:orientation="vertical">
+
+        <!--
+          ~ No baseline alignment and no negative margins here: with both, a large or wrapped label
+          ~ was pushed up into the card above.
+          -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/HomeSectionLabel"
+                android:layout_width="0dp"
+                android:layout_marginTop="0dp"
+                android:layout_weight="1"
+                android:text="@string/home_recent" />
+
+            <TextView
+                android:id="@+id/homeRecentSeeAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?selectableItemBackground"
+                android:stateListAnimator="@animator/press_scale"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:gravity="bottom|center_horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="6dp"
+                android:text="@string/home_see_all"
+                android:textColor="@color/ios_label_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/homeRecent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/home_card_background"
+            android:orientation="vertical"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp" />
+    </LinearLayout>
+</merge>

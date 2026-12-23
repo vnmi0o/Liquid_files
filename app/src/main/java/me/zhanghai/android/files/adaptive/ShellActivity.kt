@@ -139,6 +139,8 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         if (savedInstanceState != null) {
             selectedTabId = savedInstanceState.getInt(STATE_TAB, R.id.shellTabFiles)
             sidebarVisible = savedInstanceState.getBoolean(STATE_SIDEBAR_VISIBLE, true)
+        } else {
+            sidebarVisible = SidebarVisibility.isVisible
         }
 
         val fragmentManager = supportFragmentManager
@@ -358,6 +360,7 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
             return
         }
         sidebarVisible = !sidebarVisible
+        SidebarVisibility.isVisible = sidebarVisible
         applySidebarVisibility(animate = true)
     }
 

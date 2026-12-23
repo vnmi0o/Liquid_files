@@ -46,13 +46,13 @@ object GlassStyle {
         !isEnabled || GlassAccessibility.prefersReducedTransparency(context)
 
     /** The fill of a solid surface: the usual neutral, tinted with the theme colour. */
-    fun solidColor(view: View): Int {
-        val night = isNight(view)
-        return ColorUtils.blendARGB(
-            if (night) 0xFF2A2A2E.toInt() else 0xFFF8F8FA.toInt(), themeColor(view),
-            if (night) 0.14f else 0.08f
+    fun solidColor(view: View): Int =
+        ColorUtils.blendARGB(
+            neutralColor(view), themeColor(view), if (isNight(view)) 0.14f else 0.08f
         )
-    }
+
+    private fun neutralColor(view: View): Int =
+        if (isNight(view)) 0xFF2A2A2E.toInt() else 0xFFF8F8FA.toInt()
 
     private fun themeColor(view: View): Int =
         view.context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
@@ -260,8 +260,9 @@ object GlassStyle {
             droplet.glassTint = if (isNight(bar)) 0x1AFFFFFF else 0x1A000000
             if (isSolid(bar.context)) {
                 applySolid(droplet)
+                // Neutral, not the theme colour, like the sidebar's selected row.
                 paintOpaque(
-                    droplet, ColorUtils.blendARGB(solidColor(bar), themeColor(bar), 0.24f)
+                    droplet, ColorUtils.blendARGB(neutralColor(bar), glyphColor(bar), 0.12f)
                 )
                 // Behind the icons and labels, which an opaque lens would otherwise cover.
                 val params = droplet.layoutParams

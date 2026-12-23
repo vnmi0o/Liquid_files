@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <color name="lf_storage_card_top">#FF29292D</color>
+    <color name="lf_storage_card_bottom">#FF19191B</color>
+    <color name="lf_storage_card_edge">#1FFFFFFF</color>
+    <color name="lf_ring_light">#47FFFFFF</color>
+    <color name="lf_ring_shade">#4D000000</color>
+    <color name="lf_ring_shadow">#80000000</color>
+    <color name="lf_ring_groove">#80000000</color>
+    <color name="lf_ring_rim">#1AFFFFFF</color>
+</resources>

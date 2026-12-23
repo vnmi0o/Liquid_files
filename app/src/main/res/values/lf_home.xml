@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="lf_home_shortcuts">Favorites and pinned</string>
+    <plurals name="lf_home_items">
+        <item quantity="one">%,d item</item>
+        <item quantity="other">%,d items</item>
+    </plurals>
+    <color name="lf_storage_card_top">#FFFFFFFF</color>
+    <color name="lf_storage_card_bottom">#FFF8F8FB</color>
+    <color name="lf_storage_card_edge">#0D000000</color>
+    <dimen name="lf_storage_card_elevation">6dp</dimen>
+    <!-- The ring's and bar's depth, laid over the category colours and the track. -->
+    <color name="lf_ring_light">#59FFFFFF</color>
+    <color name="lf_ring_shade">#2E000000</color>
+    <color name="lf_ring_shadow">#38000000</color>
+    <color name="lf_ring_groove">#1F000000</color>
+    <color name="lf_ring_rim">#99FFFFFF</color>
+</resources>
