@@ -11,6 +11,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 import java.nio.ByteBuffer
+import java.nio.channels.ClosedByInterruptException
 import java.nio.charset.Charset
 import java.time.Instant
 import java8.nio.channels.SeekableByteChannel
@@ -134,7 +135,9 @@ class ReadArchive : Closeable {
 
     private fun IOException.toArchiveException(message: String): ArchiveException =
         when (this) {
-            is InterruptedIOException -> ArchiveException(OsConstants.EINTR, message, this)
+            // Cancelling a job closes the channel under a read with the latter.
+            is InterruptedIOException, is ClosedByInterruptException ->
+                ArchiveException(OsConstants.EINTR, message, this)
             else -> ArchiveException(Archive.ERRNO_FATAL, message, this)
         }
 

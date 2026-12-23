@@ -301,6 +301,11 @@ private fun FileJob.scanPath(
     postScanNotification(scanInfo, notificationTitleRes)
 }
 
+private fun FileJob.postPreparingNotification(file: Path) {
+    val title = getString(R.string.lf_job_progress_preparing, getFileName(file))
+    postNotification(title, null, null, null, 0, 0, true, true)
+}
+
 private fun FileJob.postScanNotification(scanInfo: ScanInfo, @PluralsRes titleRes: Int) {
     if (!scanInfo.shouldPostNotification()) {
         return
@@ -736,6 +741,10 @@ class CopyFileJob(private val sources: List<Path>, private val targetDirectory: 
     @Throws(IOException::class)
     override fun run() {
         val isExtract = sources.all { it.isArchivePath }
+        if (isExtract) {
+            // Listing a large compressed archive takes long, before there is anything to count.
+            sources.firstOrNull()?.let { postPreparingNotification(it.archiveFile) }
+        }
         val scanInfo = scan(
             sources, if (isExtract) {
                 R.plurals.file_job_extract_scan_notification_title_format

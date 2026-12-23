@@ -910,9 +910,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             }
             FileKeyAction.COPY_PATH ->
                 if (hasTargets) {
-                    clipboardManager.copyText(
-                        targets.joinToString("\n") { it.path.toCopyablePath() }, requireContext()
-                    )
+                    copyPaths(targets)
                 } else {
                     copyPath(currentPath)
                 }
@@ -1439,6 +1437,12 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         clipboardManager.copyText(path.toCopyablePath(), requireContext())
     }
 
+    private fun copyPaths(files: FileItemSet) {
+        clipboardManager.copyText(
+            files.joinToString("\n") { it.path.toCopyablePath() }, requireContext()
+        )
+    }
+
     override fun showProperties(path: Path) {
         FolderProperties.show(path, this)
     }
@@ -1626,6 +1630,13 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
             }
             R.id.action_share -> {
                 shareFiles(viewModel.selectedFiles)
+                true
+            }
+            R.id.action_copy_path -> {
+                copyPaths(viewModel.selectedFiles)
+                if (viewModel.pickOptions == null) {
+                    viewModel.clearSelectedFiles()
+                }
                 true
             }
             R.id.action_pin_selected -> {

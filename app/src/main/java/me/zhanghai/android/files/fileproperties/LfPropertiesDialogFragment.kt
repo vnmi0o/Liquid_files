@@ -93,7 +93,12 @@ class LfPropertiesDialogFragment : AppCompatDialogFragment() {
 
         val path = file.path.toCopyablePath()
         row(rows, R.string.lf_properties_where).apply {
-            text = path.substringBeforeLast('/').ifEmpty { "/" }
+            // A content URI has no parent folder to cut it down to.
+            text = if (path.startsWith("content:")) {
+                path
+            } else {
+                path.substringBeforeLast('/').ifEmpty { "/" }
+            }
             (parent as View).setOnClickListener { copy(path) }
         }
         val size = row(rows, R.string.file_properties_basic_size)

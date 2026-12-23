@@ -14,22 +14,35 @@ import me.zhanghai.android.files.compat.DocumentsContractCompat
 import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.content.resolver.ResolverException
 import me.zhanghai.android.files.provider.document.isDocumentPath
 import me.zhanghai.android.files.provider.document.resolver.DocumentResolver
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 
 /**
- * The path as other apps take it. Network storage has no such path and gives a URI; for a file in
- * an archive only the part up to the archive exists for others.
+ * The path as other apps take it. Network storage and most document providers have no such path
+ * and give a URI; for a file in an archive only the part up to the archive exists for others.
  */
 fun Path.toCopyablePath(): String =
     when {
         isLinuxPath -> toFile().path
         isArchivePath -> CopyPaths.inArchive(archiveFile.toCopyablePath(), toString())
-        isDocumentPath ->
-            documentTreePath((this as DocumentResolver.Path).treeUri, toString())
+        isDocumentPath -> {
+            val document = this as DocumentResolver.Path
+            documentTreePath(document.treeUri, toString())
+                ?: documentUri(document)
                 ?: toUri().toString()
+        }
         else -> toUri().toString()
+    }
+
+/** Android's own content URI; [Path.toUri] gives one that only this app understands. */
+private fun documentUri(path: DocumentResolver.Path): String? =
+    try {
+        DocumentResolver.getDocumentUri(path).toString()
+    } catch (e: ResolverException) {
+        e.printStackTrace()
+        null
     }
 
 private fun documentTreePath(treeUri: Uri, path: String): String? {

@@ -259,7 +259,9 @@ class FileJobProgressCard private constructor(
             detail.text = if (job.isCancelling) {
                 context.getString(R.string.lf_job_progress_cancelling)
             } else {
-                job.detail
+                FileJobProgressText.detail(
+                    job.fraction, job.detail, context.resources.configuration.locales[0]
+                )
             }
             detail.visibility = if (detail.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             cancelButton.isEnabled = !job.isCancelling
