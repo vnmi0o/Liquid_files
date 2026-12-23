@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.sync.SyncRequests
 
 /** A top-level screen (Home, Files, Recents) listed at the top of the sidebar. */
 class DestinationItem(
@@ -23,6 +24,15 @@ class DestinationItem(
         get() = destinationId == R.id.shellTabFiles
 
     override fun getTitle(context: Context): String = context.getString(titleRes)
+
+    override fun getSubtitle(context: Context): String? {
+        val requests = SyncRequests.count.value ?: 0
+        return if (destinationId == R.id.shellTabSync && requests > 0) {
+            context.resources.getQuantityString(R.plurals.sync_requests_waiting, requests, requests)
+        } else {
+            null
+        }
+    }
 
     override fun isChecked(listener: Listener): Boolean =
         listener.selectedDestinationId == destinationId

@@ -25,7 +25,9 @@ data class SyncFolderStatus(
     val needBytes: Long,
     val failedItems: Int,
     /** Also counts deletions, folders and empty files, which need no bytes. */
-    val needItems: Long = 0
+    val needItems: Long = 0,
+    /** Why the folder as a whole does not work. */
+    val error: String = ""
 )
 
 data class SyncDevice(
@@ -46,6 +48,11 @@ data class SyncPendingFolder(
     val deviceId: String,
     val receiveEncrypted: Boolean
 )
+
+data class SyncItemError(val path: String, val error: String)
+
+/** Something that was ignored; without a [folderId] it is the device itself. */
+data class SyncIgnoredRequest(val deviceId: String, val folderId: String?, val name: String)
 
 data class SyncOverview(
     val myId: String,
@@ -102,8 +109,9 @@ object SyncParser {
             status.optString("state"),
             status.optLong("globalBytes"),
             status.optLong("needBytes"),
-            status.optInt("pullErrors"),
-            status.optLong("needTotalItems")
+            if (status.has("errors")) status.optInt("errors") else status.optInt("pullErrors"),
+            status.optLong("needTotalItems"),
+            status.optString("error")
         )
     }
 

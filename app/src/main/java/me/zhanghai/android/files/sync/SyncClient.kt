@@ -7,6 +7,7 @@ package me.zhanghai.android.files.sync
 
 import android.annotation.SuppressLint
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -17,6 +18,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.time.Instant
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
@@ -121,28 +123,74 @@ class SyncClient(config: SyncConfig) {
 
     private fun myId(): String = JSONObject(get("system/status")).getString("myID")
 
-    fun overview(): SyncOverview {
-        val myId = myId()
-        val folders = SyncParser.folders(get("config/folders"))
-        val statuses = folders.filterNot { it.paused }.mapNotNull {
-            try {
-                it.id to SyncParser.folderStatus(get("db/status?folder=${encode(it.id)}"))
-            } catch (e: SyncException) {
-                // The folder may have just gone; the rest can still be shown.
-                if (e.kind != SyncException.Kind.FAILED) {
-                    throw e
-                }
-                null
-            }
+    /**
+     * Reads what [update] asks for and takes the rest from [previous]; everything without them.
+     * db/status is costly, so a folder is only asked for if nothing is known about it.
+     */
+    fun overview(previous: SyncOverview? = null, update: SyncUpdate? = null): SyncOverview {
+        val old = if (update != null) previous else null
+        val myId = old?.myId ?: myId()
+        val config = old == null || update!!.config
+        val folders = if (config) SyncParser.folders(get("config/folders")) else old!!.folders
+        val statuses = folders.filterNot { it.paused }.mapNotNull { folder ->
+            val known = if (old == null) null else update!!.statuses[folder.id]
+                ?.takeIf { folder.id !in update.stale }
+            (known ?: folderStatus(folder.id))?.let { folder.id to it }
         }.toMap()
+        val devices = if (config || update!!.connections) {
+            SyncParser.devices(get("config/devices"), get("system/connections"), myId)
+        } else {
+            old!!.devices
+        }
+        val pending = config || update!!.pending
         return SyncOverview(
             myId,
             folders,
             statuses,
-            SyncParser.devices(get("config/devices"), get("system/connections"), myId),
-            SyncParser.pendingDevices(get("cluster/pending/devices")),
-            SyncParser.pendingFolders(get("cluster/pending/folders"))
+            devices,
+            if (pending) pendingDevices() else old!!.pendingDevices,
+            if (pending) pendingFolders() else old!!.pendingFolders
         )
+    }
+
+    private fun folderStatus(id: String): SyncFolderStatus? =
+        try {
+            SyncParser.folderStatus(get("db/status?folder=${encode(id)}"))
+        } catch (e: SyncException) {
+            // The folder may have just gone; the rest can still be shown.
+            if (e.kind != SyncException.Kind.FAILED) {
+                throw e
+            }
+            null
+        }
+
+    private fun pendingDevices() = SyncParser.pendingDevices(get("cluster/pending/devices"))
+
+    private fun pendingFolders() = SyncParser.pendingFolders(get("cluster/pending/folders"))
+
+    fun pendingCount(): Int = pendingDevices().size + pendingFolders().size
+
+    /** Changes when Syncthing restarts, and with it the numbering of its events. */
+    fun startTime(): String = JSONObject(get("system/status")).optString("startTime")
+
+    /** Blocks until something happens after [since], for [timeoutSeconds] at the most. */
+    fun events(since: Long, timeoutSeconds: Int, limit: Int = 0): List<SyncEvent> =
+        SyncEvents.read(
+            request(
+                "GET",
+                "events?events=${SyncEvents.TYPES}&since=$since&timeout=$timeoutSeconds" +
+                    if (limit > 0) "&limit=$limit" else "",
+                readTimeout = timeoutSeconds * 1000 + READ_TIMEOUT_MILLIS
+            )
+        )
+
+    fun folderErrors(id: String): List<SyncItemError> {
+        val errors = JSONObject(get("folder/errors?folder=${encode(id)}&page=1&perpage=20"))
+            .optJSONArray("errors") ?: return emptyList()
+        return List(errors.length()) {
+            val error = errors.getJSONObject(it)
+            SyncItemError(error.optString("path"), error.optString("error"))
+        }
     }
 
     fun setFolderPaused(id: String, paused: Boolean) {
@@ -215,15 +263,94 @@ class SyncClient(config: SyncConfig) {
         send("PATCH", path, JSONObject().put("devices", SyncParser.sharedDevices(folder, deviceIds)))
     }
 
-    fun ignoreDevice(id: String) {
-        request("DELETE", "cluster/pending/devices?device=${encode(id)}")
+    /**
+     * Adds to Syncthing's ignored devices, which only the whole configuration can change. It holds
+     * secrets, so an answer about it is not passed on: [failure] is said instead.
+     */
+    fun ignoreDevice(id: String, name: String, failure: String) {
+        changeConfig(failure) {
+            SyncIgnoreLists.addDevice(it, id, name, Instant.now().toString())
+        }
+        forgetPending("devices?device=${encode(id)}")
     }
 
-    fun ignoreFolder(folderId: String, deviceId: String) {
-        request(
-            "DELETE",
-            "cluster/pending/folders?folder=${encode(folderId)}&device=${encode(deviceId)}"
+    fun ignoreFolder(folderId: String, label: String, deviceId: String) {
+        val path = "config/devices/${encode(deviceId)}"
+        val folders = SyncIgnoreLists.addFolder(
+            get(path), folderId, label, Instant.now().toString()
         )
+        if (folders != null) {
+            send("PATCH", path, JSONObject().put("ignoredFolders", folders))
+        }
+        forgetPending("folders?folder=${encode(folderId)}&device=${encode(deviceId)}")
+    }
+
+    /** The configuration holds secrets, and a parser's message can quote all of its input. */
+    private fun <T> parseConfig(failure: String, parse: () -> T): T =
+        try {
+            parse()
+        } catch (e: JSONException) {
+            throw SyncException(SyncException.Kind.FAILED, failure)
+        }
+
+    fun ignored(failure: String): List<SyncIgnoredRequest> {
+        val config = get("config")
+        return parseConfig(failure) { ignored(config) }
+    }
+
+    private fun ignored(config: String): List<SyncIgnoredRequest> {
+        val devices = SyncIgnoreLists.devices(config).map {
+            val id = it.getString("deviceID")
+            SyncIgnoredRequest(id, null, it.optString("name").ifEmpty { SyncParser.shortId(id) })
+        }
+        val peers = JSONObject(config).getJSONArray("devices")
+        return devices + (0 until peers.length()).flatMap { index ->
+            val device = peers.getJSONObject(index)
+            SyncIgnoreLists.folders(device.toString()).map {
+                SyncIgnoredRequest(
+                    device.getString("deviceID"), it.getString("id"),
+                    it.optString("label").ifEmpty { it.getString("id") }
+                )
+            }
+        }
+    }
+
+    fun stopIgnoring(ignored: SyncIgnoredRequest, failure: String) {
+        val folderId = ignored.folderId
+        if (folderId == null) {
+            changeConfig(failure) { SyncIgnoreLists.removeDevice(it, ignored.deviceId) }
+        } else {
+            val path = "config/devices/${encode(ignored.deviceId)}"
+            val folders = SyncIgnoreLists.removeFolder(get(path), folderId)
+            send("PATCH", path, JSONObject().put("ignoredFolders", folders))
+        }
+    }
+
+    private fun changeConfig(failure: String, change: (JSONObject) -> Boolean) {
+        val text = get("config")
+        val config = parseConfig(failure) { JSONObject(text) }
+        if (!parseConfig(failure) { change(config) }) {
+            return
+        }
+        try {
+            send("PUT", "config", config)
+        } catch (e: SyncException) {
+            if (e.kind != SyncException.Kind.FAILED) {
+                throw e
+            }
+            throw SyncException(SyncException.Kind.FAILED, failure)
+        }
+    }
+
+    /** It is ignored by now, so a request that stays listed for a while does no harm. */
+    private fun forgetPending(query: String) {
+        try {
+            request("DELETE", "cluster/pending/$query")
+        } catch (e: SyncException) {
+            if (e.kind != SyncException.Kind.FAILED) {
+                throw e
+            }
+        }
     }
 
     internal fun get(path: String): String = request("GET", path)

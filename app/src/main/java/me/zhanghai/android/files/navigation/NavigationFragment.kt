@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import java8.nio.file.Path
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.NavigationFragmentBinding
+import me.zhanghai.android.files.sync.SyncRequests
 import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.valueCompat
@@ -64,6 +65,13 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         val viewLifecycleOwner = viewLifecycleOwner
         NavigationItemListLiveData.observe(viewLifecycleOwner) { onNavigationItemsChanged(it) }
         listener.observeCurrentPath(viewLifecycleOwner) { onCurrentPathChanged(it) }
+        // The request count is in the subtitle of a destination, which are the first rows.
+        SyncRequests.count.observe(viewLifecycleOwner) {
+            val destinations = destinationItems.size
+            if (destinations > 0) {
+                adapter.notifyItemRangeChanged(0, minOf(adapter.itemCount, destinations + 1))
+            }
+        }
     }
 
     override fun onDestroyView() {
