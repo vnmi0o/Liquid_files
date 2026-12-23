@@ -22,7 +22,7 @@
     <string name="edit_copy_image_size_1280" translatable="false">1280</string>
     <string name="edit_copy_image_size_640" translatable="false">640</string>
     <string name="edit_copy_image_quality_format">Quality: %1$d</string>
-    <string name="edit_copy_image_note">New files are saved next to the originals. Dates are kept; location and other details are not.</string>
+    <string name="edit_copy_image_note">New files are saved next to the originals. Dates are kept; location and other details are not. Formats that can\'t be written are saved as JPEG.</string>
     <string name="edit_copy_image_progress_format">Converting %1$d of %2$d</string>
     <plurals name="edit_copy_image_saved_format">
         <item quantity="one">Saved %1$d picture</item>

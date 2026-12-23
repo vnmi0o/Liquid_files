@@ -80,7 +80,6 @@ class PdfPasswordViewModel : ViewModel() {
                     protection, R.string.edit_copy_pdf_error_wrong_password
                 )
             } catch (e: CancellationException) {
-                // It is an IllegalStateException, not to be taken for the case below.
                 throw e
             } catch (e: IllegalArgumentException) {
                 return@runInBackground PdfPasswordState.Form(
