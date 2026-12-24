@@ -57,6 +57,7 @@ import me.zhanghai.android.files.file.isVideo
 import me.zhanghai.android.files.filelist.FileItemMenu.items
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.selection.SelectionChange
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
@@ -255,10 +256,20 @@ class FileListAdapter(
         val sortedList = if (!isSearching) list.sortedWith(createComparator(sortOptions)) else list
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
+        prefetchThumbnails()
+    }
+
+    private fun prefetchThumbnails() {
+        val recyclerView = recyclerView ?: return
+        // Not for other storage, where each picture means reading the whole file over again.
+        if (itemCount > 0 && getItem(0).path.isLinuxPath) {
+            preloader.prefetch(recyclerView)
+        }
     }
 
     private fun rebuildFilePositionMap() {
         preloader.clear()
+        recyclerView?.let { preloader.stopPrefetch(it) }
         filePositionMap.clear()
         for (index in 0..<itemCount) {
             val file = getItem(index)
@@ -640,6 +651,9 @@ class FileListAdapter(
         }
         if (columnsChanged) {
             preloader.clear()
+            // For the new size.
+            recyclerView?.let { preloader.stopPrefetch(it) }
+            prefetchThumbnails()
         }
         if (gridThumbnailWidth > oldWidth) {
             // After the pinch, which stretches the pictures that there are.
@@ -714,6 +728,7 @@ class FileListAdapter(
         recyclerView.removeOnScrollListener(preloader)
         recyclerView.removeCallbacks(sharpenRunnable)
         preloader.clear()
+        preloader.stopPrefetch(recyclerView)
         this.recyclerView = null
     }
 

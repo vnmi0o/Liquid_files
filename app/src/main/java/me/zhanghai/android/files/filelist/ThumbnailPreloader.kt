@@ -11,6 +11,7 @@ import coil.Coil
 import coil.request.Disposable
 import coil.request.ImageRequest
 import kotlin.math.abs
+import kotlin.math.min
 
 /**
  * Loads the thumbnails just beyond the edge that the list scrolls towards. Rows cannot do so
@@ -60,6 +61,53 @@ class ThumbnailPreloader(
         }
     }
 
+    private var prefetchStart: Runnable? = null
+    private val prefetching = HashSet<Disposable>()
+    private var prefetchGeneration = 0
+    private var prefetchPosition = 0
+
+    /**
+     * Prepares the pictures of the whole folder, a few at a time, so that a fling finds them
+     * ready instead of showing empty tiles.
+     */
+    fun prefetch(recyclerView: RecyclerView) {
+        stopPrefetch(recyclerView)
+        val generation = prefetchGeneration
+        val start = Runnable {
+            repeat(PREFETCH_PARALLEL) { prefetchNext(recyclerView, generation) }
+        }
+        prefetchStart = start
+        // After the tiles on the screen have asked for theirs.
+        recyclerView.postDelayed(start, PREFETCH_DELAY_MILLIS)
+    }
+
+    fun stopPrefetch(recyclerView: RecyclerView) {
+        ++prefetchGeneration
+        prefetchStart?.let { recyclerView.removeCallbacks(it) }
+        prefetchStart = null
+        prefetching.forEach { it.dispose() }
+        prefetching.clear()
+        prefetchPosition = 0
+    }
+
+    private fun prefetchNext(recyclerView: RecyclerView, generation: Int) {
+        if (generation != prefetchGeneration) {
+            return
+        }
+        prefetching.removeAll { it.isDisposed || it.job.isCompleted }
+        val count = min(recyclerView.adapter?.itemCount ?: 0, MAX_PREFETCH)
+        while (prefetchPosition < count) {
+            val request = createRequest(prefetchPosition++) ?: continue
+            val next = { recyclerView.post { prefetchNext(recyclerView, generation) } }
+            prefetching += Coil.imageLoader(recyclerView.context).enqueue(
+                request.newBuilder()
+                    .listener(onError = { _, _ -> next() }, onSuccess = { _, _ -> next() })
+                    .build()
+            )
+            return
+        }
+    }
+
     /** Call when positions mean other files or sizes than before. */
     fun clear() {
         requests.values.forEach { it?.dispose() }
@@ -69,5 +117,8 @@ class ThumbnailPreloader(
     private companion object {
         const val MAX_COUNT = 32
         const val MAX_SPEED_DIVISOR = 30
+        const val MAX_PREFETCH = 400
+        const val PREFETCH_PARALLEL = 2
+        const val PREFETCH_DELAY_MILLIS = 600L
     }
 }

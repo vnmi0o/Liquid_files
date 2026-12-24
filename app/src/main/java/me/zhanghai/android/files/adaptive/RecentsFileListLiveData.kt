@@ -32,7 +32,9 @@ import me.zhanghai.android.files.util.Success
 import me.zhanghai.android.files.util.valueCompat
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Callable
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 /**
@@ -269,12 +271,18 @@ class RecentsFileListLiveData : CloseableLiveData<Stateful<List<FileItem>>>(Load
     /** Blocking. */
     private fun loadData(): RecentsData {
         val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
+        // Listing a big folder takes a good while, so several are listed at once, and while the
+        // files are looked up.
+        val visited = VisitedFolders.entries()
+        val listings = visited.filter { it.isDirectory }.associate { entry ->
+            entry.path to listingExecutor.submit(Callable { File(entry.path).list() })
+        }
         // More than are shown, so that one app's files do not thin out to a few.
         val files = RecentFilesQuery.load(application, SOURCE_POOL, withSource = true)
         @Suppress("DEPRECATION")
         val storageRoot = Environment.getExternalStorageDirectory().path
-        val folders = RecentFolderFilter.filter(VisitedFolders.entries(), storageRoot, showHidden) {
-            File(it).list()
+        val folders = RecentFolderFilter.filter(visited, storageRoot, showHidden) {
+            listings[it]?.get()
         }
         return RecentsData(files, folders, RecentsContent.choices(files, ::sourceLabel))
     }
@@ -309,6 +317,10 @@ class RecentsFileListLiveData : CloseableLiveData<Stateful<List<FileItem>>>(Load
         private const val KEY_MODE = "lf_recents_mode"
         private const val SOURCE_POOL = 300
         private const val CHANGE_DELAY_MILLIS = 700L
+        private const val LISTING_THREADS = 8
+
+        // Its own threads: the load that waits for these runs on the shared ones.
+        private val listingExecutor by lazy { Executors.newFixedThreadPool(LISTING_THREADS) }
 
         private fun loadMode(): RecentsMode =
             PreferenceManager.getDefaultSharedPreferences(application)
