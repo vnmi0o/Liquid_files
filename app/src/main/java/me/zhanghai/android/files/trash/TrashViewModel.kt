@@ -19,6 +19,9 @@ class TrashViewModel : ViewModel() {
     val entries: LiveData<List<TrashEntry>>
         get() = mutableEntries
 
+    /** The keys of the selected items; empty when not selecting. */
+    val selection = MutableLiveData<Set<String>>(emptySet())
+
     /** Exactly what the open confirmation is about; later arrivals are never deleted with it. */
     var entriesToDelete: List<TrashEntry> = emptyList()
 
@@ -27,7 +30,14 @@ class TrashViewModel : ViewModel() {
     fun load() {
         job?.cancel()
         job = viewModelScope.launch {
-            mutableEntries.value = withContext(Dispatchers.IO) { TrashManager.list() }
+            val entries = withContext(Dispatchers.IO) { TrashManager.list() }
+            mutableEntries.value = entries
+            // What is gone cannot stay selected.
+            val selected = selection.value.orEmpty()
+            val left = selected.intersect(entries.mapTo(HashSet()) { it.key })
+            if (left != selected) {
+                selection.value = left
+            }
         }
     }
 }

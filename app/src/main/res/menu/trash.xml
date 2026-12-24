@@ -10,6 +10,31 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/trash_restore_selected"
+        android:icon="@drawable/restore_icon_control_normal_24dp"
+        android:title="@string/lf_trash_restore"
+        android:visible="false"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/trash_delete_selected"
+        android:icon="@drawable/delete_icon_control_normal_24dp"
+        android:title="@string/lf_trash_delete_permanently"
+        android:visible="false"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/trash_select_all"
+        android:title="@string/select_all"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/trash_select"
+        android:title="@string/select"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/trash_restore_all"
         android:title="@string/lf_trash_restore_all"
         app:showAsAction="never" />

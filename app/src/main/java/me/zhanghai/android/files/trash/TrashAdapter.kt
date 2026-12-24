@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -24,10 +25,24 @@ import me.zhanghai.android.files.file.guessFromPath
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.folderstyle.FolderStyles
 
+/** What tells one trashed item from another. */
+val TrashEntry.key: String
+    get() = "$volume\u0000$id\u0000$name"
+
 class TrashAdapter(
-    private val onClick: (View, TrashEntry) -> Unit
+    private val onClick: (View, TrashEntry) -> Unit,
+    private val onLongClick: (TrashEntry) -> Unit
 ) : ListAdapter<TrashEntry, TrashAdapter.ViewHolder>(EntryDiff) {
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view)
+
+    var selection: Set<String> = emptySet()
+        set(value) {
+            if (field != value) {
+                field = value
+                // With a payload, so that rows do not flash.
+                notifyItemRangeChanged(0, itemCount, Unit)
+            }
+        }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
         ViewHolder(
@@ -66,6 +81,19 @@ class TrashAdapter(
         }
         view.findViewById<TextView>(R.id.recentSubtitle).text = parts.joinToString(" \u00B7 ")
         view.setOnClickListener { onClick(it, entry) }
+        view.setOnLongClickListener {
+            onLongClick(entry)
+            true
+        }
+        val selected = entry.key in selection
+        view.isSelected = selected
+        view.findViewById<View>(R.id.recentCheck).isVisible = selected
+        if (selected) {
+            val accent = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorPrimary)
+            view.setBackgroundColor(ColorUtils.setAlphaComponent(accent, 0x29))
+        } else {
+            view.background = null
+        }
     }
 
     /** A trashed folder keeps the icon and colour chosen for it. */

@@ -10,6 +10,8 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.Toolbar
@@ -34,14 +36,30 @@ import me.zhanghai.android.files.ui.ToolbarBubbles
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.valueCompat
 
-/** Everything in the Trash of the mounted volumes, newest first. A tap offers what can be done. */
+/**
+ * Everything in the Trash of the mounted volumes, newest first. A tap offers what can be done, and
+ * a long press starts selecting, to restore or delete several at once.
+ */
 class TrashActivity : AppActivity() {
     private val viewModel: TrashViewModel by viewModels()
 
     private lateinit var toolbar: Toolbar
     private lateinit var header: LargeTitleHeader
     private lateinit var emptyText: TextView
-    private val adapter = TrashAdapter { view, entry -> showEntryMenu(view, entry) }
+    private val adapter = TrashAdapter(
+        { view, entry -> if (isSelecting) toggle(entry) else showEntryMenu(view, entry) },
+        { entry -> toggle(entry) }
+    )
+    private lateinit var clearSelectionOnBack: OnBackPressedCallback
+
+    private val selection: Set<String>
+        get() = viewModel.selection.value.orEmpty()
+
+    private val isSelecting: Boolean
+        get() = selection.isNotEmpty()
+
+    private val selectedEntries: List<TrashEntry>
+        get() = viewModel.entries.value.orEmpty().filter { it.key in selection }
 
     private val isBusy: Boolean
         get() = TrashManager.running.valueCompat > 0
@@ -90,6 +108,17 @@ class TrashActivity : AppActivity() {
             content.updatePadding(bottom = appBar.totalScrollRange + offset)
         }
 
+        clearSelectionOnBack = onBackPressedDispatcher.addCallback(this, false) {
+            clearSelection()
+        }
+        viewModel.selection.observe(this) {
+            adapter.selection = it
+            clearSelectionOnBack.isEnabled = it.isNotEmpty()
+            supportActionBar?.setHomeAsUpIndicator(
+                if (it.isNotEmpty()) R.drawable.close_icon_control_normal_24dp else 0
+            )
+            updateState()
+        }
         viewModel.entries.observe(this) {
             adapter.submitList(it)
             updateState()
@@ -113,6 +142,13 @@ class TrashActivity : AppActivity() {
         emptyText.setText(
             if (TrashManager.isEnabled) R.string.lf_trash_empty else R.string.lf_trash_empty_off
         )
+        header.setTitle(
+            if (isSelecting) {
+                getString(R.string.lf_selected_count, selection.size)
+            } else {
+                getString(R.string.lf_trash_title)
+            }
+        )
         header.setSubtitle(
             when {
                 isBusy -> getString(R.string.lf_trash_working)
@@ -132,14 +168,50 @@ class TrashActivity : AppActivity() {
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val canAct = !isBusy && !viewModel.entries.value.isNullOrEmpty()
-        menu.findItem(R.id.trash_restore_all).isEnabled = canAct
-        menu.findItem(R.id.trash_empty).isEnabled = canAct
+        val selecting = isSelecting
+        for (id in listOf(R.id.trash_select, R.id.trash_restore_all, R.id.trash_empty)) {
+            menu.findItem(id).apply {
+                isVisible = !selecting
+                isEnabled = canAct
+            }
+        }
+        for (id in listOf(
+            R.id.trash_restore_selected, R.id.trash_delete_selected, R.id.trash_select_all
+        )) {
+            menu.findItem(id).apply {
+                isVisible = selecting
+                isEnabled = canAct
+            }
+        }
+        toolbar.post { ToolbarBubbles.apply(toolbar, true) }
         return super.onPrepareOptionsMenu(menu)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         val entries = viewModel.entries.value.orEmpty()
         return when (item.itemId) {
+            android.R.id.home -> {
+                if (isSelecting) clearSelection() else finish()
+                true
+            }
+            R.id.trash_select -> {
+                // Nothing is picked yet, so start with the first; a tap adds or removes.
+                entries.firstOrNull()?.let { toggle(it) }
+                true
+            }
+            R.id.trash_select_all -> {
+                viewModel.selection.value = entries.mapTo(HashSet()) { it.key }
+                true
+            }
+            R.id.trash_restore_selected -> {
+                restore(selectedEntries)
+                clearSelection()
+                true
+            }
+            R.id.trash_delete_selected -> {
+                confirmDelete(selectedEntries)
+                true
+            }
             R.id.trash_restore_all -> {
                 restore(entries)
                 true
@@ -158,13 +230,27 @@ class TrashActivity : AppActivity() {
         }
         val menu = PopupMenu(this, anchor).menu
         menu.add(Menu.NONE, R.id.trash_restore, 0, R.string.lf_trash_restore)
-        menu.add(Menu.NONE, R.id.trash_delete, 1, R.string.lf_trash_delete_permanently)
+        menu.add(Menu.NONE, R.id.trash_select, 1, R.string.select)
+        menu.add(Menu.NONE, R.id.trash_delete, 2, R.string.lf_trash_delete_permanently)
         GlassMenu.show(anchor, menu) {
             when (it.itemId) {
                 R.id.trash_restore -> restore(listOf(entry))
+                R.id.trash_select -> toggle(entry)
                 R.id.trash_delete -> confirmDelete(listOf(entry))
             }
         }
+    }
+
+    private fun toggle(entry: TrashEntry) {
+        if (isBusy) {
+            return
+        }
+        val key = entry.key
+        viewModel.selection.value = if (key in selection) selection - key else selection + key
+    }
+
+    private fun clearSelection() {
+        viewModel.selection.value = emptySet()
     }
 
     private fun restore(entries: List<TrashEntry>) {

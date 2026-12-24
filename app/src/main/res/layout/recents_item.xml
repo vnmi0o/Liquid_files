@@ -38,6 +38,15 @@
             android:importantForAccessibility="no"
             android:scaleType="centerCrop"
             android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/recentCheck"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="bottom|end"
+            android:importantForAccessibility="no"
+            android:src="@drawable/checkable_badge_icon_18dp"
+            android:visibility="gone" />
     </FrameLayout>
 
     <LinearLayout

@@ -68,6 +68,6 @@
     <string name="lf_trash_delete_message_format">Delete “%1$s” permanently? This can\'t be undone.</string>
     <plurals name="lf_trash_delete_message_multiple_format">
         <item quantity="one">Delete %1$,d item in Trash permanently? This can\'t be undone.</item>
-        <item quantity="other">Delete all %1$,d items in Trash permanently? This can\'t be undone.</item>
+        <item quantity="other">Delete %1$,d items in Trash permanently? This can\'t be undone.</item>
     </plurals>
 </resources>
