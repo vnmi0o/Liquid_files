@@ -28,6 +28,11 @@
         <item quantity="one">Saved %1$d picture</item>
         <item quantity="other">Saved %1$d pictures</item>
     </plurals>
+    <string name="edit_copy_image_saved_size_format">Saved %1$s, %2$d × %3$d pixels</string>
+    <plurals name="edit_copy_image_kept_size_format">
+        <item quantity="one">%1$d picture kept its size. It was already no longer than %2$d pixels, and pictures are never enlarged.</item>
+        <item quantity="other">%1$d pictures kept their size. They were already no longer than %2$d pixels, and pictures are never enlarged.</item>
+    </plurals>
     <string name="edit_copy_image_failed_format">Saved %1$d of %2$d. Could not convert:\n%3$s</string>
 
     <string name="edit_copy_pdf_title">PDF password</string>

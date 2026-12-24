@@ -19,7 +19,11 @@ import kotlinx.coroutines.launch
 sealed class ImageConvertState {
     object Idle : ImageConvertState()
     class Running(val current: Int, val total: Int) : ImageConvertState()
-    class Done(val saved: List<String>, val failed: List<String>) : ImageConvertState()
+    class Done(
+        val saved: List<ConvertedImage>,
+        val failed: List<String>,
+        val maxSide: Int
+    ) : ImageConvertState()
 }
 
 class ImageConvertViewModel : ViewModel() {
@@ -37,7 +41,7 @@ class ImageConvertViewModel : ViewModel() {
         job = viewModelScope.launch(Dispatchers.IO) {
             val context = coroutineContext
             val checkCancelled = { context.ensureActive() }
-            val saved = mutableListOf<String>()
+            val saved = mutableListOf<ConvertedImage>()
             val failed = mutableListOf<String>()
             val work = createWorkDirectory()
             try {
@@ -45,8 +49,7 @@ class ImageConvertViewModel : ViewModel() {
                     checkCancelled()
                     _state.postValue(ImageConvertState.Running(index + 1, paths.size))
                     try {
-                        val result = ImageConverter.convert(path, options, work, checkCancelled)
-                        saved += result.fileName.toString()
+                        saved += ImageConverter.convert(path, options, work, checkCancelled)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -61,7 +64,7 @@ class ImageConvertViewModel : ViewModel() {
                 work.deleteRecursively()
             }
             checkCancelled()
-            _state.postValue(ImageConvertState.Done(saved, failed))
+            _state.postValue(ImageConvertState.Done(saved, failed, options.maxSide))
         }
     }
 

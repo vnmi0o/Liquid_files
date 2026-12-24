@@ -120,23 +120,46 @@ class ImageConvertDialogFragment : AppCompatDialogFragment() {
                     R.string.edit_copy_image_progress_format, state.current, state.total
                 )
             }
-            is ImageConvertState.Done ->
-                if (state.failed.isEmpty()) {
-                    val message = state.saved.singleOrNull()
-                        ?.let { getString(R.string.edit_copy_saved_format, it) }
-                        ?: resources.getQuantityString(
-                            R.plurals.edit_copy_image_saved_format, state.saved.size,
-                            state.saved.size
-                        )
-                    requireContext().showToast(message)
+            is ImageConvertState.Done -> {
+                val keptSize = describeKeptSize(state)
+                if (state.failed.isEmpty() && keptSize == null) {
+                    requireContext().showToast(describeSaved(state))
                     dismiss()
                 } else {
-                    binding.statusText.text = getString(
-                        R.string.edit_copy_image_failed_format, state.saved.size,
-                        state.saved.size + state.failed.size, state.failed.joinToString("\n")
-                    )
+                    val saved = if (state.failed.isEmpty()) {
+                        describeSaved(state)
+                    } else {
+                        getString(
+                            R.string.edit_copy_image_failed_format, state.saved.size,
+                            state.saved.size + state.failed.size, state.failed.joinToString("\n")
+                        )
+                    }
+                    binding.statusText.text = listOfNotNull(saved, keptSize).joinToString("\n\n")
                     negativeButton.setText(R.string.close)
                 }
+            }
+        }
+    }
+
+    private fun describeSaved(state: ImageConvertState.Done): String =
+        state.saved.singleOrNull()?.let {
+            getString(
+                R.string.edit_copy_image_saved_size_format, it.path.fileName.toString(), it.width,
+                it.height
+            )
+        } ?: resources.getQuantityString(
+            R.plurals.edit_copy_image_saved_format, state.saved.size, state.saved.size
+        )
+
+    /** Without this, choosing a size that is no smaller looks as if it did nothing. */
+    private fun describeKeptSize(state: ImageConvertState.Done): String? {
+        val count = state.saved.count { it.isSizeKept }
+        return if (count == 0) {
+            null
+        } else {
+            resources.getQuantityString(
+                R.plurals.edit_copy_image_kept_size_format, count, count, state.maxSide
+            )
         }
     }
 
