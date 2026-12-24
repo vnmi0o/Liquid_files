@@ -22,6 +22,19 @@ class ScanCameraViewModel(private val state: SavedStateHandle) : ViewModel() {
     private val _isSaving = MutableLiveData(false)
     val isSaving: LiveData<Boolean> get() = _isSaving
 
+    /** Which of the back cameras is in use. */
+    var lens = 0
+
+    /** Forgets the photos which were deleted while they were looked at. */
+    fun removeMissing() {
+        val photos = _photos.value.orEmpty()
+        val left = photos.filter { File(it).length() > 0 }
+        if (left.size != photos.size) {
+            _photos.value = left
+            state[KEY_PHOTOS] = ArrayList(left)
+        }
+    }
+
     fun onCaptureStarted() {
         _isSaving.value = true
     }

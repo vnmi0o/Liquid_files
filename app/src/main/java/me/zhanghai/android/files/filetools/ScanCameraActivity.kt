@@ -19,6 +19,7 @@ import android.util.Log
 import android.util.Size
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
@@ -57,8 +58,11 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.startActivitySafe
+import me.zhanghai.android.files.viewer.image.ImageViewerActivity
 import java.io.File
+import java.text.DecimalFormat
 import java.util.UUID
+import kotlin.math.abs
 
 /** Takes any number of photos of pages before it is left with one button. */
 class ScanCameraActivity : AppActivity() {
@@ -85,7 +89,12 @@ class ScanCameraActivity : AppActivity() {
     private lateinit var shutter: View
     private lateinit var doneButton: View
 
+    private lateinit var lensButton: View
+    private lateinit var zoomButtons: List<TextView>
+
     private var camera: Camera? = null
+    private var provider: ProcessCameraProvider? = null
+    private var isPinching = false
     private var imageCapture: ImageCapture? = null
     private var isStarting = false
     private var thumbnailJob: Job? = null
@@ -139,12 +148,39 @@ class ScanCameraActivity : AppActivity() {
 
         // The whole photo is visible, so that no edge of the page is outside unnoticed.
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
+        val pinch = ScaleGestureDetector(
+            this,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                    isPinching = true
+                    return true
+                }
+
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    val zoom = camera?.cameraInfo?.zoomState?.value ?: return false
+                    setZoom(zoom.zoomRatio * detector.scaleFactor)
+                    return true
+                }
+            }
+        )
         preview.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_UP) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                isPinching = false
+            }
+            pinch.onTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP && !isPinching) {
                 focus(event.x, event.y)
             }
             true
         }
+        zoomButtons = listOf(
+            findViewById(R.id.scanCameraZoomWide),
+            findViewById(R.id.scanCameraZoomNormal),
+            findViewById(R.id.scanCameraZoomClose)
+        )
+        lensButton = findViewById(R.id.scanCameraLens)
+        lensButton.setOnClickListener { switchLens() }
+        thumbnail.setOnClickListener { reviewPhotos() }
         thumbnail.clipToOutline = true
         shutter.setOnClickListener { takePhoto() }
         doneButton.setOnClickListener { finishWithPhotos() }
@@ -174,6 +210,12 @@ class ScanCameraActivity : AppActivity() {
         } else {
             showPermissionMessage()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        viewModel.removeMissing()
     }
 
     override fun onStop() {
@@ -247,10 +289,21 @@ class ScanCameraActivity : AppActivity() {
     }
 
     private fun bind(provider: ProcessCameraProvider) {
-        val selector = if (provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
-            CameraSelector.DEFAULT_BACK_CAMERA
-        } else {
-            CameraSelector.DEFAULT_FRONT_CAMERA
+        this.provider = provider
+        val backCameras = backCameras(provider)
+        if (viewModel.lens >= backCameras.size) {
+            viewModel.lens = 0
+        }
+        lensButton.isVisible = backCameras.size > 1
+        val selector = when {
+            // The first is the main camera, which the default also picks.
+            viewModel.lens > 0 -> {
+                val info = backCameras[viewModel.lens]
+                CameraSelector.Builder().addCameraFilter { listOf(info) }.build()
+            }
+            provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) ->
+                CameraSelector.DEFAULT_BACK_CAMERA
+            else -> CameraSelector.DEFAULT_FRONT_CAMERA
         }
         // The same shape for both, so that the photo is what the preview shows.
         val previewUseCase = Preview.Builder()
@@ -276,9 +329,72 @@ class ScanCameraActivity : AppActivity() {
             .build()
         previewUseCase.setSurfaceProvider(preview.surfaceProvider)
         provider.unbindAll()
-        camera = provider.bindToLifecycle(this, selector, previewUseCase, captureUseCase)
+        val boundCamera =
+            provider.bindToLifecycle(this, selector, previewUseCase, captureUseCase)
+        camera = boundCamera
+        boundCamera.cameraInfo.zoomState.observe(this) {
+            showZoom(it.zoomRatio, it.minZoomRatio, it.maxZoomRatio)
+        }
         rotation?.let { captureUseCase.targetRotation = it }
         imageCapture = captureUseCase
+    }
+
+    private fun backCameras(provider: ProcessCameraProvider) =
+        provider.availableCameraInfos.filter {
+            it.lensFacing == CameraSelector.LENS_FACING_BACK
+        }
+
+    private fun switchLens() {
+        val provider = provider ?: return
+        if (viewModel.isSaving.value == true) {
+            return
+        }
+        camera?.cameraInfo?.zoomState?.removeObservers(this)
+        viewModel.lens = (viewModel.lens + 1) % backCameras(provider).size.coerceAtLeast(1)
+        try {
+            bind(provider)
+        } catch (e: Exception) {
+            // Not every camera that is listed can take photos.
+            Log.e(FILE_TOOLS_TAG, "Switching the camera failed", e)
+            showToast(R.string.scan_camera_lens_failed)
+            viewModel.lens = 0
+            bind(provider)
+        }
+    }
+
+    private fun setZoom(ratio: Float) {
+        val camera = camera ?: return
+        val zoom = camera.cameraInfo.zoomState.value ?: return
+        camera.cameraControl.setZoomRatio(
+            ratio.coerceIn(zoom.minZoomRatio, zoom.maxZoomRatio)
+        )
+    }
+
+    /** The button at or below the zoom is lit and tells how far it is. */
+    private fun showZoom(ratio: Float, minRatio: Float, maxRatio: Float) {
+        val levels = listOf(minRatio.takeIf { it < 0.95f }, 1f, 2f.takeIf { maxRatio >= 2f })
+        val selected = levels.indexOfLast { it != null && ratio >= it - 0.05f }
+        zoomButtons.forEachIndexed { index, button ->
+            val level = levels[index]
+            button.isVisible = level != null
+            if (level == null) {
+                return@forEachIndexed
+            }
+            button.isSelected = index == selected
+            val shown = if (index == selected && abs(ratio - level) > 0.05f) ratio else level
+            button.text = getString(R.string.scan_camera_zoom, DecimalFormat("0.#").format(shown))
+            button.setOnClickListener { setZoom(level) }
+        }
+    }
+
+    private fun reviewPhotos() {
+        val photos = viewModel.photos.value.orEmpty()
+        if (photos.isEmpty() || viewModel.isSaving.value == true) {
+            return
+        }
+        val intent = Intent(this, ImageViewerActivity::class.java)
+        ImageViewerActivity.putExtras(intent, photos.map { Paths.get(it) }, photos.lastIndex)
+        startActivitySafe(intent)
     }
 
     private fun focus(x: Float, y: Float) {

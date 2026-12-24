@@ -64,7 +64,11 @@
     <string name="file_tool_look_black_and_white">Black and white</string>
 
     <string name="scan_camera_title">Scan pages</string>
-    <string name="scan_camera_preview">Camera preview. Tap to focus.</string>
+    <string name="scan_camera_preview">Camera preview. Tap to focus, pinch to zoom.</string>
+    <string name="scan_camera_review">Look at the photos</string>
+    <string name="scan_camera_lens">Lens</string>
+    <string name="scan_camera_lens_failed">That lens cannot take photos here.</string>
+    <string name="scan_camera_zoom">%1$s×</string>
     <string name="scan_camera_shutter">Take photo</string>
     <string name="scan_camera_permission">Scanning pages needs the camera. Photos stay on this device.</string>
     <string name="scan_camera_allow">Allow camera</string>
@@ -85,4 +89,18 @@
     <string name="scan_page_done">Done</string>
     <string name="scan_page_corners">The photo with the corners of the page</string>
     <string name="scan_page_result">The finished page</string>
+
+    <style name="Widget.LiquidFiles.ScanZoom" parent="">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:background">@drawable/scan_zoom_background</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/scan_zoom_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
 </resources>

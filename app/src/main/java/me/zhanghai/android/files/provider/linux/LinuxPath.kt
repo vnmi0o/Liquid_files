@@ -33,6 +33,15 @@ import me.zhanghai.android.files.storage.StorageVolumeListLiveData
 import me.zhanghai.android.files.util.readParcelable
 import me.zhanghai.android.files.util.valueCompat
 
+internal fun isInOwnData(file: File, directories: List<File>): Boolean {
+    val normalized = file.normalize()
+    return directories.any { normalized.startsWith(it) }
+}
+
+private val ownDataDirectories by lazy {
+    listOf(application.dataDir, File("/data/data", application.packageName))
+}
+
 internal class LinuxPath : ByteStringListPath<LinuxPath>, RootablePath {
     private val fileSystem: LinuxFileSystem
 
@@ -86,6 +95,11 @@ internal class LinuxPath : ByteStringListPath<LinuxPath>, RootablePath {
 
     override fun isRootRequired(isAttributeAccess: Boolean): Boolean {
         val file = toFile()
+        // The app's own folders never need root, which may not be there at all: scanned photos
+        // are read from its cache.
+        if (isInOwnData(file, ownDataDirectories)) {
+            return false
+        }
         return StorageVolumeListLiveData.valueCompat.none {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !it.isPrimaryCompat) {
                 return@none false
