@@ -17,7 +17,11 @@ import androidx.fragment.app.add
 import androidx.fragment.app.commit
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.WriteWith
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.ShellActivity
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.filelist.KeyBindings
+import me.zhanghai.android.files.filelist.KeyCommand
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper.OnThemeChangedListener
 import me.zhanghai.android.files.theme.night.NightModeHelper.OnNightModeChangedListener
 import me.zhanghai.android.files.util.BundleParceler
@@ -76,6 +80,26 @@ class SettingsActivity : AppActivity(), OnThemeChangedListener, OnNightModeChang
         startActivitySafe(intent)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         isRestarting = true
+    }
+
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
+        openShellTab(event) || super.onKeyShortcut(keyCode, event)
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        openShellTab(event) || super.onKeyDown(keyCode, event)
+
+    /** The tab keys leave Settings for the tab they name, as they do everywhere else. */
+    private fun openShellTab(event: KeyEvent): Boolean {
+        val tabId = when (KeyBindings.commandOf(event)) {
+            KeyCommand.HOME -> R.id.shellTabHome
+            KeyCommand.FILES -> R.id.shellTabFiles
+            KeyCommand.RECENTS -> R.id.shellTabRecents
+            KeyCommand.SYNC -> R.id.shellTabSync
+            else -> return false
+        }
+        ShellActivity.requestedTabId = tabId
+        finish()
+        return true
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

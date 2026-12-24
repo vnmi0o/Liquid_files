@@ -696,6 +696,10 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
 
         // Settings is its own screen: the lens followed the finger there, and comes back here.
         pillTabBar?.selectedTabId = selectedTabId
+        requestedTabId?.let {
+            requestedTabId = null
+            openTab(it)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             content.removeCallbacks(preloadHome)
             content.postDelayed(preloadHome, PRELOAD_DELAY_MILLIS)
@@ -774,23 +778,26 @@ abstract class ShellActivity : AppActivity(), ShellHost, NavigationFragment.List
         data.add(FileKeys.helpGroup(this))
     }
 
-    private companion object {
-        const val HIGH_REFRESH_RATE = 120f
-        const val PRELOAD_DELAY_MILLIS = 1500L
-        const val SYNC_CHECK_MILLIS = 60_000L
-        val TAB_IDS = listOf(
+    companion object {
+        /** A tab asked for from another screen, opened on the way back. */
+        internal var requestedTabId: Int? = null
+
+        private const val HIGH_REFRESH_RATE = 120f
+        private const val PRELOAD_DELAY_MILLIS = 1500L
+        private const val SYNC_CHECK_MILLIS = 60_000L
+        private val TAB_IDS = listOf(
             R.id.shellTabHome, R.id.shellTabFiles, R.id.shellTabRecents, R.id.shellTabSync,
             R.id.shellTabSettings
         )
-        const val TAG_FILES = "shell_files"
-        const val TAG_HOME = "shell_home"
-        const val TAG_RECENTS = "shell_recents"
-        const val TAG_SYNC = "shell_sync"
-        const val TAG_SIDEBAR = "shell_sidebar"
-        const val STATE_TAB = "shell_tab"
-        const val STATE_SIDEBAR_VISIBLE = "shell_sidebar_visible"
+        private const val TAG_FILES = "shell_files"
+        private const val TAG_HOME = "shell_home"
+        private const val TAG_RECENTS = "shell_recents"
+        private const val TAG_SYNC = "shell_sync"
+        private const val TAG_SIDEBAR = "shell_sidebar"
+        private const val STATE_TAB = "shell_tab"
+        private const val STATE_SIDEBAR_VISIBLE = "shell_sidebar_visible"
 
-        val PICK_ACTIONS = setOf(
+        private val PICK_ACTIONS = setOf(
             Intent.ACTION_GET_CONTENT, Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_CREATE_DOCUMENT,
             Intent.ACTION_OPEN_DOCUMENT_TREE
         )

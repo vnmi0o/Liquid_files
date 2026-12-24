@@ -8,6 +8,7 @@ package me.zhanghai.android.files.filelist
 import android.app.Dialog
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDialogFragment
@@ -76,6 +77,17 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
             }
     }
 
+    override fun onStart() {
+        super.onStart()
+
+        // With a keyboard the button bar takes focus first, and lit up as a grey slab. This has
+        // to be turned off before it gets that focus.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            dialog?.findViewById<View>(androidx.appcompat.R.id.buttonPanel)
+                ?.defaultFocusHighlightEnabled = false
+        }
+    }
+
     private val noteText: String
         get() = args.note?.let { "\n\n$it" }.orEmpty()
 
@@ -115,6 +127,7 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
                 }
             }
     }
+
 
     /** As in Explorer, Enter confirms: the first key press goes to this button, not Cancel. */
     private fun focusOnFirstKey(button: Button?) {

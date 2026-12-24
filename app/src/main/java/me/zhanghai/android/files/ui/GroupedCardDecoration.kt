@@ -9,11 +9,13 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroupAdapter
@@ -82,6 +84,10 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
                 flush(false)
                 continue
             }
+            clipToCard(
+                child, pos == 0 || adapter.getItem(pos - 1) is PreferenceCategory,
+                pos == count - 1 || adapter.getItem(pos + 1) is PreferenceCategory
+            )
             if (!inRun) {
                 inRun = true
                 runTop = child.top + child.translationY
@@ -103,6 +109,32 @@ class GroupedCardDecoration(context: Context) : RecyclerView.ItemDecoration() {
                 || adapter.getItem(nextPos) is PreferenceCategory) continue
             val y = child.bottom + child.translationY
             canvas.drawLine(child.left + dividerStart(child), y, parent.width - inset.toFloat(), y, dividerPaint)
+        }
+    }
+
+    /** Keeps a row's press and focus highlight inside the card's rounded corners. */
+    private fun clipToCard(row: View, first: Boolean, last: Boolean) {
+        val outline = row.outlineProvider as? RowOutline
+        if (outline == null) {
+            row.outlineProvider = RowOutline(radius, first, last)
+            row.clipToOutline = true
+        } else if (outline.first != first || outline.last != last) {
+            outline.first = first
+            outline.last = last
+            row.invalidateOutline()
+        }
+    }
+
+    private class RowOutline(
+        private val radius: Float, var first: Boolean, var last: Boolean
+    ) : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            // A corner that must stay square is pushed out of the row, where nothing is drawn.
+            val extra = radius.toInt()
+            outline.setRoundRect(
+                0, if (first) 0 else -extra, view.width,
+                view.height + if (last) 0 else extra, radius
+            )
         }
     }
 
