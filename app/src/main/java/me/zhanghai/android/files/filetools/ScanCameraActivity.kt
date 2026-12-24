@@ -92,8 +92,12 @@ class ScanCameraActivity : AppActivity() {
     private var dialog: AlertDialog? = null
 
     private lateinit var rotationProvider: RotationProvider
-    private val rotationListener = RotationProvider.Listener { rotation ->
-        imageCapture?.targetRotation = rotation
+
+    // It may be told before the camera has started, and then not again.
+    private var rotation: Int? = null
+    private val rotationListener = RotationProvider.Listener {
+        rotation = it
+        imageCapture?.targetRotation = it
     }
 
     private val backCallback = object : OnBackPressedCallback(false) {
@@ -273,6 +277,7 @@ class ScanCameraActivity : AppActivity() {
         previewUseCase.setSurfaceProvider(preview.surfaceProvider)
         provider.unbindAll()
         camera = provider.bindToLifecycle(this, selector, previewUseCase, captureUseCase)
+        rotation?.let { captureUseCase.targetRotation = it }
         imageCapture = captureUseCase
     }
 
@@ -333,7 +338,6 @@ class ScanCameraActivity : AppActivity() {
 
     private fun onPhotosChanged(photos: List<String>) {
         val count = photos.size
-        backCallback.isEnabled = count > 0
         countText.isInvisible = count == 0
         countText.text = getQuantityString(R.plurals.file_tool_page_count, count, count)
         updateButtons()
@@ -357,8 +361,10 @@ class ScanCameraActivity : AppActivity() {
 
     private fun updateButtons() {
         val isSaving = viewModel.isSaving.value == true
+        val hasPhotos = !viewModel.photos.value.isNullOrEmpty()
+        backCallback.isEnabled = isSaving || hasPhotos
         setEnabled(shutter, imageCapture != null && !isSaving)
-        setEnabled(doneButton, !isSaving && !viewModel.photos.value.isNullOrEmpty())
+        setEnabled(doneButton, !isSaving && hasPhotos)
     }
 
     private fun setEnabled(view: View, isEnabled: Boolean) {
