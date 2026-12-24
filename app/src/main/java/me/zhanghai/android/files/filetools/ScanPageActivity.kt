@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Parcelable
+import android.util.Log
 import android.view.Menu
 import android.view.View
 import android.widget.CheckBox
@@ -160,8 +161,14 @@ class ScanPageActivity : AppActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
-                showToast(R.string.file_tool_failed)
+                Log.e(FILE_TOOLS_TAG, "Opening a photo failed", e)
+                null
+            } catch (e: OutOfMemoryError) {
+                Log.e(FILE_TOOLS_TAG, "Opening a photo failed", e)
+                null
+            }
+            if (photo == null) {
+                showToast(R.string.scan_page_unreadable)
                 finish()
                 return@launch
             }
@@ -215,7 +222,10 @@ class ScanPageActivity : AppActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e(FILE_TOOLS_TAG, "Showing the result failed", e)
+                null
+            } catch (e: OutOfMemoryError) {
+                Log.e(FILE_TOOLS_TAG, "Showing the result failed", e)
                 null
             }
             loading.isVisible = false

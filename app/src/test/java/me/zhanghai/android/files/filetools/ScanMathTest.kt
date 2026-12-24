@@ -65,4 +65,12 @@ class ScanMathTest {
             1000 to 4000, ScanMath.outputSize(ScanMath.WHOLE_PHOTO, 1000, 4000, ratio, 0)
         )
     }
+
+    @Test
+    fun aTurnedWholePhotoIsStillWhole() {
+        assertTrue(ScanMath.isWholePhoto(ScanMath.WHOLE_PHOTO))
+        assertTrue(ScanMath.isWholePhoto(ScanMath.turnRight(ScanMath.WHOLE_PHOTO)))
+        assertFalse(ScanMath.isWholePhoto(ScanMath.DEFAULT_CORNERS))
+        assertFalse(ScanMath.isWholePhoto(emptyList()))
+    }
 }

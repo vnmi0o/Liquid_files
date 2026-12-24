@@ -9,12 +9,18 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Only for Scan to PDF, and asked for there. With this declared, ACTION_IMAGE_CAPTURE also
+         fails until it is granted. -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE"
         tools:ignore="ForegroundServicesPolicy" />
@@ -272,6 +278,12 @@
             android:exported="false"
             android:theme="@style/Theme.MaterialFiles"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="me.zhanghai.android.files.filetools.ScanCameraActivity"
+            android:label="@string/scan_camera_title"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
 
         <activity
             android:name="me.zhanghai.android.files.filetools.ScanPageActivity"

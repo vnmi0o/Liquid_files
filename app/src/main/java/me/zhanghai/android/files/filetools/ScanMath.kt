@@ -66,6 +66,9 @@ object ScanMath {
         return List(4) { clockwise[(first + it) % 4] }.flatten()
     }
 
+    fun isWholePhoto(corners: List<Float>): Boolean =
+        corners.size == 8 && corners.all { it == 0f || it == 1f }
+
     fun turnRight(corners: List<Float>): List<Float> = corners.takeLast(2) + corners.dropLast(2)
 
     /**

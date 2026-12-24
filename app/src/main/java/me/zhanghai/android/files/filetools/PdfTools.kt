@@ -16,7 +16,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
-import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java8.nio.file.Path
 import me.zhanghai.android.files.app.application
@@ -24,6 +24,7 @@ import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.zip.DeflaterOutputStream
 
@@ -96,17 +97,33 @@ object PdfTools {
         val image = if (picture.isBlackAndWhite) {
             createBlackAndWhite(document, bitmap)
         } else {
-            val output = ByteArrayOutputStream()
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, picture.quality, output)) {
-                throw IOException("Cannot compress the picture")
-            }
-            JPEGFactory.createFromByteArray(document, output.toByteArray())
+            createJpeg(document, bitmap, picture.quality)
         }
         val placement = ImageMath.place(bitmap.width, bitmap.height, size)
         val page = PDPage(PDRectangle(placement.pageWidth, placement.pageHeight))
         document.addPage(page)
         PDPageContentStream(document, page).use {
             it.drawImage(image, placement.x, placement.y, placement.width, placement.height)
+        }
+    }
+
+    /** By way of a file, as the JPEG of a large photo is too much for the heap. */
+    private fun createJpeg(document: PDDocument, bitmap: Bitmap, quality: Int): PDImageXObject {
+        val file = File.createTempFile("page", ".jpg", ToolCache.directory("pdf"))
+        try {
+            file.outputStream().use {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)) {
+                    throw IOException("Cannot compress the picture")
+                }
+            }
+            return file.inputStream().use {
+                PDImageXObject(
+                    document, it, COSName.DCT_DECODE, bitmap.width, bitmap.height, 8,
+                    PDDeviceRGB.INSTANCE
+                )
+            }
+        } finally {
+            file.delete()
         }
     }
 

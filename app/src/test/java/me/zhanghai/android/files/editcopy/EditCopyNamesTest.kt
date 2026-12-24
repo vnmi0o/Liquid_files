@@ -7,6 +7,8 @@ package me.zhanghai.android.files.editcopy
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditCopyNamesTest {
@@ -56,5 +58,13 @@ class EditCopyNamesTest {
         assertEquals(640 to 480, ImageSizes.fit(640, 480, 2048))
         assertEquals(4000 to 3000, ImageSizes.fit(4000, 3000, 0))
         assertEquals(1280 to 1, ImageSizes.fit(100000, 10, 1280))
+    }
+
+    @Test
+    fun aPictureWithinTheSizeIsKept() {
+        assertTrue(ImageSizes.isAlreadyWithin(1600, 1200, 2048))
+        assertTrue(ImageSizes.isAlreadyWithin(1536, 2048, 2048))
+        assertFalse(ImageSizes.isAlreadyWithin(1536, 2049, 2048))
+        assertFalse(ImageSizes.isAlreadyWithin(1600, 1200, 0))
     }
 }

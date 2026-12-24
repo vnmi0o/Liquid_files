@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.filetools
 
 import android.graphics.Bitmap
+import android.util.Log
 import android.util.LruCache
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -52,7 +53,7 @@ sealed class ToolStatus {
 
     class NeedsPassword(val path: Path, val wasWrong: Boolean) : ToolStatus()
 
-    class Failed(val message: String?) : ToolStatus()
+    class Failed(val error: Throwable) : ToolStatus()
 }
 
 /** What the screen of a tool works on, and the work itself. */
@@ -84,18 +85,12 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
             state[KEY_PICTURE_SIZE] = value
         }
 
-    /** The file that the camera was asked to write; it may outlive this process. */
-    var pendingCapture: String?
-        get() = state[KEY_CAPTURE]
-        set(value) {
-            state[KEY_CAPTURE] = value
-        }
-
     // Never saved.
     private val passwords = mutableMapOf<Path, String>()
 
     private var isStarted = false
     private var job: Job? = null
+    private var edgesJob: Job? = null
     private var isReduced = false
 
     private val thumbnails = object : LruCache<ScanPage, Bitmap>(MAX_THUMBNAIL_BYTES) {
@@ -109,7 +104,12 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
         isStarted = true
         val pages = state.get<ArrayList<ScanPage>>(KEY_PAGES)
         if (pages != null) {
-            _items.value = pages.filter { File(it.file).isFile }.map { ToolItem.Scan(it) }
+            val found = pages.filter { File(it.file).isFile }
+            if (found.size < pages.size) {
+                Log.e(FILE_TOOLS_TAG, "${pages.size - found.size} scanned photos are gone")
+            }
+            _items.value = found.map { ToolItem.Scan(it) }
+            findEdges()
             return
         }
         viewModelScope.launch(Dispatchers.IO) { ToolCache.deleteOld() }
@@ -151,12 +151,49 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
         if (pages.isNotEmpty() || state.contains(KEY_PAGES)) {
             state[KEY_PAGES] = pages.mapTo(ArrayList()) { it.page }
         }
+        findEdges()
     }
 
     fun remove(item: ToolItem) {
-        setItems(_items.value.orEmpty() - item)
+        val items = _items.value.orEmpty()
         if (item is ToolItem.Scan) {
+            // The item is another one once its edges have been found.
+            setItems(items.filterNot { it is ToolItem.Scan && it.page.file == item.page.file })
             File(item.page.file).delete()
+        } else {
+            setItems(items - item)
+        }
+    }
+
+    /** Adds photos as pages, whose edges are then found one after the other. */
+    fun addPhotos(files: List<String>) {
+        setItems(
+            _items.value.orEmpty() +
+                files.map { ToolItem.Scan(ScanPage(it, emptyList(), ScanLook.ENHANCED)) }
+        )
+    }
+
+    private fun findEdges() {
+        if (edgesJob?.isActive == true) {
+            return
+        }
+        edgesJob = viewModelScope.launch {
+            while (true) {
+                val file = _items.value.orEmpty().firstNotNullOfOrNull { item ->
+                    (item as? ToolItem.Scan)?.page?.takeIf { it.corners.isEmpty() }?.file
+                } ?: break
+                val corners = withContext(Dispatchers.IO) { ImageTools.findPage(Paths.get(file)) }
+                setItems(
+                    _items.value.orEmpty().map {
+                        if (it is ToolItem.Scan && it.page.file == file &&
+                            it.page.corners.isEmpty()) {
+                            ToolItem.Scan(it.page.copy(corners = corners))
+                        } else {
+                            it
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -180,17 +217,12 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
         )
     }
 
-    /** An empty file for the camera to write to. */
+    /** Where the camera puts the photos of this scan. */
     @Throws(IOException::class)
-    fun newCapture(): File {
+    fun photoDirectory(): File {
         val session = state.get<String>(KEY_SESSION)
             ?: UUID.randomUUID().toString().also { state[KEY_SESSION] = it }
-        val file = File(ToolCache.directory("scan-$session"), "${UUID.randomUUID()}.jpg")
-        if (!file.createNewFile()) {
-            throw IOException(file.path)
-        }
-        pendingCapture = file.path
-        return file
+        return ToolCache.directory("scan-$session")
     }
 
     fun getThumbnail(page: ScanPage): Bitmap? = thumbnails[page]
@@ -198,9 +230,16 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
     suspend fun loadThumbnail(page: ScanPage): Bitmap? =
         withContext(Dispatchers.IO) {
             try {
-                ImageTools.renderPage(page, null, THUMBNAIL_SIDE)
-            } catch (e: IOException) {
-                e.printStackTrace()
+                if (page.corners.isEmpty()) {
+                    ImageTools.load(Paths.get(page.file), THUMBNAIL_SIDE)
+                } else {
+                    ImageTools.renderPage(page, null, THUMBNAIL_SIDE)
+                }
+            } catch (e: Exception) {
+                Log.e(FILE_TOOLS_TAG, "Showing a page failed", e)
+                null
+            } catch (e: OutOfMemoryError) {
+                Log.e(FILE_TOOLS_TAG, "Showing a page failed", e)
                 null
             }
         }?.also { thumbnails.put(page, it) }
@@ -238,14 +277,18 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
                 ToolStatus.NeedsPassword(e.path, e.wasWrong)
             } catch (e: Exception) {
                 // Damaged files make the PDF library throw all kinds.
-                e.printStackTrace()
-                ToolStatus.Failed(e.localizedMessage)
+                failed(tool, items.size, e)
             } catch (e: OutOfMemoryError) {
-                ToolStatus.Failed(null)
+                failed(tool, items.size, e)
             } catch (e: StackOverflowError) {
-                ToolStatus.Failed(null)
+                failed(tool, items.size, e)
             }
         }
+    }
+
+    private fun failed(tool: FileTool, count: Int, error: Throwable): ToolStatus {
+        Log.e(FILE_TOOLS_TAG, "$tool failed with $count items, $pictureSize, $pageSize", error)
+        return ToolStatus.Failed(error)
     }
 
     private fun work(
@@ -265,7 +308,13 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
             )
             FileTool.IMAGES_TO_PDF, FileTool.SCAN_TO_PDF ->
                 PdfTools.create(items.size, pageSize, folder, fileName, progress) {
-                    render(items[it], pageSize, pictureSize)
+                    try {
+                        render(items[it], pageSize, pictureSize)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw ToolPageException(it + 1, e)
+                    }
                 }
         }
 
@@ -304,8 +353,11 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
         }
     }
 
-    override fun onCleared() {
-        // The screen is gone for good; after a process death it is restored instead.
+    /**
+     * Only for when the screen is finished. The system may also end it while the camera is in front,
+     * which clears this too, and then restores it with its pages.
+     */
+    fun deletePhotos() {
         val session = state.get<String>(KEY_SESSION) ?: return
         val directory = try {
             ToolCache.directory("scan-$session")
@@ -319,7 +371,6 @@ class FileToolViewModel(private val state: SavedStateHandle) : ViewModel() {
         const val KEY_NAME = "name"
         const val KEY_PAGE_SIZE = "page_size"
         const val KEY_PICTURE_SIZE = "picture_size"
-        const val KEY_CAPTURE = "capture"
         const val KEY_SESSION = "session"
         const val KEY_SOURCES = "sources"
         const val KEY_PAGES = "pages"

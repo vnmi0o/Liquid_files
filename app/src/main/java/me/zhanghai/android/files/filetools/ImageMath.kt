@@ -71,6 +71,15 @@ object ImageMath {
         return sample
     }
 
+    /** As [sampleSize], and never more than [maxPixels] in memory. */
+    fun boundedSampleSize(width: Int, height: Int, maxSide: Int, maxPixels: Long): Int {
+        var sample = sampleSize(width, height, maxSide)
+        while ((width / sample).toLong() * (height / sample) > maxPixels) {
+            sample *= 2
+        }
+        return sample
+    }
+
     /** Never larger than it is; [maxSide] 0 is no limit. */
     fun fit(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {
         val longer = max(width, height)

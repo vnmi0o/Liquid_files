@@ -53,6 +53,10 @@ object ImageSizes {
         return sample
     }
 
+    /** Whether [maxSide] changes nothing, as pictures are never enlarged. */
+    fun isAlreadyWithin(width: Int, height: Int, maxSide: Int): Boolean =
+        maxSide > 0 && max(width, height) <= maxSide
+
     /** Never larger than it is; [maxSide] 0 is no limit. */
     fun fit(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {
         val longer = max(width, height)

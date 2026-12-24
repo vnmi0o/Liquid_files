@@ -20,6 +20,14 @@ import java.io.IOException
 /** [format] null keeps the format of each file; [maxSide] 0 keeps its size. */
 data class ImageConvertOptions(val format: ImageFormat?, val maxSide: Int, val quality: Int)
 
+/** @param isSizeKept whether a smaller size was wanted but the picture was no larger already. */
+class ConvertedImage(
+    val path: Path,
+    val width: Int,
+    val height: Int,
+    val isSizeKept: Boolean
+)
+
 object ImageConverter {
     // BitmapFactory leaves these as stored; other formats are shown without their EXIF rotation.
     private val ORIENTED_TYPES = setOf("image/jpeg", "image/webp", "image/heic", "image/heif")
@@ -46,7 +54,7 @@ object ImageConverter {
         options: ImageConvertOptions,
         work: File,
         checkCancelled: () -> Unit
-    ): Path {
+    ): ConvertedImage {
         val local = File(work, "source")
         source.copyToLocalFile(local, checkCancelled)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -85,10 +93,16 @@ object ImageConverter {
                 throw IOException("Cannot write the picture")
             }
         }
+        val width = bitmap.width
+        val height = bitmap.height
         bitmap.recycle()
         val result = if (exif != null) copyDates(exif, encoded, File(work, "dated")) else encoded
         val name = format.fileName(source.fileName.toString(), mimeType)
-        return result.saveAsNewFile(source.parent, name, checkCancelled)
+        val path = result.saveAsNewFile(source.parent, name, checkCancelled)
+        return ConvertedImage(
+            path, width, height,
+            ImageSizes.isAlreadyWithin(bounds.outWidth, bounds.outHeight, options.maxSide)
+        )
     }
 
     /** Scales down and turns the right way up in one step. */
