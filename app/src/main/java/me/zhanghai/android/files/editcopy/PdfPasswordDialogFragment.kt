@@ -135,8 +135,10 @@ class PdfPasswordDialogFragment : AppCompatDialogFragment() {
                 )
                 binding.passwordLayout.error = state.errorRes?.let { getString(it) }
                 // The field is gone while there is nothing to type into it.
-                if (state.errorRes == null) {
-                    binding.passwordEdit.requestFocus()
+                binding.passwordEdit.requestFocus()
+                // What was wrong is replaced by what is typed next.
+                if (state.errorRes != null) {
+                    binding.passwordEdit.selectAll()
                 }
             }
             is PdfPasswordState.Done -> {

@@ -8,6 +8,7 @@ package me.zhanghai.android.files.filetools
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
@@ -49,6 +50,7 @@ import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.filelist.name
 import me.zhanghai.android.files.home.CategoryGridMath
 import me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout
+import me.zhanghai.android.files.ui.DialogBackdropBlur
 import me.zhanghai.android.files.ui.GlassMenu
 import me.zhanghai.android.files.ui.GlassScreen
 import me.zhanghai.android.files.ui.LargeTitleHeader
@@ -105,6 +107,10 @@ class FileToolActivity : AppActivity() {
     private lateinit var runButton: MaterialButton
     private lateinit var addButton: MaterialButton
     private var dialog: AlertDialog? = null
+
+    private val dialogBlur by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DialogBackdropBlur(this) else null
+    }
 
     private val sourceTypes: List<String>
         get() = if (tool == FileTool.MERGE_PDFS) {
@@ -449,10 +455,11 @@ class FileToolActivity : AppActivity() {
         layout.addView(edit)
         val padding = resources.getDimensionPixelSize(R.dimen.dialog_padding)
         val container = FrameLayout(this).apply {
-            setPadding(padding, padding / 2, padding, 0)
+            // The message above leaves enough room.
+            setPadding(padding, 0, padding, 0)
             addView(layout)
         }
-        dialog = MaterialAlertDialogBuilder(this)
+        val passwordDialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.file_action_archive_password_title)
             .setMessage(getString(R.string.file_tool_password_message, status.path.name))
             .setView(container)
@@ -463,7 +470,14 @@ class FileToolActivity : AppActivity() {
             }
             .setNegativeButton(android.R.string.cancel) { _, _ -> viewModel.clearStatus() }
             .setOnCancelListener { viewModel.clearStatus() }
-            .show()
+            .create()
+        passwordDialog.window!!.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        )
+        passwordDialog.show()
+        edit.requestFocus()
+        dialogBlur?.blurFor(passwordDialog)
+        dialog = passwordDialog
     }
 
     private fun confirmDiscard() {

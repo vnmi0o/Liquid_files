@@ -25,6 +25,7 @@ import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.filelist.name
 import me.zhanghai.android.files.filelist.supportsThumbnail
+import me.zhanghai.android.files.home.CategoryColors
 import me.zhanghai.android.files.util.layoutInflater
 
 /** Shows the one [view], which keeps what was entered while it is scrolled away. */
@@ -97,6 +98,7 @@ class ToolItemAdapter(
         val context = holder.itemView.context
         holder.job?.cancel()
         holder.image.dispose()
+        holder.image.clearColorFilter()
         val title: String
         when (val item = items[position]) {
             is ToolItem.Source -> {
@@ -104,11 +106,15 @@ class ToolItemAdapter(
                 title = file.name
                 holder.subtitle.text = file.attributes.fileSize.formatHumanReadable(context)
                 val iconRes = file.mimeType.iconRes
+                // The icon has the colour it has in the file list.
+                CategoryColors.colorForMime(context, file.mimeType.value)
+                    ?.let { holder.image.setColorFilter(it) }
                 if (file.supportsThumbnail) {
                     holder.image.load(file.path to file.attributes) {
                         size(context.resources.getDimensionPixelSize(R.dimen.file_tool_thumbnail))
                         placeholder(iconRes)
                         error(iconRes)
+                        listener(onSuccess = { _, _ -> holder.image.clearColorFilter() })
                     }
                 } else {
                     holder.image.setImageResource(iconRes)
