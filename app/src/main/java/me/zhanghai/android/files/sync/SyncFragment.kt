@@ -5,16 +5,16 @@
 
 package me.zhanghai.android.files.sync
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.os.Environment
 import android.text.InputType
 import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.Menu
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
@@ -24,15 +24,13 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.children
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -45,6 +43,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
@@ -53,10 +52,8 @@ import me.zhanghai.android.files.adaptive.TabSearch
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.navigation.NavigationFragment
-import me.zhanghai.android.files.navigation.NavigationIconColors
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.GlassMenu
-import me.zhanghai.android.files.ui.IconTileDrawable
 import me.zhanghai.android.files.util.copyText
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.putArgs
@@ -100,8 +97,15 @@ class SyncFragment : Fragment() {
     private lateinit var requests: ViewGroup
     private lateinit var folders: ViewGroup
     private lateinit var devices: ViewGroup
+    private lateinit var summary: ViewGroup
+    private lateinit var search: EditText
     private var toolbar: Toolbar? = null
     private var dialog: AlertDialog? = null
+
+    private var counters: SyncCounters? = null
+    private var speed = 0L to 0L
+    private var progress: SyncCompletion? = null
+    private var recentErrors = 0
 
     private val overview: SyncOverview?
         get() = (viewModel.state.value as? SyncState.Connected)?.overview
@@ -150,6 +154,9 @@ class SyncFragment : Fragment() {
         folders = view.findViewById(R.id.syncFolders)
         devices = view.findViewById(R.id.syncDevices)
         toolbar = view.findViewById(R.id.tabToolbar)
+        summary = view.findViewById(R.id.syncSummary)
+        search = view.findViewById(R.id.syncSearch)
+        search.doAfterTextChanged { overview?.let { bindOverview(it) } }
 
         addressField = view.findViewById(R.id.syncAddress)
         addressLayout = view.findViewById(R.id.syncAddressLayout)
@@ -195,12 +202,91 @@ class SyncFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             // Only while the tab is shown.
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch { followSpeed() }
                 viewModel.monitor {
                     offerRequestedFolder()
                     offerPickedFolder()
                 }
             }
         }
+    }
+
+    /** Speeds are not in the events, so they are read every few seconds. */
+    private suspend fun followSpeed() {
+        while (true) {
+            if (overview != null) {
+                val answer = viewModel.quietQuery {
+                    Triple(connections(), completion(), recentErrors().size)
+                }
+                if (answer != null) {
+                    speed = answer.first.total.rates(counters)
+                    counters = answer.first.total
+                    progress = answer.second
+                    recentErrors = answer.third
+                    overview?.let { bindSummary(it) }
+                }
+            }
+            delay(SPEED_MILLIS)
+        }
+    }
+
+    private fun size(bytes: Long): String = Formatter.formatShortFileSize(requireContext(), bytes)
+
+    private fun bindSummary(overview: SyncOverview) {
+        val states = overview.folders.map {
+            SyncParser.folderState(it, overview.statuses[it.id])
+        }
+        val needed = overview.statuses.values.sumOf { it.needBytes }
+        val total = overview.statuses.values.sumOf { it.globalBytes }
+        val title = when {
+            SyncFolderState.FAILED in states -> getString(R.string.sync_has_errors)
+            SyncFolderState.SYNCING in states -> getString(
+                R.string.sync_syncing_left,
+                SyncParser.percent(SyncFolderStatus("", total, needed, 0)), size(needed)
+            )
+            SyncFolderState.SCANNING in states -> getString(R.string.sync_scanning)
+            states.isNotEmpty() && states.all { it == SyncFolderState.PAUSED } ->
+                getString(R.string.sync_paused)
+            SyncFolderState.OUT_OF_SYNC in states -> getString(R.string.sync_out_of_sync)
+            else -> getString(R.string.sync_up_to_date)
+        }
+        val connected = overview.devices.count { it.connected }
+        var subtitle = resources.getQuantityString(
+            R.plurals.sync_summary, overview.devices.size, connected, overview.devices.size,
+            size(speed.first), size(speed.second)
+        )
+        val left = progress?.needBytes ?: 0
+        if (SyncFolderState.SYNCING !in states && left > 0) {
+            subtitle += "\n" + getString(R.string.sync_left, size(left))
+        }
+        if (recentErrors > 0) {
+            subtitle += "\n" + resources.getQuantityString(
+                R.plurals.sync_recent_errors, recentErrors, recentErrors
+            )
+        }
+        bindRows(
+            summary,
+            listOf(
+                SyncRow(
+                    "summary", title, subtitle, R.drawable.device_icon_white_24dp,
+                    subtitleLines = 3
+                ) { openActivityPage() }
+            )
+        )
+    }
+
+    private fun openPage(kind: SyncPage.Kind, id: String, title: String) {
+        startActivitySafe(
+            SyncSettingsActivity::class.createIntent().putArgs(
+                SyncSettingsActivity.Args(
+                    SyncSettingsTarget(SyncSettingsTarget.Kind.OPTIONS), title, SyncPage(kind, id)
+                )
+            )
+        )
+    }
+
+    private fun openActivityPage() {
+        openPage(SyncPage.Kind.ACTIVITY, "", getString(R.string.sync_activity))
     }
 
     private fun connect(apiKey: String) {
@@ -295,21 +381,13 @@ class SyncFragment : Fragment() {
             SyncException.Kind.FAILED -> getString(R.string.sync_failed, failure.message)
         }
 
-    private class Row(
-        val key: String,
-        @DrawableRes val iconRes: Int,
-        val title: String,
-        val subtitle: String,
-        val onClick: (View) -> Unit
-    )
-
     private fun bindOverview(overview: SyncOverview) {
         val requestRows = overview.pendingDevices.map { pending ->
             val name = pending.name.ifEmpty { SyncParser.shortId(pending.id) }
-            Row(
-                "device ${pending.id}", R.drawable.computer_icon_white_24dp,
-                getString(R.string.sync_device_wants, name),
-                getString(R.string.sync_device_wants_subtitle, SyncParser.shortId(pending.id))
+            SyncRow(
+                "device ${pending.id}", getString(R.string.sync_device_wants, name),
+                getString(R.string.sync_device_wants_subtitle, SyncParser.shortId(pending.id)),
+                R.drawable.computer_icon_white_24dp
             ) { anchor ->
                 showMenu(
                     anchor,
@@ -324,28 +402,42 @@ class SyncFragment : Fragment() {
         requestsLabel.isVisible = requestRows.isNotEmpty()
         requests.isVisible = requestRows.isNotEmpty()
 
-        val folderRows = overview.folders.map { folderRow(overview, it) }
+        bindSummary(overview)
+        search.isVisible = overview.folders.size > SEARCH_FROM
+        val query = if (search.isVisible) search.text.toString().trim() else ""
+        val folderRows = overview.folders
+            .filter {
+                query.isEmpty() || it.name.contains(query, true) || it.path.contains(query, true)
+            }
+            .map { folderRow(overview, it) }
         bindRows(
             folders,
             folderRows.ifEmpty {
                 listOf(
-                    Row(
-                        "empty", R.drawable.directory_icon_white_24dp,
-                        getString(R.string.sync_add_folder), getString(R.string.sync_no_folders)
-                    ) { startPicking(null) }
+                    if (query.isEmpty()) {
+                        SyncRow(
+                            "empty", getString(R.string.sync_add_folder),
+                            getString(R.string.sync_no_folders),
+                            R.drawable.directory_icon_white_24dp
+                        ) { startPicking(null) }
+                    } else {
+                        SyncRow("no match", getString(R.string.sync_no_match))
+                    }
                 )
             }
         )
 
-        val thisDevice = Row(
-            "self", R.drawable.device_icon_white_24dp, getString(R.string.sync_this_device),
-            getString(R.string.sync_this_device_subtitle, SyncParser.shortId(overview.myId))
+        val thisDevice = SyncRow(
+            "self", getString(R.string.sync_this_device),
+            getString(R.string.sync_this_device_subtitle, SyncParser.shortId(overview.myId)),
+            R.drawable.device_icon_white_24dp
         ) { anchor ->
             showMenu(
                 anchor,
                 R.string.sync_share_id to { shareText(overview.myId) },
                 R.string.sync_copy_id to { copyText(overview.myId) },
                 R.string.sync_device_id to { showDeviceId(overview.myId) },
+                R.string.sync_qr to { showQrCode(overview.myId) },
                 R.string.sync_settings_options to { openOptions() }
             )
         }
@@ -387,15 +479,19 @@ class SyncFragment : Fragment() {
             SyncFolderState.UNKNOWN -> getString(R.string.sync_unknown)
         }
 
-    private fun folderRow(overview: SyncOverview, folder: SyncFolder): Row {
+    private fun folderRow(overview: SyncOverview, folder: SyncFolder): SyncRow {
         val status = overview.statuses[folder.id]
         val stateText = folderStateText(overview, folder, status)
         val failed = SyncParser.folderState(folder, status) == SyncFolderState.FAILED
-        return Row(
-            "folder ${folder.id}", R.drawable.directory_icon_white_24dp, folder.name,
-            getString(R.string.sync_folder_subtitle, stateText, shortPath(folder.path))
+        return SyncRow(
+            "folder ${folder.id}", folder.name,
+            getString(R.string.sync_folder_subtitle, stateText, shortPath(folder.path)),
+            R.drawable.directory_icon_white_24dp
         ) { anchor ->
             val items = mutableListOf<Pair<Int, () -> Unit>>()
+            items += R.string.sync_details to {
+                openPage(SyncPage.Kind.FOLDER, folder.id, folder.name)
+            }
             if (failed) {
                 items += R.string.sync_show_errors to { showErrors(folder, status?.error.orEmpty()) }
             }
@@ -445,7 +541,7 @@ class SyncFragment : Fragment() {
         }
     }
 
-    private fun deviceRow(device: SyncDevice): Row {
+    private fun deviceRow(device: SyncDevice): SyncRow {
         val stateText = getString(
             when {
                 device.paused -> R.string.sync_paused
@@ -453,11 +549,14 @@ class SyncFragment : Fragment() {
                 else -> R.string.sync_disconnected
             }
         )
-        return Row(
-            "peer ${device.id}", R.drawable.computer_icon_white_24dp, device.displayName, stateText
+        return SyncRow(
+            "peer ${device.id}", device.displayName, stateText, R.drawable.computer_icon_white_24dp
         ) { anchor ->
             showMenu(
                 anchor,
+                R.string.sync_details to {
+                    openPage(SyncPage.Kind.DEVICE, device.id, device.displayName)
+                },
                 (if (device.paused) R.string.sync_resume else R.string.sync_pause) to {
                     viewModel.perform { setDevicePaused(device.id, !device.paused) }
                 },
@@ -475,24 +574,21 @@ class SyncFragment : Fragment() {
         }
     }
 
-    private fun offerRow(overview: SyncOverview, offer: SyncPendingFolder): Row {
+    private fun offerRow(overview: SyncOverview, offer: SyncPendingFolder): SyncRow {
         val deviceName = overview.devices.find { it.id == offer.deviceId }?.displayName
             ?: SyncParser.shortId(offer.deviceId)
         val label = offer.label.ifEmpty { offer.id }
         val existing = overview.folders.find { it.id == offer.id }
         val title = getString(R.string.sync_folder_offered, label, deviceName)
-        return Row(
-            "offer ${offer.id} ${offer.deviceId}", R.drawable.directory_icon_white_24dp, title,
-            existing?.let { shortPath(it.path) } ?: getString(R.string.sync_tap_to_accept)
+        return SyncRow(
+            "offer ${offer.id} ${offer.deviceId}", title,
+            existing?.let { shortPath(it.path) } ?: getString(R.string.sync_tap_to_accept),
+            R.drawable.directory_icon_white_24dp
         ) { anchor ->
             if (existing != null) {
                 showMenu(
                     anchor,
-                    R.string.sync_accept to {
-                        viewModel.perform {
-                            changeFolderDevices(existing.id, listOf(offer.deviceId), emptyList())
-                        }
-                    },
+                    R.string.sync_accept to { acceptIntoExisting(overview, offer, existing) },
                     R.string.sync_ignore to { confirmIgnoreFolder(offer, label) }
                 )
             } else {
@@ -584,71 +680,40 @@ class SyncFragment : Fragment() {
         }
     }
 
-    /** Rows are kept across refreshes, so that a press is not interrupted. */
-    private fun bindRows(container: ViewGroup, rows: List<Row>) {
-        val old = container.children.associateByTo(mutableMapOf()) { it.tag as String }
-        rows.forEachIndexed { index, row ->
-            val view = old.remove(row.key) ?: createRow(container, row)
-            if (container.getChildAt(index) !== view) {
-                container.removeView(view)
-                container.addView(view, index)
-            }
-            view.findViewById<TextView>(R.id.locationName).text = row.title
-            val subtitle = view.findViewById<TextView>(R.id.locationSubtitle)
-            if (subtitle.text.toString() != row.subtitle) {
-                subtitle.text = row.subtitle
-            }
-            view.setOnClickListener {
-                row.onClick(it)
-                touchX = null
-            }
-        }
-        old.values.forEach { container.removeView(it) }
-    }
+    private val rows = SyncRows()
 
-    /** Where the finger is on a row, for its menu to open there. */
-    private var touchX: Int? = null
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun createRow(container: ViewGroup, row: Row): View {
-        val context = container.context
-        val view =
-            LayoutInflater.from(context).inflate(R.layout.home_location_item, container, false)
-        view.tag = row.key
-        view.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                touchX = event.x.toInt()
-            }
-            false
-        }
-        view.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(
-            IconTileDrawable(
-                context, AppCompatResources.getDrawable(context, row.iconRes)!!,
-                ContextCompat.getColor(context, NavigationIconColors.colorRes(row.iconRes))
-            )
-        )
-        return view
+    private fun bindRows(container: ViewGroup, list: List<SyncRow>) {
+        rows.bind(container, list)
     }
 
     private fun showMenu(anchor: View, vararg items: Pair<Int, () -> Unit>) {
         // Only for its menu; GlassMenu draws it.
         val menu = PopupMenu(anchor.context, anchor).menu
         items.forEachIndexed { index, (title, _) -> menu.add(Menu.NONE, index, index, title) }
-        GlassMenu.show(anchor, menu, touchX) { items[it.itemId].second() }
+        GlassMenu.show(anchor, menu, rows.touchX) { items[it.itemId].second() }
     }
 
     private fun showAddMenu(anchor: View) {
         // A finger that only scrolled over a row is not where this menu belongs.
-        touchX = null
+        rows.touchX = null
         showMenu(
             anchor,
             R.string.sync_add_folder to { startPicking(null) },
             R.string.sync_add_device to { askNewDevice() },
             R.string.sync_share_id to { shareMyId() },
+            R.string.sync_activity to { openActivityPage() },
+            R.string.sync_rescan_all to { viewModel.scanAll() },
+            R.string.sync_pause_all to { setAllPaused(true) },
+            R.string.sync_resume_all to { setAllPaused(false) },
             R.string.sync_ignored to { showIgnored() },
             R.string.sync_settings_options to { openOptions() },
             R.string.sync_open_app to { openSyncthing() }
         )
+    }
+
+    private fun setAllPaused(paused: Boolean) {
+        val folders = overview?.folders?.filter { it.paused != paused } ?: return
+        viewModel.perform { folders.forEach { setFolderPaused(it.id, paused) } }
     }
 
     private fun shareMyId() {
@@ -690,21 +755,29 @@ class SyncFragment : Fragment() {
             showToast(R.string.sync_folder_taken)
             return
         }
-        val overlapping = overview.folders.find { SyncPaths.overlaps(it.path, path) }
         viewLifecycleOwner.lifecycleScope.launch {
+            val home = viewModel.query { system().home } ?: return@launch
+            if (SyncPaths.isRoot(path, home)) {
+                showToast(R.string.sync_folder_root)
+                return@launch
+            }
+            val overlapping = withContext(Dispatchers.IO) {
+                SyncPlaces.overlapping(overview.folders, path, home)
+            }
+            if (overlapping != null) {
+                showToast(getString(R.string.sync_move_overlaps, overlapping.name))
+                return@launch
+            }
             // Files of one's own are what a new folder is for; an offered one would mix with them.
             val hasFiles = offerId != null &&
                 withContext(Dispatchers.IO) { SyncPlaces.hasContent(path) }
-            val warnings = listOfNotNull(
-                overlapping?.let { getString(R.string.sync_folder_overlaps, it.name) },
-                if (hasFiles) getString(R.string.sync_folder_not_empty) else null
-            )
-            if (warnings.isEmpty()) {
+            if (!hasFiles) {
                 usePlace(path, offerId)
             } else {
                 confirm(
                     R.string.sync_use_folder,
-                    (listOf(shortPath(path)) + warnings).joinToString("\n\n")
+                    shortPath(path) + "\n\n" + getString(R.string.sync_folder_not_empty),
+                    android.R.string.ok
                 ) { usePlace(path, offerId) }
             }
         }
@@ -725,10 +798,26 @@ class SyncFragment : Fragment() {
         val deviceIds = offers.map { it.deviceId }
         val encrypted = offers.any { it.receiveEncrypted }
         val taken = getString(R.string.sync_folder_id_taken)
-        viewModel.perform {
-            if (!addFolder(offerId, label, path, deviceIds, encrypted)) {
-                throw SyncException(SyncException.Kind.FAILED, taken)
+        fun add(passwords: Map<String, String>) {
+            viewModel.perform {
+                if (!addFolder(offerId, label, path, deviceIds, encrypted, passwords)) {
+                    throw SyncException(SyncException.Kind.FAILED, taken)
+                }
             }
+        }
+        // Devices that keep it encrypted all use the same password.
+        val needPassword = if (encrypted) {
+            emptyList()
+        } else {
+            offers.filter { offer ->
+                offer.remoteEncrypted ||
+                    overview.devices.any { it.id == offer.deviceId && it.untrusted }
+            }.map { it.deviceId }
+        }
+        if (needPassword.isEmpty()) {
+            add(emptyMap())
+        } else {
+            askPassword(label) { password -> add(needPassword.associateWith { password }) }
         }
     }
 
@@ -766,13 +855,76 @@ class SyncFragment : Fragment() {
         )
     }
 
+    /** A device that keeps the folder encrypted is only shared with using its password. */
+    private fun acceptIntoExisting(
+        overview: SyncOverview,
+        offer: SyncPendingFolder,
+        existing: SyncFolder
+    ) {
+        val untrusted = overview.devices.any { it.id == offer.deviceId && it.untrusted }
+        if ((!offer.remoteEncrypted && !untrusted) || existing.type == "receiveencrypted") {
+            viewModel.perform {
+                changeFolderDevices(existing.id, listOf(offer.deviceId), emptyList())
+            }
+            return
+        }
+        askPassword(existing.name) { password ->
+            viewModel.perform {
+                changeFolderDevices(
+                    existing.id, listOf(offer.deviceId), emptyList(),
+                    mapOf(offer.deviceId to password)
+                )
+            }
+        }
+    }
+
+    private fun askPassword(title: String, onPassword: (String) -> Unit) {
+        val context = requireContext()
+        val form = createForm(context)
+        val field = form.addPasswordField(R.string.sync_password)
+        showDialog(
+            MaterialAlertDialogBuilder(context)
+                .setTitle(title)
+                .setMessage(R.string.sync_password_message)
+                .setView(form.scrolling())
+                .setPositiveButton(R.string.sync_accept) { _, _ ->
+                    val password = field.text.toString()
+                    if (password.isEmpty()) {
+                        showToast(R.string.sync_password_needed)
+                    } else {
+                        onPassword(password)
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+        )
+    }
+
     private fun askShare(folder: SyncFolder) {
         val context = requireContext()
         val devices = overview?.devices ?: return
         val form = createForm(context)
+        val passwordFields = mutableMapOf<String, EditText>()
         val checks = devices.map { device ->
             val check = form.addCheck(device.displayName)
             check.isChecked = device.id in folder.deviceIds
+            // Only for a device that is being added, or that has a password to change.
+            if (folder.type != "receiveencrypted") {
+                val field = form.addPasswordField(
+                    if (device.untrusted) {
+                        R.string.sync_password
+                    } else {
+                        R.string.sync_password_optional
+                    }
+                )
+                passwordFields[device.id] = field
+                val layout = field.parent.parent as View
+                layout.isVisible = check.isChecked &&
+                    (device.id !in folder.deviceIds || device.id in folder.encryptedFor)
+                check.setOnCheckedChangeListener { _, isChecked ->
+                    layout.isVisible = isChecked &&
+                        (device.id !in folder.deviceIds || device.id in folder.encryptedFor)
+                }
+            }
             check to device.id
         }
         showDialog(
@@ -786,8 +938,20 @@ class SyncFragment : Fragment() {
                     val remove = checks.filter {
                         !it.first.isChecked && it.second in folder.deviceIds
                     }.map { it.second }
-                    if (add.isNotEmpty() || remove.isNotEmpty()) {
-                        viewModel.perform { changeFolderDevices(folder.id, add, remove) }
+                    val passwords = passwordFields.mapValues { it.value.text.toString() }
+                        .filter { (id, password) ->
+                            password.isNotEmpty() && checks.any {
+                                it.second == id && it.first.isChecked
+                            }
+                        }
+                    val missing = devices.any {
+                        it.untrusted && it.id in add && it.id !in passwords &&
+                            folder.type != "receiveencrypted"
+                    }
+                    if (missing) {
+                        showToast(R.string.sync_password_needed)
+                    } else if (add.isNotEmpty() || remove.isNotEmpty() || passwords.isNotEmpty()) {
+                        share(folder, add, remove, passwords)
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -807,6 +971,13 @@ class SyncFragment : Fragment() {
             }
         }
         val name = form.addField(R.string.sync_device_name, "")
+        viewLifecycleOwner.lifecycleScope.launch {
+            for (nearby in viewModel.quietQuery { nearbyDevices() }.orEmpty().take(MAX_NEARBY)) {
+                form.addButton(
+                    getString(R.string.sync_nearby, SyncParser.shortId(nearby))
+                ) { id.setText(nearby) }
+            }
+        }
         val invalid = getString(R.string.sync_invalid_device_id)
         val taken = getString(R.string.sync_device_taken)
         showDialog(
@@ -847,6 +1018,53 @@ class SyncFragment : Fragment() {
         dialog?.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
     }
 
+    private fun showQrCode(id: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val bytes = viewModel.query { qrCode(id) } ?: return@launch
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@launch
+            val image = ImageView(requireContext()).apply {
+                // Sharp squares: the picture is small.
+                setImageDrawable(
+                    BitmapDrawable(resources, bitmap).apply { isFilterBitmap = false }
+                )
+                contentDescription = getString(R.string.sync_qr)
+                adjustViewBounds = true
+                minimumHeight = (240 * resources.displayMetrics.density).toInt()
+                val padding = (24 * resources.displayMetrics.density).toInt()
+                setPadding(padding, padding, padding, 0)
+            }
+            showDialog(
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.sync_device_id)
+                    .setView(image)
+                    .setPositiveButton(R.string.sync_share) { _, _ -> shareText(id) }
+                    .setNegativeButton(android.R.string.cancel, null)
+            )
+        }
+    }
+
+    /** Sharing files that are there already sends them, so that is said first. */
+    private fun share(
+        folder: SyncFolder,
+        add: List<String>,
+        remove: List<String>,
+        passwords: Map<String, String>
+    ) {
+        val change = {
+            viewModel.perform { changeFolderDevices(folder.id, add, remove, passwords) }
+        }
+        val hasFiles = (overview?.statuses?.get(folder.id)?.globalBytes ?: 0) > 0
+        if (add.isEmpty() || !hasFiles) {
+            change()
+        } else {
+            confirm(
+                R.string.sync_share_with,
+                getString(R.string.sync_share_message, folder.name),
+                R.string.sync_share
+            ) { change() }
+        }
+    }
+
     private fun copyText(text: String) {
         clipboardManager.copyText(text, requireContext())
     }
@@ -858,12 +1076,17 @@ class SyncFragment : Fragment() {
         startActivitySafe(Intent.createChooser(intent, null))
     }
 
-    private fun confirm(titleRes: Int, text: String, action: () -> Unit) {
+    private fun confirm(
+        titleRes: Int,
+        text: String,
+        positiveRes: Int = titleRes,
+        action: () -> Unit
+    ) {
         showDialog(
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(titleRes)
                 .setMessage(text)
-                .setPositiveButton(android.R.string.ok) { _, _ -> action() }
+                .setPositiveButton(positiveRes) { _, _ -> action() }
                 .setNegativeButton(android.R.string.cancel, null)
         )
     }
@@ -905,11 +1128,23 @@ class SyncFragment : Fragment() {
         return check
     }
 
+    private fun LinearLayout.addPasswordField(labelRes: Int): EditText {
+        val field = addField(labelRes, "")
+        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        (field.parent.parent as TextInputLayout).endIconMode =
+            TextInputLayout.END_ICON_PASSWORD_TOGGLE
+        return field
+    }
+
     private fun LinearLayout.addButton(textRes: Int, onClick: () -> Unit) {
+        addButton(getString(textRes), onClick)
+    }
+
+    private fun LinearLayout.addButton(text: CharSequence, onClick: () -> Unit) {
         val button = MaterialButton(
             context, null, androidx.appcompat.R.attr.borderlessButtonStyle
         ).apply {
-            setText(textRes)
+            this.text = text
             minHeight = (48 * resources.displayMetrics.density).toInt()
             setOnClickListener { onClick() }
         }
@@ -962,6 +1197,9 @@ class SyncFragment : Fragment() {
         const val STATE_AWAITING_KEY = "awaiting_key"
         const val STATE_PICKED_PATH = "picked_path"
         const val STATE_REQUESTED_PATH = "requested_path"
+        const val SPEED_MILLIS = 3000L
+        const val SEARCH_FROM = 3
+        const val MAX_NEARBY = 5
         val APP_PACKAGES = listOf(
             "com.github.catfriend1.syncthingandroid", "com.github.catfriend1.syncthingfork",
             "com.nutomic.syncthingandroid"

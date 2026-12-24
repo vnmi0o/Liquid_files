@@ -132,6 +132,6 @@ class ShellPill(private val bar: LiquidGlassTabBar, backdrop: View) {
     }
 
     private companion object {
-        const val MAX_LABEL_DP = 14f
+        const val MAX_LABEL_DP = 11f
     }
 }

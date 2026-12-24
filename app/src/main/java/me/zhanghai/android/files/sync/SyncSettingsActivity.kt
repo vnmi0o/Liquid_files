@@ -60,12 +60,9 @@ class SyncSettingsActivity : AppActivity() {
                 }
             }
         if (savedInstanceState == null) {
-            supportFragmentManager.commit {
-                add(
-                    R.id.syncSettingsContent,
-                    SyncSettingsFragment().putArgs(SyncSettingsFragment.Args(args.target))
-                )
-            }
+            val fragment = args.page?.createFragment()
+                ?: SyncSettingsFragment().putArgs(SyncSettingsFragment.Args(args.target))
+            supportFragmentManager.commit { add(R.id.syncSettingsContent, fragment) }
         }
     }
 
@@ -95,5 +92,10 @@ class SyncSettingsActivity : AppActivity() {
     }
 
     @Parcelize
-    class Args(val target: SyncSettingsTarget, val title: String) : ParcelableArgs
+    class Args(
+        val target: SyncSettingsTarget,
+        val title: String,
+        /** Set for a screen that shows something instead of changing settings. */
+        val page: SyncPage? = null
+    ) : ParcelableArgs
 }

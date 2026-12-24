@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  ~ Copyright (c) 2026 LiquidFiles contributors
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="sync_details">Details</string>
+    <string name="sync_activity">Activity</string>
+    <string name="sync_search">Search folders</string>
+    <string name="sync_no_match">No folder matches</string>
+    <string name="sync_qr">QR code</string>
+    <string name="sync_nearby">Nearby: %1$s</string>
+    <string name="sync_rescan_all">Rescan all</string>
+    <string name="sync_pause_all">Pause all folders</string>
+    <string name="sync_resume_all">Resume all folders</string>
+    <string name="sync_has_errors">Has errors</string>
+    <string name="sync_syncing_now">Syncing</string>
+    <plurals name="sync_summary">
+        <item quantity="one">%1$d of %2$d device · ↓ %3$s/s · ↑ %4$s/s</item>
+        <item quantity="other">%1$d of %2$d devices · ↓ %3$s/s · ↑ %4$s/s</item>
+    </plurals>
+    <string name="sync_left">%1$s left</string>
+    <plurals name="sync_recent_errors">
+        <item quantity="one">%d recent error</item>
+        <item quantity="other">%d recent errors</item>
+    </plurals>
+    <string name="sync_password">Encryption password</string>
+    <string name="sync_password_optional">Encryption password (optional)</string>
+    <string name="sync_password_message">The other device keeps this folder encrypted. Type the same password that it was encrypted with.</string>
+    <string name="sync_password_needed">That device needs a password</string>
+    <string name="sync_share_message">“%1$s” has files. They will be sent to the added devices.</string>
+    <string name="sync_folder_root">A whole storage or the home folder cannot be synced. Choose a folder inside it.</string>
+    <string name="sync_move_copy">Copy and move</string>
+    <string name="sync_move_conflict">Nothing was changed: “%1$s” is already in the new place and is different.</string>
+    <string name="sync_move_no_space">Nothing was changed: there is not enough space to copy the files.</string>
+
+    <string name="sync_errors">Errors</string>
+    <string name="sync_still_needed">Still needed</string>
+    <plurals name="sync_items_and_size">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
+    <string name="sync_folder_path">Location</string>
+    <string name="sync_override">Override</string>
+    <string name="sync_override_message">The other devices get this device’s files. Changes made on them are replaced, and files that are only there are deleted.</string>
+    <string name="sync_revert">Revert changes</string>
+    <plurals name="sync_revert_message">
+        <item quantity="one">The %1$d item changed here is put back as it is on the other devices. Files that were only added here are deleted.</item>
+        <item quantity="other">The %1$d items changed here are put back as they are on the other devices. Files that were only added here are deleted.</item>
+    </plurals>
+    <string name="sync_restore_versions">Restore old versions</string>
+    <string name="sync_restore">Restore</string>
+    <string name="sync_restore_message">Restore “%1$s” as it was on %2$s? The current file is kept as a version.</string>
+    <string name="sync_restored">Restored</string>
+    <string name="sync_no_versions">No old versions</string>
+    <plurals name="sync_version_count">
+        <item quantity="one">%d version</item>
+        <item quantity="other">%d versions</item>
+    </plurals>
+
+    <string name="sync_transfers">Files in transfer</string>
+    <string name="sync_receiving">Receiving</string>
+    <string name="sync_sending">Sending</string>
+    <string name="sync_shared_folders">Shared folders</string>
+    <string name="sync_speed">Speed</string>
+    <string name="sync_speed_value">↓ %1$s/s · ↑ %2$s/s</string>
+    <string name="sync_last_seen">Last seen %1$s</string>
+    <string name="sync_never_seen">Never seen</string>
+    <string name="sync_progress">Progress</string>
+    <plurals name="sync_percent_left">
+        <item quantity="one">%1$d%% · %2$d item, %3$s left</item>
+        <item quantity="other">%1$d%% · %2$d items, %3$s left</item>
+    </plurals>
+    <string name="sync_encryption">Encryption</string>
+    <string name="sync_version">Version</string>
+    <string name="sync_not_accepted">Not accepted there yet</string>
+
+    <string name="sync_clear_errors">Clear errors</string>
+    <string name="sync_logs">Logs</string>
+    <string name="sync_log_levels">Log levels</string>
+    <string name="sync_about">About</string>
+    <string name="sync_recent_changes">Recent changes</string>
+    <string name="sync_change_local">here</string>
+    <string name="sync_change_remote">from another device</string>
+    <string name="sync_no_changes">Nothing has changed since Syncthing started</string>
+
+    <string name="sync_uptime">Running for</string>
+    <string name="sync_config_path">Settings file</string>
+    <string name="sync_database_path">Database</string>
+    <string name="sync_discovery">Discovery</string>
+    <string name="sync_listeners">Listeners</string>
+    <string name="sync_working">Working</string>
+    <string name="sync_upgrade">Check for upgrade</string>
+    <string name="sync_upgrade_message">Upgrade Syncthing to %1$s? It restarts.</string>
+    <string name="sync_support_bundle">Save support bundle</string>
+    <string name="sync_saved">Saved</string>
+    <string name="sync_open_web">Open web page</string>
+    <string name="sync_restart">Restart</string>
+    <string name="sync_restart_message">Restart Syncthing? Syncing stops for a moment.</string>
+    <string name="sync_shutdown">Shut down</string>
+    <string name="sync_shutdown_message">Shut Syncthing down? Nothing syncs until it is started again from Syncthing-Fork.</string>
+
+    <string name="sync_settings_bad_json">That is not valid JSON</string>
+    <string name="sync_settings_not_set">Not set</string>
+    <string name="sync_settings_sync_ownership">Apply file ownership</string>
+    <string name="sync_settings_sync_ownership_summary">Set owners as they are on other devices</string>
+    <string name="sync_settings_send_ownership">Send file ownership</string>
+    <string name="sync_settings_send_ownership_summary">Tell other devices who owns the files</string>
+    <string name="sync_settings_sync_xattrs">Apply extended attributes</string>
+    <string name="sync_settings_sync_xattrs_summary">Set attributes as they are on other devices</string>
+    <string name="sync_settings_send_xattrs">Send extended attributes</string>
+    <string name="sync_settings_send_xattrs_summary">Tell other devices the files’ attributes</string>
+    <string name="sync_settings_untrusted">Untrusted</string>
+    <string name="sync_settings_untrusted_summary">It only gets folders encrypted with a password</string>
+    <string name="sync_settings_networks">Allowed networks</string>
+    <string name="sync_settings_networks_message">One per line, such as 192.168.0.0/16. Leave empty for any.</string>
+    <string name="sync_settings_networks_any">Any</string>
+    <string name="sync_settings_usage">Usage reporting</string>
+    <string name="sync_settings_usage_summary">Let Syncthing send anonymous statistics to its makers</string>
+    <string name="sync_settings_gui">Web page</string>
+    <string name="sync_settings_gui_user">User name</string>
+    <string name="sync_settings_gui_password">Password</string>
+    <string name="sync_settings_gui_password_message">Type a new password. Leave empty to keep the current one.</string>
+    <string name="sync_settings_gui_password_summary">Tap to set a new one</string>
+    <string name="sync_settings_gui_address_warning">If the port changes or the address stops including this device, you have to disconnect and connect again here.</string>
+    <string name="sync_settings_ldap">LDAP</string>
+    <string name="sync_settings_ldap_address">Server address</string>
+    <string name="sync_settings_ldap_bind">Bind DN</string>
+    <string name="sync_settings_ldap_bind_message">%s stands for the user name.</string>
+    <string name="sync_settings_ldap_base">Search base DN</string>
+    <string name="sync_settings_ldap_filter">Search filter</string>
+    <string name="sync_settings_defaults">Defaults</string>
+    <string name="sync_settings_default_folder">New folders</string>
+    <string name="sync_settings_default_device">New devices</string>
+    <string name="sync_settings_editor">Advanced editor</string>
+    <string name="sync_settings_editor_options">All options</string>
+    <string name="sync_settings_editor_message">Edit the values you want to change. Passwords and keys are not shown and stay as they are.</string>
+</resources>

@@ -28,9 +28,11 @@ import me.zhanghai.android.files.ui.BounceOverscroll
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
+import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.showToast
+import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.viewModels
 import org.json.JSONArray
 import org.json.JSONObject
@@ -103,8 +105,10 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             true
         }
         when (args.target.kind) {
-            SyncSettingsTarget.Kind.FOLDER -> addFolderRows()
-            SyncSettingsTarget.Kind.DEVICE -> addDeviceRows()
+            SyncSettingsTarget.Kind.FOLDER, SyncSettingsTarget.Kind.DEFAULT_FOLDER ->
+                addFolderRows()
+            SyncSettingsTarget.Kind.DEVICE, SyncSettingsTarget.Kind.DEFAULT_DEVICE ->
+                addDeviceRows()
             SyncSettingsTarget.Kind.OPTIONS -> addOptionRows()
         }
         sections.forEach { it.isVisible = false }
@@ -172,7 +176,8 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
                 val shortId = SyncParser.shortId(args.target.id)
                 activity.setTitles(values.optString("name").ifEmpty { shortId }, shortId)
             }
-            SyncSettingsTarget.Kind.OPTIONS -> activity.setSubtitle(null)
+            SyncSettingsTarget.Kind.OPTIONS, SyncSettingsTarget.Kind.DEFAULT_FOLDER,
+            SyncSettingsTarget.Kind.DEFAULT_DEVICE -> activity.setSubtitle(null)
         }
     }
 
@@ -192,6 +197,9 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         return when (error.reason) {
             SyncMoveException.Reason.ENCRYPTED -> getString(R.string.sync_move_encrypted)
             SyncMoveException.Reason.OVERLAPS -> getString(R.string.sync_move_overlaps, detail)
+            SyncMoveException.Reason.ROOT -> getString(R.string.sync_folder_root)
+            SyncMoveException.Reason.CONFLICT -> getString(R.string.sync_move_conflict, detail)
+            SyncMoveException.Reason.NO_SPACE -> getString(R.string.sync_move_no_space)
             SyncMoveException.Reason.NO_DIRECTORY -> getString(R.string.sync_move_no_directory)
             SyncMoveException.Reason.BAD_IGNORES ->
                 getString(R.string.sync_move_bad_ignores, detail)
@@ -202,13 +210,16 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
     }
 
     private fun addFolderRows() {
+        val isDefault = args.target.kind == SyncSettingsTarget.Kind.DEFAULT_FOLDER
         val general = addSection(R.string.sync_settings_general)
-        general.addText(
-            "label", R.string.sync_folder_name,
-            read = { it.values.optString("label") },
-            summary = { it.values.optString("label").ifEmpty { args.target.id } }
-        ) { text -> changeField("label", text.trim()) }
-        addLocationRow(general)
+        if (!isDefault) {
+            general.addText(
+                "label", R.string.sync_folder_name,
+                read = { it.values.optString("label") },
+                summary = { it.values.optString("label").ifEmpty { args.target.id } }
+            ) { text -> changeField("label", text.trim()) }
+            addLocationRow(general)
+        }
         general.addChoice(
             "type", R.string.sync_settings_type,
             choices = {
@@ -265,6 +276,22 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             R.string.sync_settings_ignore_permissions_summary,
             isEnabled = { !SyncSettings.isEncrypted(it) }
         )
+        advanced.addSwitch(
+            "syncOwnership", R.string.sync_settings_sync_ownership,
+            R.string.sync_settings_sync_ownership_summary
+        )
+        advanced.addSwitch(
+            "sendOwnership", R.string.sync_settings_send_ownership,
+            R.string.sync_settings_send_ownership_summary
+        )
+        advanced.addSwitch(
+            "syncXattrs", R.string.sync_settings_sync_xattrs,
+            R.string.sync_settings_sync_xattrs_summary
+        )
+        advanced.addSwitch(
+            "sendXattrs", R.string.sync_settings_send_xattrs,
+            R.string.sync_settings_send_xattrs_summary
+        )
     }
 
     private fun addLocationRow(section: PreferenceGroup) {
@@ -299,7 +326,10 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         val folderId = args.target.id
         viewLifecycleOwner.lifecycleScope.launch {
             val check = viewModel.query { checkPlace(folderId, path) } ?: return@launch
-            if (check.overlapping != null) {
+            val home = viewModel.query { system().home } ?: return@launch
+            if (SyncPaths.isRoot(check.path, home)) {
+                showToast(R.string.sync_folder_root)
+            } else if (check.overlapping != null) {
                 showToast(getString(R.string.sync_move_overlaps, check.overlapping.name))
             } else {
                 confirmMove(folder, check)
@@ -335,7 +365,10 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.sync_move_title)
                 .setMessage(texts.joinToString("\n\n"))
-                .setPositiveButton(R.string.sync_move_confirm) { _, _ ->
+                .setPositiveButton(R.string.sync_move_copy) { _, _ ->
+                    viewModel.change { moveFolder(folderId, check.path, true) }
+                }
+                .setNeutralButton(R.string.sync_move_confirm) { _, _ ->
                     viewModel.change { moveFolder(folderId, check.path) }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -366,7 +399,12 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         }
         savers[key] = { text ->
             val folderId = args.target.id
-            viewModel.change { setIgnores(folderId, SyncSettings.patternLines(text)) }
+            val lines = SyncSettings.patternLines(text)
+            if (args.target.kind == SyncSettingsTarget.Kind.DEFAULT_FOLDER) {
+                viewModel.change { setDefaultIgnores(lines) }
+            } else {
+                viewModel.change { setIgnores(folderId, lines) }
+            }
         }
         onLoaded { data ->
             val ignores = data.ignores
@@ -496,6 +534,10 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             "autoAcceptFolders", R.string.sync_settings_auto_accept,
             R.string.sync_settings_auto_accept_summary, isTrusted
         )
+        sharing.addSwitch(
+            "untrusted", R.string.sync_settings_untrusted,
+            R.string.sync_settings_untrusted_summary
+        )
 
         val connection = addSection(R.string.sync_settings_connection)
         connection.addChoice(
@@ -525,6 +567,17 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             },
             isVisible = { it.values.has("numConnections") }
         ) { text -> changeField("numConnections", text.trim().toLong()) }
+        connection.addText(
+            "allowedNetworks", R.string.sync_settings_networks,
+            R.string.sync_settings_networks_message, SyncInput.NETWORKS,
+            read = { SyncSettings.strings(it.values, "allowedNetworks").joinToString("\n") },
+            summary = {
+                SyncSettings.strings(it.values, "allowedNetworks").joinToString("\n")
+                    .ifEmpty { getString(R.string.sync_settings_networks_any) }
+            }
+        ) { text ->
+            changeField("allowedNetworks", JSONArray(SyncSettings.splitList(text)))
+        }
     }
 
     private fun addOptionRows() {
@@ -579,6 +632,140 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             R.string.sync_settings_servers_message, SyncInput.DISCOVERY_SERVERS, "default"
         )
         advanced.addSize("minHomeDiskFree", R.string.sync_settings_min_free_home)
+        addUsageRow(advanced)
+
+        addGuiRows()
+        addLdapRows()
+        addDefaultRows()
+        addEditorRows()
+    }
+
+    /** 3 is the version of the report that is agreed to; -1 is a no. */
+    private fun addUsageRow(section: PreferenceGroup) {
+        val row = section.addRow(
+            SwitchPreferenceCompat(requireContext()), "urAccepted", R.string.sync_settings_usage
+        )
+        row.setSummary(R.string.sync_settings_usage_summary)
+        row.setOnPreferenceChangeListener { _, value ->
+            changeField("urAccepted", if (value == true) 3 else -1)
+            true
+        }
+        onLoaded { row.isChecked = it.values.optInt("urAccepted") > 0 }
+    }
+
+    private fun changeSection(section: String, name: String, value: Any) {
+        viewModel.change { changeSection(section, JSONObject().put(name, value)) }
+    }
+
+    private fun PreferenceGroup.addSectionText(
+        section: String,
+        name: String,
+        @StringRes titleRes: Int,
+        @StringRes messageRes: Int = 0,
+        read: (SyncSettingsData) -> String,
+        confirmRes: Int = 0
+    ) {
+        addText(
+            "${section}_$name", titleRes, messageRes,
+            read = read,
+            summary = { read(it).ifEmpty { getString(R.string.sync_settings_not_set) } }
+        ) { text ->
+            val save = { changeSection(section, name, text.trim()) }
+            if (confirmRes == 0) {
+                save()
+            } else {
+                showDialog(
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(titleRes)
+                        .setMessage(confirmRes)
+                        .setPositiveButton(android.R.string.ok) { _, _ -> save() }
+                        .setNegativeButton(android.R.string.cancel, null)
+                )
+            }
+        }
+    }
+
+    private fun addGuiRows() {
+        val gui = addSection(R.string.sync_settings_gui)
+        gui.addSectionText(
+            "gui", "address", R.string.sync_address,
+            read = { it.gui?.optString("address").orEmpty() },
+            confirmRes = R.string.sync_settings_gui_address_warning
+        )
+        gui.addSectionText(
+            "gui", "user", R.string.sync_settings_gui_user,
+            read = { it.gui?.optString("user").orEmpty() }
+        )
+        // Only ever written: what is set is not read back.
+        gui.addText(
+            "gui_password", R.string.sync_settings_gui_password,
+            R.string.sync_settings_gui_password_message, SyncInput.PASSWORD,
+            read = { "" },
+            summary = { getString(R.string.sync_settings_gui_password_summary) }
+        ) { text ->
+            if (text.isNotEmpty()) {
+                changeSection("gui", "password", text)
+            }
+        }
+    }
+
+    private fun addLdapRows() {
+        val ldap = addSection(R.string.sync_settings_ldap)
+        ldap.addSectionText(
+            "ldap", "address", R.string.sync_settings_ldap_address,
+            read = { it.ldap?.optString("address").orEmpty() }
+        )
+        ldap.addSectionText(
+            "ldap", "bindDN", R.string.sync_settings_ldap_bind,
+            R.string.sync_settings_ldap_bind_message,
+            read = { it.ldap?.optString("bindDN").orEmpty() }
+        )
+        ldap.addSectionText(
+            "ldap", "searchBaseDN", R.string.sync_settings_ldap_base,
+            read = { it.ldap?.optString("searchBaseDN").orEmpty() }
+        )
+        ldap.addSectionText(
+            "ldap", "searchFilter", R.string.sync_settings_ldap_filter,
+            read = { it.ldap?.optString("searchFilter").orEmpty() }
+        )
+    }
+
+    private fun addDefaultRows() {
+        val defaults = addSection(R.string.sync_settings_defaults)
+        listOf(
+            SyncSettingsTarget.Kind.DEFAULT_FOLDER to R.string.sync_settings_default_folder,
+            SyncSettingsTarget.Kind.DEFAULT_DEVICE to R.string.sync_settings_default_device
+        ).forEach { (kind, titleRes) ->
+            val row = defaults.addRow(Preference(requireContext()), kind.name, titleRes)
+            row.widgetLayoutResource = R.layout.preference_widget_chevron
+            row.setOnPreferenceClickListener {
+                startActivitySafe(
+                    SyncSettingsActivity::class.createIntent().putArgs(
+                        SyncSettingsActivity.Args(SyncSettingsTarget(kind), getString(titleRes))
+                    )
+                )
+                true
+            }
+        }
+    }
+
+    /** For every setting that has no row of its own. */
+    private fun addEditorRows() {
+        val editor = addSection(R.string.sync_settings_editor)
+        listOf(
+            Triple("options", R.string.sync_settings_editor_options) { data: SyncSettingsData ->
+                data.values
+            },
+            Triple("gui", R.string.sync_settings_gui) { data: SyncSettingsData -> data.gui },
+            Triple("ldap", R.string.sync_settings_ldap) { data: SyncSettingsData -> data.ldap }
+        ).forEach { (section, titleRes, read) ->
+            editor.addText(
+                "editor_$section", titleRes, R.string.sync_settings_editor_message,
+                SyncInput.JSON,
+                read = { read(it)?.toString(2)?.replace("\\/", "/").orEmpty() },
+                summary = { "" }
+            ) { text -> viewModel.change { changeSection(section, JSONObject(text)) } }
+        }
     }
 
     private fun change(build: (JSONObject) -> JSONObject) {
@@ -738,7 +925,7 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         }
         savers[key] = save
         onLoaded {
-            row.summary = summary(it)
+            row.summary = summary(it).ifEmpty { null }
             row.isVisible = isVisible(it)
         }
     }

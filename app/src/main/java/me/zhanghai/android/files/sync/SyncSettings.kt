@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.sync
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Reads Syncthing's settings, and makes the changes that are sent back as a PATCH. */
@@ -26,6 +27,13 @@ object SyncSettings {
         VERSIONS_SIMPLE to mapOf("keep" to "5", "cleanoutDays" to "0"),
         VERSIONS_STAGGERED to mapOf("maxAge" to "31536000")
     )
+
+    /** Settings that are never read into a screen; what is not sent back stays as it is. */
+    fun withoutSecrets(settings: JSONObject): JSONObject =
+        JSONObject(settings.toString()).apply {
+            remove("apiKey")
+            remove("password")
+        }
 
     fun isEncrypted(folder: JSONObject): Boolean = folder.optString("type") == TYPE_ENCRYPTED
 
@@ -126,15 +134,23 @@ object SyncSettings {
 
 /** What can be typed for a setting. */
 enum class SyncInput {
-    TEXT, NUMBER, SIZE, PATTERNS, DEVICE_ADDRESSES, LISTEN_ADDRESSES, DISCOVERY_SERVERS;
+    TEXT, NUMBER, SIZE, PATTERNS, DEVICE_ADDRESSES, LISTEN_ADDRESSES, DISCOVERY_SERVERS,
+    NETWORKS, PASSWORD, JSON;
 
     val isMultiLine: Boolean
         get() = this == PATTERNS || this == DEVICE_ADDRESSES || this == LISTEN_ADDRESSES ||
-            this == DISCOVERY_SERVERS
+            this == DISCOVERY_SERVERS || this == NETWORKS || this == JSON
 
     fun accepts(text: String, min: Long = 0, max: Long = Long.MAX_VALUE): Boolean =
         when (this) {
-            TEXT, PATTERNS -> true
+            TEXT, PATTERNS, PASSWORD -> true
+            NETWORKS -> SyncSettings.splitList(text).all { NETWORK.matches(it) }
+            JSON -> try {
+                JSONObject(text)
+                true
+            } catch (e: JSONException) {
+                false
+            }
             NUMBER -> text.trim().toLongOrNull()?.let { it in min..max } == true
             SIZE -> SyncSettings.parseSize(text) != null
             DEVICE_ADDRESSES -> acceptsList(text, "dynamic")
@@ -144,4 +160,9 @@ enum class SyncInput {
 
     private fun acceptsList(text: String, vararg words: String): Boolean =
         SyncSettings.splitList(text).all { it in words || SyncSettings.isAddress(it) }
+
+    private companion object {
+        /** An address and the length of its prefix; ! in front refuses the network. */
+        val NETWORK = Regex("""!?[0-9a-fA-F.:]+/\d{1,3}""")
+    }
 }

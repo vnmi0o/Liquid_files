@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 @Parcelize
 data class SyncSettingsTarget(val kind: Kind, val id: String = "") : Parcelable {
-    enum class Kind { FOLDER, DEVICE, OPTIONS }
+    enum class Kind { FOLDER, DEVICE, OPTIONS, DEFAULT_FOLDER, DEFAULT_DEVICE }
 }
 
 /** The ignore patterns of a folder. With an [error], [lines] can be incomplete. */
@@ -24,7 +24,10 @@ class SyncSettingsData(
     val ignores: SyncIgnores? = null,
     /** This device, for the options. */
     val self: JSONObject? = null,
-    val needsRestart: Boolean = false
+    val needsRestart: Boolean = false,
+    /** For the options: the web page's own settings, without its secrets. */
+    val gui: JSONObject? = null,
+    val ldap: JSONObject? = null
 )
 
 fun SyncClient.loadSettings(target: SyncSettingsTarget): SyncSettingsData {
@@ -34,12 +37,21 @@ fun SyncClient.loadSettings(target: SyncSettingsTarget): SyncSettingsData {
             values,
             ignores = if (SyncSettings.isEncrypted(values)) null else loadIgnores(target.id)
         )
-        SyncSettingsTarget.Kind.DEVICE -> SyncSettingsData(values)
+        SyncSettingsTarget.Kind.DEVICE, SyncSettingsTarget.Kind.DEFAULT_DEVICE ->
+            SyncSettingsData(values)
+        SyncSettingsTarget.Kind.DEFAULT_FOLDER -> SyncSettingsData(
+            values,
+            ignores = SyncIgnores(
+                SyncSettings.strings(JSONObject(get(DEFAULT_IGNORES)), "lines"), null
+            )
+        )
         SyncSettingsTarget.Kind.OPTIONS -> SyncSettingsData(
             values,
             self = JSONObject(get(settingsPath(self()))),
             needsRestart =
-                JSONObject(get("config/restart-required")).optBoolean("requiresRestart")
+                JSONObject(get("config/restart-required")).optBoolean("requiresRestart"),
+            gui = SyncSettings.withoutSecrets(JSONObject(get("config/gui"))),
+            ldap = JSONObject(get("config/ldap"))
         )
     }
 }
@@ -52,6 +64,15 @@ fun SyncClient.changeSettings(target: SyncSettingsTarget, change: (JSONObject) -
 
 fun SyncClient.renameSelf(name: String) {
     changeSettings(self()) { JSONObject().put("name", name) }
+}
+
+/** [section] is options, gui or ldap. */
+fun SyncClient.changeSection(section: String, change: JSONObject) {
+    send("PATCH", "config/$section", change)
+}
+
+fun SyncClient.setDefaultIgnores(lines: List<String>) {
+    send("PUT", DEFAULT_IGNORES, JSONObject().put("lines", JSONArray(lines)))
 }
 
 fun SyncClient.setIgnores(folderId: String, lines: List<String>) {
@@ -78,4 +99,8 @@ private fun SyncClient.settingsPath(target: SyncSettingsTarget): String =
         SyncSettingsTarget.Kind.FOLDER -> "config/folders/${SyncClient.encode(target.id)}"
         SyncSettingsTarget.Kind.DEVICE -> "config/devices/${SyncClient.encode(target.id)}"
         SyncSettingsTarget.Kind.OPTIONS -> "config/options"
+        SyncSettingsTarget.Kind.DEFAULT_FOLDER -> "config/defaults/folder"
+        SyncSettingsTarget.Kind.DEFAULT_DEVICE -> "config/defaults/device"
     }
+
+private const val DEFAULT_IGNORES = "config/defaults/ignores"

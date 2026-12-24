@@ -15,7 +15,10 @@ class SyncMoveException(val reason: Reason, message: String? = null, cause: Thro
     SyncException(Kind.FAILED, message, cause) {
     enum class Reason {
         /** Refused; nothing was changed. */
-        ENCRYPTED, OVERLAPS, NO_DIRECTORY, BAD_IGNORES,
+        ENCRYPTED, OVERLAPS, NO_DIRECTORY, BAD_IGNORES, ROOT,
+
+        /** A file in the new place differs from the one to be copied there; nothing changed. */
+        CONFLICT, NO_SPACE,
 
         /** It did not work, and the folder is as it was. */
         RESTORED,
@@ -71,6 +74,62 @@ object SyncPlaces {
             path
         }
 
+    /**
+     * Copies what is in [from] into [to], keeping the times of the files. Nothing is written over:
+     * all is checked before the first file is copied.
+     */
+    fun copyFiles(from: File, to: File, freeSpace: (File) -> Long = File::getUsableSpace) {
+        val missing = mutableListOf<Pair<File, File>>()
+        var bytes = 0L
+        for (source in from.walkTopDown()) {
+            if (source == from) {
+                continue
+            }
+            val target = File(to, source.toRelativeString(from))
+            if (!target.exists()) {
+                missing += source to target
+                bytes += if (source.isFile) source.length() else 0
+            } else if (source.isDirectory != target.isDirectory ||
+                (source.isFile && !hasSameContent(source, target))) {
+                throw SyncMoveException(
+                    SyncMoveException.Reason.CONFLICT, source.toRelativeString(from)
+                )
+            }
+        }
+        if (bytes > freeSpace(to)) {
+            throw SyncMoveException(SyncMoveException.Reason.NO_SPACE)
+        }
+        for ((source, target) in missing) {
+            if (source.isDirectory) {
+                if (!target.isDirectory && !target.mkdirs()) {
+                    throw IOException(target.path)
+                }
+            } else {
+                source.copyTo(target)
+                target.setLastModified(source.lastModified())
+            }
+        }
+    }
+
+    private fun hasSameContent(first: File, second: File): Boolean {
+        if (first.length() != second.length()) {
+            return false
+        }
+        first.inputStream().buffered().use { firstStream ->
+            second.inputStream().buffered().use { secondStream ->
+                while (true) {
+                    val byte = firstStream.read()
+                    if (byte != secondStream.read()) {
+                        return false
+                    }
+                    if (byte == -1) {
+                        return true
+                    }
+                }
+            }
+        }
+    }
+
     /** Also true if it cannot be told. */
     fun hasContent(path: String): Boolean {
         val file = File(path)
@@ -92,15 +151,51 @@ fun SyncClient.checkPlace(folderId: String, path: String): SyncPlaceCheck {
     )
 }
 
-/** Blocks until the folder is at [path] or back where it was. The files stay where they are. */
-fun SyncClient.moveFolder(folderId: String, path: String) {
+/**
+ * Blocks until the folder is at [path] or back where it was. The old files stay where they are;
+ * with [copy] they are copied to the new place first, while the folder is paused.
+ */
+fun SyncClient.moveFolder(folderId: String, path: String, copy: Boolean = false) {
     if (!File(path).isDirectory) {
         throw SyncMoveException(SyncMoveException.Reason.NO_DIRECTORY)
     }
     val home = home()
-    SyncFolderMover({ method, resource, body ->
+    if (SyncPaths.isRoot(path, home)) {
+        throw SyncMoveException(SyncMoveException.Reason.ROOT)
+    }
+    val mover = SyncFolderMover({ method, resource, body ->
         request(method, resource, body, MOVE_TIMEOUT_MILLIS)
-    }).move(folderId, path) { SyncPlaces.overlapping(it, path, home) }
+    })
+    val overlapping = { folders: List<SyncFolder> -> SyncPlaces.overlapping(folders, path, home) }
+    if (!copy) {
+        mover.move(folderId, path, findOverlapping = overlapping)
+        return
+    }
+    val folders = SyncParser.folders(get("config/folders"))
+    val folder = folders.find { it.id == folderId }
+        ?: throw SyncException(SyncException.Kind.FAILED, folderId)
+    overlapping(folders)?.let {
+        throw SyncMoveException(SyncMoveException.Reason.OVERLAPS, it.name)
+    }
+    if (!folder.paused) {
+        setFolderPaused(folderId, true)
+    }
+    try {
+        SyncPlaces.copyFiles(File(SyncPlaces.expand(folder.path, home)), File(path))
+        mover.move(folderId, path, folder.paused, overlapping)
+    } catch (e: Exception) {
+        // A move that was lost or left paused says so itself.
+        val reason = (e as? SyncMoveException)?.reason
+        if (!folder.paused && reason != SyncMoveException.Reason.LOST &&
+            reason != SyncMoveException.Reason.STILL_PAUSED) {
+            try {
+                setFolderPaused(folderId, false)
+            } catch (resume: SyncException) {
+                e.addSuppressed(resume)
+            }
+        }
+        throw e
+    }
 }
 
 private fun SyncClient.home(): String = JSONObject(get("system/status")).optString("tilde")
@@ -116,7 +211,13 @@ internal class SyncFolderMover(
     private val request: (method: String, resource: String, body: String?) -> String,
     private val wait: () -> Unit = { Thread.sleep(RETRY_MILLIS) }
 ) {
-    fun move(id: String, path: String, findOverlapping: (List<SyncFolder>) -> SyncFolder?) {
+    fun move(
+        id: String,
+        path: String,
+        /** Whether it is to stay paused, if it was paused only for this move. */
+        stayPaused: Boolean? = null,
+        findOverlapping: (List<SyncFolder>) -> SyncFolder?
+    ) {
         val resource = "config/folders/${SyncClient.encode(id)}"
         val ignoresResource = "db/ignores?folder=${SyncClient.encode(id)}"
         val original = request("GET", resource, null)
@@ -148,7 +249,7 @@ internal class SyncFolderMover(
             throw SyncMoveException(SyncMoveException.Reason.RESTORED, e.message, e)
         }
 
-        if (!folder.optBoolean("paused")) {
+        if (!(stayPaused ?: folder.optBoolean("paused"))) {
             val resumed = JSONObject().put("paused", false).toString()
             retry(SyncMoveException.Reason.STILL_PAUSED) { request("PATCH", resource, resumed) }
         }

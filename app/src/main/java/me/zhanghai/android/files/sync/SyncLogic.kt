@@ -116,6 +116,16 @@ object SyncPaths {
             .trimEnd(' ', '.')
             .ifEmpty { null }
 
+    private val VOLUME = Regex("""/storage/(emulated/\d+|self/primary|[^/]+)""")
+
+    /** The top of a storage, or all of Syncthing's home: too much to be one folder. */
+    fun isRoot(path: String, home: String): Boolean {
+        val clean = path.trimEnd('/')
+        return clean.isEmpty() || clean == "/storage" || clean == "/sdcard" ||
+            VOLUME.matches(clean) ||
+            (home.isNotEmpty() && clean.equals(home.trimEnd('/'), ignoreCase = true))
+    }
+
     /** Shared storage does not tell upper from lower case. */
     fun isSame(path: String, other: String): Boolean =
         path.trimEnd('/').equals(other.trimEnd('/'), ignoreCase = true)

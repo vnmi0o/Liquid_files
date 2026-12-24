@@ -174,11 +174,16 @@ class SyncClient(config: SyncConfig) {
     fun startTime(): String = JSONObject(get("system/status")).optString("startTime")
 
     /** Blocks until something happens after [since], for [timeoutSeconds] at the most. */
-    fun events(since: Long, timeoutSeconds: Int, limit: Int = 0): List<SyncEvent> =
+    fun events(
+        since: Long,
+        timeoutSeconds: Int,
+        limit: Int = 0,
+        types: String = SyncEvents.TYPES
+    ): List<SyncEvent> =
         SyncEvents.read(
             request(
                 "GET",
-                "events?events=${SyncEvents.TYPES}&since=$since&timeout=$timeoutSeconds" +
+                "events?events=$types&since=$since&timeout=$timeoutSeconds" +
                     if (limit > 0) "&limit=$limit" else "",
                 readTimeout = timeoutSeconds * 1000 + READ_TIMEOUT_MILLIS
             )
@@ -238,7 +243,8 @@ class SyncClient(config: SyncConfig) {
         label: String,
         path: String,
         deviceIds: Collection<String>,
-        receiveEncrypted: Boolean = false
+        receiveEncrypted: Boolean = false,
+        passwords: Map<String, String> = emptyMap()
     ): Boolean {
         if (SyncParser.folders(get("config/folders")).any { it.id == id }) {
             return false
@@ -247,7 +253,7 @@ class SyncClient(config: SyncConfig) {
             .put("id", id)
             .put("label", label)
             .put("path", path)
-        folder.put("devices", SyncParser.sharedDevices(folder.toString(), deviceIds))
+        folder.put("devices", SyncParser.sharedDevices(folder.toString(), deviceIds, passwords))
         if (receiveEncrypted) {
             folder.put("type", "receiveencrypted")
         }
@@ -256,11 +262,17 @@ class SyncClient(config: SyncConfig) {
     }
 
     /** Only the named devices change, as others may have been added since the screen was read. */
-    fun changeFolderDevices(id: String, add: Collection<String>, remove: Collection<String>) {
+    fun changeFolderDevices(
+        id: String,
+        add: Collection<String>,
+        remove: Collection<String>,
+        passwords: Map<String, String> = emptyMap()
+    ) {
         val path = "config/folders/${encode(id)}"
         val folder = get(path)
         val deviceIds = (SyncParser.deviceIds(folder) - remove.toSet() + add).distinct()
-        send("PATCH", path, JSONObject().put("devices", SyncParser.sharedDevices(folder, deviceIds)))
+        val shared = SyncParser.sharedDevices(folder, deviceIds, passwords)
+        send("PATCH", path, JSONObject().put("devices", shared))
     }
 
     /**
@@ -364,10 +376,21 @@ class SyncClient(config: SyncConfig) {
         path: String,
         body: String? = null,
         readTimeout: Int = READ_TIMEOUT_MILLIS
-    ): String {
+    ): String = transfer(method, "rest/$path", body, readTimeout).toString(Charsets.UTF_8)
+
+    /** For answers that are not text. [path] is from the root of the server. */
+    internal fun bytes(path: String, readTimeout: Int = READ_TIMEOUT_MILLIS): ByteArray =
+        transfer("GET", path, null, readTimeout)
+
+    private fun transfer(
+        method: String,
+        path: String,
+        body: String?,
+        readTimeout: Int
+    ): ByteArray {
         val scheme = if (config.plain) "http" else "https"
         try {
-            val url = URL("$scheme://${config.address}/rest/$path")
+            val url = URL("$scheme://${config.address}/$path")
             val connection = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
             try {
                 if (connection is HttpsURLConnection) {
@@ -397,7 +420,7 @@ class SyncClient(config: SyncConfig) {
                         SyncException.Kind.FAILED, message?.trim()?.ifEmpty { null } ?: "$code"
                     )
                 }
-                return connection.inputStream.use { it.reader().readText() }
+                return connection.inputStream.use { it.readBytes() }
             } finally {
                 // A kept-alive socket would skip the certificate check of a later client.
                 if (connection is HttpsURLConnection) {

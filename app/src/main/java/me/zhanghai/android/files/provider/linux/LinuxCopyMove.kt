@@ -224,6 +224,39 @@ internal object LinuxCopyMove {
         }
     }
 
+    private fun isCaseOnlyRename(source: String, target: String): Boolean =
+        source != target && source.equals(target, true) &&
+            source.substringBeforeLast('/') == target.substringBeforeLast('/')
+
+    // Shared storage ignores case, so "a" to "A" only happens through a name in between.
+    @Throws(IOException::class)
+    private fun renameCase(source: ByteString, target: ByteString) {
+        val temporary = "${source.toString().substringBeforeLast('/')}/.rename_${System.nanoTime()}"
+            .toByteString()
+        try {
+            Syscall.rename(source, temporary)
+        } catch (e: SyscallException) {
+            throw e.toFileSystemException(source.toString(), target.toString())
+        }
+        // A target that is still there is a separate hard link, so the source goes back.
+        val isOtherEntry = try {
+            Syscall.lstat(target)
+            true
+        } catch (e: SyscallException) {
+            false
+        }
+        try {
+            Syscall.rename(temporary, if (isOtherEntry) source else target)
+        } catch (e: SyscallException) {
+            try {
+                Syscall.rename(temporary, source)
+            } catch (e2: SyscallException) {
+                e.addSuppressed(e2.toFileSystemException(temporary.toString()))
+            }
+            throw e.toFileSystemException(source.toString(), target.toString())
+        }
+    }
+
     @Throws(InterruptedIOException::class)
     private fun throwIfInterrupted() {
         if (Thread.interrupted()) {
@@ -249,6 +282,9 @@ internal object LinuxCopyMove {
         }
         if (targetStat != null) {
             if (sourceStat.st_dev == targetStat.st_dev && sourceStat.st_ino == targetStat.st_ino) {
+                if (isCaseOnlyRename(source.toString(), target.toString())) {
+                    renameCase(source, target)
+                }
                 copyOptions.progressListener?.invoke(sourceStat.st_size)
                 return
             }

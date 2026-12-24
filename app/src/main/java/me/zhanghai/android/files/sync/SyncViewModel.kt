@@ -221,6 +221,31 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** For what is read over and over: a failure is left to [monitor] to report. */
+    suspend fun <T : Any> quietQuery(action: SyncClient.() -> T): T? {
+        val client = client ?: return null
+        return try {
+            withContext(Dispatchers.IO) { client.action() }
+        } catch (e: Exception) {
+            failure(e)
+            null
+        }
+    }
+
+    fun scanAll() {
+        val client = client ?: return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { client.rescanAll() }
+            } catch (e: Exception) {
+                val failure = failure(e)
+                if (failure.kind != SyncException.Kind.UNREACHABLE) {
+                    error.value = failure
+                }
+            }
+        }
+    }
+
     /** Outside the lock, as a scan can take long and the list should keep moving. */
     fun scan(folderId: String) {
         val client = client ?: return

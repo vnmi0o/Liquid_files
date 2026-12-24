@@ -42,6 +42,8 @@ class SyncInputDialogFragment : AppCompatDialogFragment() {
         }
         edit.inputType = when {
             args.input == SyncInput.NUMBER -> InputType.TYPE_CLASS_NUMBER
+            args.input == SyncInput.PASSWORD ->
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             args.input.isMultiLine -> InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -50,7 +52,8 @@ class SyncInputDialogFragment : AppCompatDialogFragment() {
             edit.minLines = 4
         }
         edit.setText(args.text)
-        edit.setSelection(edit.length())
+        // A long document is read from its start, a short value is edited at its end.
+        edit.setSelection(if (args.input == SyncInput.JSON) 0 else edit.length())
         edit.doAfterTextChanged { layout.error = null }
         val dialog = builder
             .setTitle(args.titleRes)
@@ -79,6 +82,7 @@ class SyncInputDialogFragment : AppCompatDialogFragment() {
         when (args.input) {
             SyncInput.NUMBER -> getString(R.string.sync_settings_bad_number, args.min, args.max)
             SyncInput.SIZE -> getString(R.string.sync_settings_bad_size)
+            SyncInput.JSON -> getString(R.string.sync_settings_bad_json)
             else -> getString(R.string.sync_settings_bad_address)
         }
 

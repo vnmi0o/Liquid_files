@@ -13,7 +13,10 @@ data class SyncFolder(
     val label: String,
     val path: String,
     val paused: Boolean,
-    val deviceIds: List<String>
+    val deviceIds: List<String>,
+    val type: String = "",
+    /** The devices that have an encryption password here; the passwords are not kept. */
+    val encryptedFor: Set<String> = emptySet()
 ) {
     val name: String
         get() = label.ifEmpty { id }
@@ -27,14 +30,17 @@ data class SyncFolderStatus(
     /** Also counts deletions, folders and empty files, which need no bytes. */
     val needItems: Long = 0,
     /** Why the folder as a whole does not work. */
-    val error: String = ""
+    val error: String = "",
+    /** Changed here in a folder that only receives. */
+    val localChanges: Long = 0
 )
 
 data class SyncDevice(
     val id: String,
     val name: String,
     val paused: Boolean,
-    val connected: Boolean
+    val connected: Boolean,
+    val untrusted: Boolean = false
 ) {
     val displayName: String
         get() = name.ifEmpty { SyncParser.shortId(id) }
@@ -46,7 +52,9 @@ data class SyncPendingFolder(
     val id: String,
     val label: String,
     val deviceId: String,
-    val receiveEncrypted: Boolean
+    val receiveEncrypted: Boolean,
+    /** The offering device keeps it encrypted, so sharing with it takes the password. */
+    val remoteEncrypted: Boolean = false
 )
 
 data class SyncItemError(val path: String, val error: String)
@@ -93,13 +101,16 @@ object SyncParser {
 
     fun folders(json: String): List<SyncFolder> =
         JSONArray(json).objects().map { folder ->
+            val devices = folder.optJSONArray("devices")?.objects().orEmpty()
             SyncFolder(
                 folder.getString("id"),
                 folder.optString("label"),
                 folder.optString("path"),
                 folder.optBoolean("paused"),
-                folder.optJSONArray("devices")?.objects()?.map { it.getString("deviceID") }
-                    ?: emptyList()
+                devices.map { it.getString("deviceID") },
+                folder.optString("type"),
+                devices.filter { it.optString("encryptionPassword").isNotEmpty() }
+                    .map { it.getString("deviceID") }.toSet()
             )
         }
 
@@ -111,7 +122,8 @@ object SyncParser {
             status.optLong("needBytes"),
             if (status.has("errors")) status.optInt("errors") else status.optInt("pullErrors"),
             status.optLong("needTotalItems"),
-            status.optString("error")
+            status.optString("error"),
+            status.optLong("receiveOnlyTotalItems")
         )
     }
 
@@ -127,7 +139,8 @@ object SyncParser {
                 id,
                 device.optString("name"),
                 device.optBoolean("paused"),
-                connections?.optJSONObject(id)?.optBoolean("connected") == true
+                connections?.optJSONObject(id)?.optBoolean("connected") == true,
+                device.optBoolean("untrusted")
             )
         }
     }
@@ -150,7 +163,8 @@ object SyncParser {
                     folderId,
                     offer.optString("label"),
                     deviceId,
-                    offer.optBoolean("receiveEncrypted")
+                    offer.optBoolean("receiveEncrypted"),
+                    offer.optBoolean("remoteEncrypted")
                 )
             }
         }.toList().sortedWith(compareBy({ it.id }, { it.deviceId }))
@@ -161,17 +175,22 @@ object SyncParser {
      * hold an encryption password. New ones name every such field, as Syncthing reads a patched
      * list over the old one and would leave a neighbour's password in a field that is missing.
      */
-    fun sharedDevices(folderJson: String, deviceIds: Collection<String>): JSONArray {
+    fun sharedDevices(
+        folderJson: String,
+        deviceIds: Collection<String>,
+        /** New encryption passwords; a device that is not named keeps the one it has. */
+        passwords: Map<String, String> = emptyMap()
+    ): JSONArray {
         val existing = JSONObject(folderJson).optJSONArray("devices")?.objects()
             ?.associateBy { it.getString("deviceID") } ?: emptyMap()
         val result = JSONArray()
         for (id in deviceIds) {
-            result.put(
-                existing[id] ?: JSONObject()
-                    .put("deviceID", id)
-                    .put("introducedBy", "")
-                    .put("encryptionPassword", "")
-            )
+            val device = existing[id] ?: JSONObject()
+                .put("deviceID", id)
+                .put("introducedBy", "")
+                .put("encryptionPassword", "")
+            passwords[id]?.let { device.put("encryptionPassword", it) }
+            result.put(device)
         }
         return result
     }
