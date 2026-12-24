@@ -81,6 +81,9 @@ class SyncFragment : Fragment() {
     /** A folder that Files asked to sync, kept until Syncthing has answered. */
     private var requestedPath: String? = null
 
+    /** Sent to Syncthing for the key, so it is taken from the clipboard on the way back. */
+    private var awaitingKey = false
+
     private lateinit var message: TextView
     private lateinit var setup: View
     private lateinit var content: View
@@ -105,6 +108,7 @@ class SyncFragment : Fragment() {
         pickingFor = savedInstanceState?.getString(STATE_PICKING_FOR)
         pickedPath = savedInstanceState?.getString(STATE_PICKED_PATH)
         requestedPath = savedInstanceState?.getString(STATE_REQUESTED_PATH)
+        awaitingKey = savedInstanceState?.getBoolean(STATE_AWAITING_KEY) == true
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -113,6 +117,7 @@ class SyncFragment : Fragment() {
         outState.putString(STATE_PICKING_FOR, pickingFor)
         outState.putString(STATE_PICKED_PATH, pickedPath)
         outState.putString(STATE_REQUESTED_PATH, requestedPath)
+        outState.putBoolean(STATE_AWAITING_KEY, awaitingKey)
     }
 
     override fun onCreateView(
@@ -166,6 +171,8 @@ class SyncFragment : Fragment() {
             }
         }
         openApp.setOnClickListener { openSyncthing() }
+        // The clipboard can only be read once the window has the focus again.
+        view.viewTreeObserver.addOnWindowFocusChangeListener { if (it) connectWithCopiedKey() }
         disconnect.setOnClickListener {
             confirm(R.string.sync_change_key, getString(R.string.sync_disconnect_message)) {
                 viewModel.disconnect()
@@ -205,7 +212,19 @@ class SyncFragment : Fragment() {
         viewModel.connect(address, apiKey)
     }
 
-    /** Only read when a Paste button is tapped. */
+    /** Whoever left to copy the key and came back with it need not tap anything. */
+    private fun connectWithCopiedKey() {
+        if (!awaitingKey || view == null || !isResumed || !setup.isVisible) {
+            return
+        }
+        val apiKey = clipboardText()?.trim().orEmpty()
+        if (SyncKeys.isValid(apiKey) && SyncDeviceIds.find(apiKey) == null) {
+            awaitingKey = false
+            connect(apiKey)
+        }
+    }
+
+    /** Only read when a Paste button is tapped, or on the way back from getting the key. */
     private fun clipboardText(): String? =
         clipboardManager.primaryClip
             ?.takeIf { it.itemCount > 0 }
@@ -916,6 +935,7 @@ class SyncFragment : Fragment() {
         }
         if (intent != null) {
             // Coming back starts to connect again by itself.
+            awaitingKey = setup.isVisible
             startActivitySafe(intent)
         } else {
             showToast(R.string.sync_app_missing)
@@ -924,6 +944,7 @@ class SyncFragment : Fragment() {
 
     private companion object {
         const val STATE_PICKING_FOR = "picking_for"
+        const val STATE_AWAITING_KEY = "awaiting_key"
         const val STATE_PICKED_PATH = "picked_path"
         const val STATE_REQUESTED_PATH = "requested_path"
         val APP_PACKAGES = listOf(

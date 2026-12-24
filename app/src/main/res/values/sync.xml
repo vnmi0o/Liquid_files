@@ -8,7 +8,7 @@
     <string name="sync_add_folder">Add folder</string>
     <string name="sync_this_folder">Sync this folder</string>
     <string name="sync_add_device">Add device</string>
-    <string name="sync_setup_help">Sync is a remote control for Syncthing-Fork on this device.\n\n1. Open Syncthing-Fork with the button below.\n2. In its Web GUI, open Actions, then Settings, and copy the API Key.\n3. Come back and tap Paste and connect.</string>
+    <string name="sync_setup_help">Sync is a remote control for Syncthing-Fork on this device.\n\n1. Open Syncthing-Fork with the button below.\n2. In its Web GUI, open Actions, then Settings, and copy the API Key.\n3. Come back. It connects by itself.</string>
     <string name="sync_address">Address</string>
     <string name="sync_api_key">API key</string>
     <string name="sync_connect">Connect</string>
