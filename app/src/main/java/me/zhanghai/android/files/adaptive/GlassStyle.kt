@@ -11,7 +11,6 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.os.SystemClock
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
@@ -212,8 +211,7 @@ object GlassStyle {
         view.postDelayed(rest, REST_DELAY_MILLIS)
     }
 
-    /** [settled]: this view's own scroll has ended, whatever the shared clock says. */
-    private fun wake(view: LiquidGlassView, settled: Boolean = false) {
+    private fun wake(view: LiquidGlassView) {
         if (!isEnabled) {
             return
         }
@@ -224,12 +222,7 @@ object GlassStyle {
         }
         val rest = view.getTag(R.id.lf_glass_rest) as? Runnable ?: return
         GlassLight.hold(view)
-        // Re-capturing the backdrop on every frame of a scroll is what drops frames.
-        if (!settled && SystemClock.uptimeMillis() - lastScrollMillis < SCROLL_SETTLE_MILLIS) {
-            if (view.enableDynamicBackground) {
-                view.enableDynamicBackground = false
-            }
-        } else if (!view.enableDynamicBackground) {
+        if (!view.enableDynamicBackground) {
             view.enableDynamicBackground = true
             view.invalidate()
         }
@@ -252,14 +245,8 @@ object GlassStyle {
         }
         view.setTag(R.id.lf_glass_rest, rest)
         liveViews.add(view)
-        val settle = Runnable { wake(view, settled = true) }
         val onLayout = ViewTreeObserver.OnGlobalLayoutListener { wake(view) }
-        val onScroll = ViewTreeObserver.OnScrollChangedListener {
-            lastScrollMillis = SystemClock.uptimeMillis()
-            wake(view)
-            view.removeCallbacks(settle)
-            view.postDelayed(settle, SCROLL_SETTLE_MILLIS)
-        }
+        val onScroll = ViewTreeObserver.OnScrollChangedListener { wake(view) }
         fun observe() {
             view.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
             view.viewTreeObserver.addOnScrollChangedListener(onScroll)
@@ -272,7 +259,6 @@ object GlassStyle {
                 v.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
                 v.viewTreeObserver.removeOnScrollChangedListener(onScroll)
                 v.removeCallbacks(rest)
-                v.removeCallbacks(settle)
                 view.enableDynamicBackground = false
             }
         })
@@ -446,8 +432,6 @@ object GlassStyle {
     }
 
     private const val REST_DELAY_MILLIS = 600L
-    private const val SCROLL_SETTLE_MILLIS = 120L
-    private var lastScrollMillis = 0L
     private const val REST_REFRACTION_DP = 2f
     private const val ACTIVE_REFRACTION_DP = 36f
     private const val ACTIVE_DISPERSION = 0.25f
