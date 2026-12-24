@@ -67,6 +67,7 @@ import me.zhanghai.android.files.util.getDimensionPixelSize
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 class FileListAdapter(
@@ -120,6 +121,7 @@ class FileListAdapter(
 
     private var recyclerView: RecyclerView? = null
     private var gridColumns = 1
+    private var gridTileWidth = 0
     private var gridThumbnailWidth = FileGridMath.thumbnailWidth(0)
     private val sharpenRunnable = Runnable { sharpenThumbnails() }
     private val preloader = ThumbnailPreloader(::createPreloadRequest)
@@ -630,9 +632,13 @@ class FileListAdapter(
     fun setGridSize(columns: Int, tileWidth: Int) {
         val oldWidth = gridThumbnailWidth
         gridThumbnailWidth = FileGridMath.thumbnailWidth(tileWidth)
-        if (gridColumns != columns) {
+        val columnsChanged = gridColumns != columns
+        if (columnsChanged || gridTileWidth != tileWidth) {
             gridColumns = columns
+            gridTileWidth = tileWidth
             updateViewCaches()
+        }
+        if (columnsChanged) {
             preloader.clear()
         }
         if (gridThumbnailWidth > oldWidth) {
@@ -666,16 +672,30 @@ class FileListAdapter(
         sharpenThumbnail(holder)
     }
 
-    // The defaults suit a list. A row of a dozen small tiles leaves the screen at once, and with
-    // room for five of them the others are thrown away and inflated again for the next row.
+    // A jump of the fast scroller replaces the whole screen at once, and the old views only reach
+    // the pool after the new ones were needed. With room for less than a screen, the rest are
+    // thrown away and inflated again on every move of the handle.
     private fun updateViewCaches() {
         val recyclerView = recyclerView ?: return
+        val metrics = recyclerView.resources.displayMetrics
+        // Counted with the shortest that a row or cell can be, so that it is never too few.
+        fun rowsOnScreen(minRowHeight: Float): Int =
+            ceil(metrics.heightPixels / minRowHeight).toInt() + 2
+        val gridRows = if (gridTileWidth > 0) {
+            rowsOnScreen(
+                gridTileWidth / FileGridMath.TILE_ASPECT_RATIO +
+                    MIN_GRID_TEXT_HEIGHT_DP * metrics.density
+            )
+        } else {
+            4
+        }
         recyclerView.recycledViewPool.setMaxRecycledViews(
-            FileViewType.GRID.ordinal, (gridColumns * 4).coerceAtLeast(5)
+            FileViewType.GRID.ordinal, (gridColumns * gridRows).coerceAtLeast(5)
         )
-        // Enough for a screen of rows, which a list that is swapped for another needs all at once.
+        val listRows = rowsOnScreen(MIN_LIST_ROW_HEIGHT_DP * metrics.density)
+            .coerceAtLeast(MIN_RECYCLED_ROWS)
         for (viewType in intArrayOf(FileViewType.LIST.ordinal, VIEW_TYPE_COLUMNS)) {
-            recyclerView.recycledViewPool.setMaxRecycledViews(viewType, MAX_RECYCLED_ROWS)
+            recyclerView.recycledViewPool.setMaxRecycledViews(viewType, listRows)
         }
         recyclerView.setItemViewCacheSize((gridColumns * 2).coerceAtLeast(2))
     }
@@ -745,7 +765,9 @@ class FileListAdapter(
     companion object {
         private const val MAX_EXTENSION_LABEL_LENGTH = 5
         private const val SHARPEN_DELAY_MILLIS = 400L
-        private const val MAX_RECYCLED_ROWS = 24
+        private const val MIN_RECYCLED_ROWS = 24
+        private const val MIN_LIST_ROW_HEIGHT_DP = 48
+        private const val MIN_GRID_TEXT_HEIGHT_DP = 24
 
         private val VIEW_TYPE_COLUMNS = FileViewType.entries.size
 
