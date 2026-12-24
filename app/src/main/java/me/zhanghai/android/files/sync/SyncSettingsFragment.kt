@@ -165,7 +165,8 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         val values = data.values
         when (args.target.kind) {
             SyncSettingsTarget.Kind.FOLDER -> activity.setTitles(
-                values.optString("label").ifEmpty { args.target.id }, values.optString("path")
+                values.optString("label").ifEmpty { args.target.id },
+                shortPath(values.optString("path"))
             )
             SyncSettingsTarget.Kind.DEVICE -> {
                 val shortId = SyncParser.shortId(args.target.id)
@@ -277,7 +278,7 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
         }
         onLoaded {
             row.isVisible = !SyncSettings.isEncrypted(it.values)
-            row.summary = it.values.optString("path")
+            row.summary = shortPath(it.values.optString("path"))
             checkPickedPlace()
         }
     }

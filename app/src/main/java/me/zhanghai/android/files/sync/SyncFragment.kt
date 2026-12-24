@@ -39,7 +39,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
@@ -443,13 +445,6 @@ class SyncFragment : Fragment() {
         }
     }
 
-    /** Paths in the shared storage leave out its root, which would push the folder off the row. */
-    private fun shortPath(path: String): String {
-        @Suppress("DEPRECATION")
-        val storage = Environment.getExternalStorageDirectory().path
-        return path.removePrefix("$storage/")
-    }
-
     private fun deviceRow(device: SyncDevice): Row {
         val stateText = getString(
             when {
@@ -752,7 +747,7 @@ class SyncFragment : Fragment() {
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.sync_add_folder)
                 .setView(form.scrolling())
-                .setPositiveButton(android.R.string.ok) { _, _ ->
+                .setPositiveButton(R.string.sync_add) { _, _ ->
                     val folderId = id.text.toString().trim()
                     if (overview.folders.any { it.id == folderId }) {
                         showToast(R.string.sync_folder_id_taken)
@@ -818,7 +813,7 @@ class SyncFragment : Fragment() {
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.sync_add_device)
                 .setView(form.scrolling())
-                .setPositiveButton(android.R.string.ok) { _, _ ->
+                .setPositiveButton(R.string.sync_add) { _, _ ->
                     val typedId = id.text.toString().trim()
                     val typedName = name.text.toString().trim()
                     val added = viewModel.change {
@@ -886,20 +881,23 @@ class SyncFragment : Fragment() {
         }
 
     private fun LinearLayout.addField(labelRes: Int, value: String): EditText {
-        val label = TextView(context).apply { setText(labelRes) }
-        val field = EditText(context).apply {
-            id = View.generateViewId()
+        val layout = TextInputLayout(context).apply { setHint(labelRes) }
+        val field = TextInputEditText(layout.context).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setText(value)
         }
-        label.labelFor = field.id
-        addView(label)
-        addView(field)
+        layout.addView(field)
+        addView(
+            layout,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() }
+        )
         return field
     }
 
     private fun LinearLayout.addCheck(text: String): CheckBox {
-        val check = CheckBox(context).apply {
+        val check = MaterialCheckBox(context).apply {
             this.text = text
             minHeight = (48 * resources.displayMetrics.density).toInt()
         }

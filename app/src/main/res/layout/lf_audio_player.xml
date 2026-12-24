@@ -116,7 +116,8 @@
                 android:layout_height="match_parent"
                 android:background="@drawable/lf_play_button"
                 android:contentDescription="@string/lf_preview_play"
-                android:scaleType="center"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
                 android:src="@drawable/lf_play_icon_white_24dp" />
 
             <ProgressBar
