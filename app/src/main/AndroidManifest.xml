@@ -357,6 +357,7 @@
         <activity
             android:name="me.zhanghai.android.files.viewer.saveas.SaveAsActivity"
             android:autoRemoveFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="true"
             android:label="@string/save_as_title"
             android:theme="@style/Theme.MaterialFiles.Translucent">

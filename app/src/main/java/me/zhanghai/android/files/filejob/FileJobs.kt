@@ -1733,25 +1733,37 @@ private fun FileJob.postRestoreSeLinuxContextNotification(
     )
 }
 
-class SaveFileJob(private val source: Path, private val target: Path) : FileJob() {
+class SaveFileJob(
+    private val source: Path,
+    private val target: Path,
+    private val replace: Boolean,
+    private val onDone: ((Boolean) -> Unit)?
+) : FileJob() {
     override fun run() {
-        save(source, target)
+        var saved = false
+        try {
+            saved = save(source, target, replace)
+        } finally {
+            onDone?.invoke(saved)
+        }
+        if (saved && onDone == null) {
+            showToast(
+                getString(
+                    R.string.save_as_success_format, getFileName(target),
+                    getFileName(target.parent)
+                )
+            )
+        }
     }
 }
 
 @Throws(IOException::class)
-private fun FileJob.save(source: Path, target: Path) {
+private fun FileJob.save(source: Path, target: Path, replace: Boolean): Boolean {
     val scanInfo = scan(source, R.plurals.file_job_copy_scan_notification_title_format)
     val targetParent = target.parent
     val transferInfo = TransferInfo(scanInfo, targetParent)
-    val actionAllInfo = ActionAllInfo(replace = true)
-    val copied = copy(source, target, false, transferInfo, actionAllInfo)
-    if (!copied) {
-        return
-    }
-    showToast(
-        getString(R.string.save_as_success_format, getFileName(target), getFileName(targetParent))
-    )
+    val actionAllInfo = ActionAllInfo(replace = replace)
+    return copy(source, target, false, transferInfo, actionAllInfo)
 }
 
 class SetFileGroupJob(

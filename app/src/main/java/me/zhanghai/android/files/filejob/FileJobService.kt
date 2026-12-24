@@ -155,8 +155,18 @@ class FileJobService : Service() {
             startJob(RestoreFileSeLinuxContextJob(path, recursive), context)
         }
 
-        fun save(source: Path, target: Path, context: Context) {
-            startJob(SaveFileJob(source, target), context)
+        /**
+         * With [onDone], which gets whether it was saved, the caller shows the success itself.
+         * Without [replace], the job asks about a file that is in the way.
+         */
+        fun save(
+            source: Path,
+            target: Path,
+            context: Context,
+            replace: Boolean = true,
+            onDone: ((Boolean) -> Unit)? = null
+        ) {
+            startJob(SaveFileJob(source, target, replace, onDone), context)
         }
 
         fun setGroup(path: Path, group: PosixGroup, recursive: Boolean, context: Context) {
