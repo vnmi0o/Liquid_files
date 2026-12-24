@@ -74,7 +74,8 @@ object GlassMenu {
     /** Whether a menu is open in the window with the root view [root]. */
     fun isOpenIn(root: View): Boolean = current?.isIn(root) == true
 
-    fun show(anchor: View, menu: Menu, onItemClick: (MenuItem) -> Unit) {
+    /** With [atX], a distance into a wide [anchor], the menu opens there, not at its end. */
+    fun show(anchor: View, menu: Menu, atX: Int? = null, onItemClick: (MenuItem) -> Unit) {
         current?.dismiss(animate = true)
         current = null
         val items = visibleItems(menu)
@@ -88,7 +89,7 @@ object GlassMenu {
             showFallback(anchor, menu, items, onItemClick)
             return
         }
-        val session = Session(activity, content, anchor, items, onItemClick)
+        val session = Session(activity, content, anchor, atX, items, onItemClick)
         current = session
         session.open()
         // Now that the menu is open, this puts the other glass to rest.
@@ -181,6 +182,7 @@ object GlassMenu {
         private val activity: ComponentActivity,
         private val content: ViewGroup,
         private val anchor: View,
+        private val atX: Int?,
         private val items: List<MenuItem>,
         private val onItemClick: (MenuItem) -> Unit
     ) {
@@ -537,7 +539,7 @@ object GlassMenu {
             val subMenu = item.subMenu
             if (item.hasSubMenu() && subMenu != null) {
                 // Never dispatch a submenu item: appcompat would open its own popup for it.
-                GlassMenu.show(anchor, subMenu, onItemClick)
+                GlassMenu.show(anchor, subMenu, atX, onItemClick)
                 return
             }
             dismiss(animate = true)
@@ -597,10 +599,16 @@ object GlassMenu {
                 View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
+            var left = anchorLocation[0] - contentLocation[0]
+            var right = left + anchor.width
+            if (atX != null) {
+                val half = min(dp(24), anchor.width / 2)
+                left += atX.coerceIn(half, anchor.width - half) - half
+                right = left + 2 * half
+            }
             val anchorRect = GlassMenuMath.Rect(
-                anchorLocation[0] - contentLocation[0], anchorLocation[1] - contentLocation[1],
-                anchorLocation[0] - contentLocation[0] + anchor.width,
-                anchorLocation[1] - contentLocation[1] + anchor.height
+                left, anchorLocation[1] - contentLocation[1],
+                right, anchorLocation[1] - contentLocation[1] + anchor.height
             )
             val placement =
                 GlassMenuMath.place(anchorRect, width, list.measuredHeight, bounds, dp(GAP_DP))

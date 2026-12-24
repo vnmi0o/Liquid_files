@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.sync
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -13,6 +14,7 @@ import android.text.InputType
 import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.Menu
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
@@ -601,16 +603,29 @@ class SyncFragment : Fragment() {
             if (subtitle.text.toString() != row.subtitle) {
                 subtitle.text = row.subtitle
             }
-            view.setOnClickListener(row.onClick)
+            view.setOnClickListener {
+                row.onClick(it)
+                touchX = null
+            }
         }
         old.values.forEach { container.removeView(it) }
     }
 
+    /** Where the finger is on a row, for its menu to open there. */
+    private var touchX: Int? = null
+
+    @SuppressLint("ClickableViewAccessibility")
     private fun createRow(container: ViewGroup, row: Row): View {
         val context = container.context
         val view =
             LayoutInflater.from(context).inflate(R.layout.home_location_item, container, false)
         view.tag = row.key
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                touchX = event.x.toInt()
+            }
+            false
+        }
         view.findViewById<ImageView>(R.id.locationIcon).setImageDrawable(
             IconTileDrawable(
                 context, AppCompatResources.getDrawable(context, row.iconRes)!!,
@@ -624,10 +639,12 @@ class SyncFragment : Fragment() {
         // Only for its menu; GlassMenu draws it.
         val menu = PopupMenu(anchor.context, anchor).menu
         items.forEachIndexed { index, (title, _) -> menu.add(Menu.NONE, index, index, title) }
-        GlassMenu.show(anchor, menu) { items[it.itemId].second() }
+        GlassMenu.show(anchor, menu, touchX) { items[it.itemId].second() }
     }
 
     private fun showAddMenu(anchor: View) {
+        // A finger that only scrolled over a row is not where this menu belongs.
+        touchX = null
         showMenu(
             anchor,
             R.string.sync_add_folder to { startPicking(null) },

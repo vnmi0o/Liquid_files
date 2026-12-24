@@ -664,8 +664,8 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     }
 
     private fun onBackFromSearch() {
-        // On the search page the selection goes before the page does.
-        if (isSearchPage && viewModel.selectedFiles.isNotEmpty()) {
+        // The selection goes before the search does, or it would stay on files no longer shown.
+        if (viewModel.selectedFiles.isNotEmpty()) {
             viewModel.clearSelectedFiles()
         } else {
             collapseSearchView()
@@ -1116,6 +1116,14 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         updateViewSortMenuItems()
         columns.isSearching = expanded
         shell.onSearchExpandedChanged(expanded)
+        // The add button would cover the results.
+        if (category == null) {
+            if (expanded) {
+                binding.speedDialView.hide()
+            } else if (viewModel.selectedFiles.isEmpty() && pasteBubble?.isShown != true) {
+                binding.speedDialView.show()
+            }
+        }
         if (!expanded) {
             binding.recyclerView.post { keyboard.takeFocus() }
         }
@@ -1957,7 +1965,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
         if (files.isEmpty()) {
             pasteBubble?.takeIf { it.isShown }?.let {
                 it.hide()
-                binding.speedDialView.show()
+                if (!viewModel.isSearchViewExpanded) {
+                    binding.speedDialView.show()
+                }
             }
             return
         }

@@ -464,7 +464,7 @@ class FileListShellDelegate(
             toolbar.animate().alpha(1f).setStartDelay(TOOLBAR_RETURN_DELAY_MS)
                 .setDuration(TOOLBAR_RETURN_MS).start()
         }
-        if (viewModel.category == null) {
+        if (viewModel.category == null && !viewModel.isSearchViewExpanded) {
             speedDial.show()
         }
         shellHost?.hideSelectionBar()
