@@ -212,7 +212,8 @@ object GlassStyle {
         view.postDelayed(rest, REST_DELAY_MILLIS)
     }
 
-    private fun wake(view: LiquidGlassView) {
+    /** [settled]: this view's own scroll has ended, whatever the shared clock says. */
+    private fun wake(view: LiquidGlassView, settled: Boolean = false) {
         if (!isEnabled) {
             return
         }
@@ -224,8 +225,10 @@ object GlassStyle {
         val rest = view.getTag(R.id.lf_glass_rest) as? Runnable ?: return
         GlassLight.hold(view)
         // Re-capturing the backdrop on every frame of a scroll is what drops frames.
-        if (SystemClock.uptimeMillis() - lastScrollMillis < SCROLL_SETTLE_MILLIS) {
-            view.enableDynamicBackground = false
+        if (!settled && SystemClock.uptimeMillis() - lastScrollMillis < SCROLL_SETTLE_MILLIS) {
+            if (view.enableDynamicBackground) {
+                view.enableDynamicBackground = false
+            }
         } else if (!view.enableDynamicBackground) {
             view.enableDynamicBackground = true
             view.invalidate()
@@ -249,7 +252,7 @@ object GlassStyle {
         }
         view.setTag(R.id.lf_glass_rest, rest)
         liveViews.add(view)
-        val settle = Runnable { wake(view) }
+        val settle = Runnable { wake(view, settled = true) }
         val onLayout = ViewTreeObserver.OnGlobalLayoutListener { wake(view) }
         val onScroll = ViewTreeObserver.OnScrollChangedListener {
             lastScrollMillis = SystemClock.uptimeMillis()
