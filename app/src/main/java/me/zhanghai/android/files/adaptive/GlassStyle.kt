@@ -8,12 +8,14 @@ package me.zhanghai.android.files.adaptive
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -22,6 +24,8 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.core.graphics.ColorUtils
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
 import com.example.liquidglass.GlassAccessibility
 import com.example.liquidglass.GlassAccessibilityMode
 import com.example.liquidglass.LiquidGlassTabBar
@@ -149,6 +153,7 @@ object GlassStyle {
         outline(view, GLASS_HAIRLINE)
         val density = view.resources.displayMetrics.density
         view.backdropSource = backdrop
+        narrowBackdropToList(view, backdrop)
         view.enableDynamicBackground = false
         if (live && !DebugFlags.on("staticglass")) {
             keepLiveWhileActive(view)
@@ -168,6 +173,81 @@ object GlassStyle {
         view.downsampleScale = 6
         view.enableOptimizedCapture = true
         view.collectFrameStats = false
+    }
+
+    /**
+     * Each glass view re-records its whole backdrop on every frame, every cell of a file list
+     * included, which drops frames. Capturing the list itself records only the cells under the
+     * glass and looks the same, so do that whenever nothing but the list is behind the glass.
+     */
+    private fun narrowBackdropToList(view: LiquidGlassView, backdrop: View) {
+        var list: RecyclerView? = null
+        val choose = ViewTreeObserver.OnPreDrawListener {
+            val current = list?.takeIf { isOnlyListBehind(view, it) }
+                ?: findListBehind(view, backdrop)?.also { list = it }
+            val source = current ?: backdrop
+            if (current != null && current.background == null) {
+                current.background = ColorDrawable(pageColor(current))
+            }
+            if (view.backdropSource !== source && !isSolid(view.context)) {
+                view.backdropSource = source
+                view.invalidate()
+            }
+            true
+        }
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                v.viewTreeObserver.addOnPreDrawListener(choose)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnPreDrawListener(choose)
+                list = null
+            }
+        })
+        if (view.isAttachedToWindow) {
+            view.viewTreeObserver.addOnPreDrawListener(choose)
+        }
+    }
+
+    /** Only the lower half of the window: the top has the edge blur and headers over the list. */
+    private fun isOnlyListBehind(view: View, list: RecyclerView): Boolean {
+        if (!list.isShown || !list.isAttachedToWindow || view.width == 0) {
+            return false
+        }
+        val glass = IntArray(2).also { view.getLocationInWindow(it) }
+        val rows = IntArray(2).also { list.getLocationInWindow(it) }
+        return glass[1] > view.rootView.height / 2 &&
+            glass[0] >= rows[0] && glass[0] + view.width <= rows[0] + list.width &&
+            glass[1] >= rows[1] && glass[1] + view.height <= rows[1] + list.height
+    }
+
+    private fun findListBehind(view: View, root: View): RecyclerView? {
+        if (root === view) {
+            return null
+        }
+        if (root is RecyclerView) {
+            return root.takeIf { isOnlyListBehind(view, it) }
+        }
+        if (root !is ViewGroup || !root.isShown) {
+            return null
+        }
+        for (i in 0 until root.childCount) {
+            findListBehind(view, root.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun pageColor(list: View): Int {
+        var view: View? = list.parent as? View
+        while (view != null) {
+            val color = (view.background as? ColorDrawable)?.color
+            if (color != null && Color.alpha(color) == 0xFF) {
+                return color
+            }
+            view = view.parent as? View
+        }
+        return MaterialColors.getColor(list, com.google.android.material.R.attr.colorSurface)
     }
 
     /** Light mode only; a white surface on a white page needs an edge. */
