@@ -100,11 +100,13 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             window.attributes = attributes
         }
-        // The status bar lies over the dimmed screen, the navigation bar maybe over the card.
+        // On compact windows the card is under both system bars, otherwise they lie over the
+        // dimmed screen.
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars =
+        val isOverLightCard =
             resources.configuration.screenWidthDp < 600 && requireContext().isLightTheme
+        controller.isAppearanceLightStatusBars = isOverLightCard
+        controller.isAppearanceLightNavigationBars = isOverLightCard
     }
 
     override fun onCreateView(

@@ -12,19 +12,16 @@ import org.junit.Test
 
 class PreviewLayoutMathTest {
     @Test
-    fun phoneGetsASheetToTheBottomEdge() {
+    fun phoneGetsTheWholeWindow() {
         val card = PreviewLayoutMath.card(1280, 2800, 100, 80, 3.5f)
-        assertTrue(card.isDocked)
-        assertEquals(1280, card.width)
-        assertEquals(2800, card.top + card.height)
-        assertTrue(card.top > 100)
+        assertEquals(PreviewLayoutMath.Card(0, 0, 1280, 2800, true), card)
     }
 
     @Test
     fun tabletGetsACentredCardInsideTheBars() {
         for ((width, height) in listOf(1752 to 2800, 2800 to 1752)) {
             val card = PreviewLayoutMath.card(width, height, 64, 48, 2f)
-            assertFalse(card.isDocked)
+            assertFalse(card.isFullScreen)
             assertEquals((width - card.width) / 2, card.left)
             assertTrue(card.top >= 64)
             assertTrue(card.top + card.height <= height - 48)

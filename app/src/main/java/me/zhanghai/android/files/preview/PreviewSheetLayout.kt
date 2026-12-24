@@ -18,6 +18,7 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -53,6 +54,7 @@ class PreviewSheetLayout @JvmOverloads constructor(
 
     private lateinit var cardView: View
     private lateinit var headerView: View
+    private var headerPaddingTop = 0
 
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -98,12 +100,12 @@ class PreviewSheetLayout @JvmOverloads constructor(
 
         cardView = findViewById(R.id.previewCard)
         headerView = findViewById(R.id.previewHeader)
+        headerPaddingTop = headerView.paddingTop
         cardView.clipToOutline = true
         cardView.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
-                val radius = CORNER_DP * density
-                val below = if (card.isDocked) radius.roundToInt() else 0
-                outline.setRoundRect(0, 0, view.width, view.height + below, radius)
+                val radius = if (card.isFullScreen) 0f else CORNER_DP * density
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
             }
         }
     }
@@ -116,7 +118,10 @@ class PreviewSheetLayout @JvmOverloads constructor(
             card = newCard
             cardView.invalidateOutline()
         }
-        onBottomInsetChanged?.invoke(if (card.isDocked) insetBottom else 0)
+        onBottomInsetChanged?.invoke(if (card.isFullScreen) insetBottom else 0)
+        headerView.updatePadding(
+            top = headerPaddingTop + if (card.isFullScreen) insetTop else 0
+        )
         cardView.measure(
             MeasureSpec.makeMeasureSpec(card.width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(card.height, MeasureSpec.EXACTLY)
@@ -169,6 +174,10 @@ class PreviewSheetLayout @JvmOverloads constructor(
         newAnimation.spring
             .setStiffness(STIFFNESS)
             .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY)
+        // A flick back up must not lift a full-screen card off the bottom edge.
+        if (card.isFullScreen) {
+            newAnimation.setMinValue(0f)
+        }
         newAnimation.setStartVelocity(velocity)
         newAnimation.addUpdateListener { _, value, _ -> updateScrim(value) }
         newAnimation.addEndListener { _, canceled, _, _ ->
@@ -253,7 +262,12 @@ class PreviewSheetLayout @JvmOverloads constructor(
         val dx = x - downX
         val dy = y - downY
         if (touch == Touch.DRAGGING) {
-            move(if (dy >= 0) dy else -RubberBand.offset(-dy, height * 0.2f))
+            val offset = when {
+                dy >= 0 -> dy
+                card.isFullScreen -> 0f
+                else -> -RubberBand.offset(-dy, height * 0.2f)
+            }
+            move(offset)
             return true
         }
         if (touch == Touch.IGNORED || (abs(dx) <= touchSlop && abs(dy) <= touchSlop)) {

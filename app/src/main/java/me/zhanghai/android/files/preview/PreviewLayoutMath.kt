@@ -21,22 +21,21 @@ object PreviewLayoutMath {
         val top: Int,
         val width: Int,
         val height: Int,
-        /** Reaches the bottom edge of the window, so only its top corners are round. */
-        val isDocked: Boolean
+        /** Covers the whole window, system bars included. */
+        val isFullScreen: Boolean
     )
 
     /**
-     * Where the Quick Look card goes in a window of [width] by [height] pixels: a sheet from edge
-     * to edge on compact windows, otherwise a centred card that is never wider than is
-     * comfortable to read nor much taller than a page of its width.
+     * Where the Quick Look card goes in a window of [width] by [height] pixels: all of it on
+     * compact windows, otherwise a centred card that is never wider than is comfortable to read
+     * nor much taller than a page of its width.
      */
     fun card(width: Int, height: Int, insetTop: Int, insetBottom: Int, density: Float): Card {
         val widthDp = width / density
-        val gap = (8 * density).roundToInt()
         if (widthDp < COMPACT_DP) {
-            val top = insetTop + gap
-            return Card(0, top, width, (height - top).coerceAtLeast(0), true)
+            return Card(0, 0, width, height, true)
         }
+        val gap = (8 * density).roundToInt()
         val margin = if (height / density < 600) gap else (32 * density).roundToInt()
         val available = (height - insetTop - insetBottom - 2 * margin).coerceAtLeast(0)
         val cardWidth = (width * 0.82f).coerceIn(560 * density, 960 * density)
