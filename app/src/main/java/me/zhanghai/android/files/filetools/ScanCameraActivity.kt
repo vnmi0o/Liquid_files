@@ -325,7 +325,8 @@ class ScanCameraActivity : AppActivity() {
         Log.e(FILE_TOOLS_TAG, "Taking a photo failed", error)
         file.delete()
         viewModel.onCaptureFinished(null)
-        if (!isDestroyed) {
+        // Also when rotating ended the capture, so that the page is not missed unnoticed.
+        if (!isFinishing) {
             showToast(R.string.scan_camera_failed)
         }
     }

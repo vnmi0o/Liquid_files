@@ -75,7 +75,11 @@ class FileToolActivity : AppActivity() {
         }
     }
 
+    // A second camera screen would take the camera from the first.
+    private var isCameraOpen = false
+
     private val takePhotos = registerForActivityResult(ScanCameraActivity.Contract()) { photos ->
+        isCameraOpen = false
         if (photos.isNotEmpty()) {
             viewModel.addPhotos(photos)
         }
@@ -472,6 +476,9 @@ class FileToolActivity : AppActivity() {
     }
 
     private fun openCamera() {
+        if (isCameraOpen) {
+            return
+        }
         val directory = try {
             viewModel.photoDirectory()
         } catch (e: IOException) {
@@ -479,6 +486,7 @@ class FileToolActivity : AppActivity() {
             showToast(R.string.file_tool_no_space)
             return
         }
+        isCameraOpen = true
         takePhotos.launch(directory)
     }
 
