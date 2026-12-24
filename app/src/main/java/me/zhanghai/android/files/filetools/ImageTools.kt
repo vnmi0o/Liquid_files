@@ -15,6 +15,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.os.Build
 import android.os.Parcelable
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import java8.nio.file.Path
@@ -38,20 +39,27 @@ data class ScanPage(
     val look: ScanLook
 ) : Parcelable
 
+/** The system decodes to nothing both when a picture is damaged and when memory runs out. */
+class UndecodablePictureException(message: String) : IOException(message)
+
 object ImageTools {
     private const val DETECT_SIDE = 1000
     private const val LARGE_SIDE = 4000
     private const val SMALLEST_SIDE = 1000
+
+    // Sharper than any printer needs for a page; a 50 megapixel photo would take 400 MB.
+    private const val MAX_SCAN_PIXELS = 24_000_000L
 
     // The photo and the page made of it, with some room.
     private const val BYTES_PER_PIXEL = 10
 
     /** The picture the right way up, no longer than [maxSide] unless that is 0. */
     @Throws(IOException::class)
-    fun load(path: Path, maxSide: Int): Bitmap {
+    fun load(path: Path, maxSide: Int, maxPixels: Long = Long.MAX_VALUE): Bitmap {
         val (storedWidth, storedHeight) = readSize(path)
         val options = BitmapFactory.Options().apply {
-            inSampleSize = ImageMath.sampleSize(storedWidth, storedHeight, maxSide)
+            inSampleSize =
+                ImageMath.boundedSampleSize(storedWidth, storedHeight, maxSide, maxPixels)
             inPreferredConfig = Bitmap.Config.ARGB_8888
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
@@ -59,7 +67,9 @@ object ImageTools {
         }
         val decoded = path.newInputStream()
             .use { BitmapFactory.decodeStream(it, null, options) }
-            ?: throw IOException("Cannot read ${path.fileName}")
+            ?: throw UndecodablePictureException(
+                "Cannot read ${path.fileName} ($storedWidth x $storedHeight)"
+            )
         val matrix = Matrix()
         val (width, height) = ImageMath.fit(decoded.width, decoded.height, maxSide)
         matrix.setScale(width / decoded.width.toFloat(), height / decoded.height.toFloat())
@@ -115,7 +125,26 @@ object ImageTools {
     }
 
     /** Where the page is in [photo], or a frame to start from. */
-    fun findCorners(photo: Bitmap): List<Float> {
+    fun findCorners(photo: Bitmap): List<Float> = detect(photo) ?: ScanMath.DEFAULT_CORNERS
+
+    /** Where the page is in the photo at [path], or all of it so that nothing is cut off unseen. */
+    fun findPage(path: Path): List<Float> =
+        try {
+            val photo = load(path, DETECT_SIDE)
+            try {
+                detect(photo)
+            } finally {
+                photo.recycle()
+            }
+        } catch (e: Exception) {
+            Log.e(FILE_TOOLS_TAG, "Finding the edges failed", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            Log.e(FILE_TOOLS_TAG, "Finding the edges failed", e)
+            null
+        } ?: ScanMath.WHOLE_PHOTO
+
+    private fun detect(photo: Bitmap): List<Float>? {
         val (width, height) = ImageMath.fit(photo.width, photo.height, DETECT_SIDE)
         val small = Bitmap.createScaledBitmap(photo, width, height, true)
         val pixels = IntArray(width * height)
@@ -123,16 +152,19 @@ object ImageTools {
         if (small !== photo) {
             small.recycle()
         }
-        return PageDetector.detect(pixels, width, height) ?: ScanMath.DEFAULT_CORNERS
+        return PageDetector.detect(pixels, width, height)
     }
 
-    /** The straightened and cleaned page, at the photo's own resolution when [maxSide] is 0. */
+    /** The straightened and cleaned page; [maxSide] 0 is no limit but [MAX_SCAN_PIXELS]. */
     @Throws(IOException::class)
     fun renderPage(page: ScanPage, paperRatio: Float?, maxSide: Int): Bitmap {
         // The page is only a part of the photo, so that needs more pixels.
-        val photo = load(Paths.get(page.file), if (maxSide > 0) maxSide * 3 / 2 else 0)
+        val photo = load(
+            Paths.get(page.file), if (maxSide > 0) maxSide * 3 / 2 else 0, MAX_SCAN_PIXELS
+        )
         val result = try {
-            straighten(photo, page.corners, paperRatio, maxSide)
+            val corners = page.corners.ifEmpty { detect(photo) ?: ScanMath.WHOLE_PHOTO }
+            straighten(photo, corners, paperRatio, maxSide)
         } finally {
             photo.recycle()
         }
@@ -208,13 +240,17 @@ object ImageTools {
             try {
                 return block(side)
             } catch (e: OutOfMemoryError) {
-                side = if (side == 0) LARGE_SIDE else side / 2
-                if (side < SMALLEST_SIDE) {
-                    throw IOException("Not enough memory", e)
-                }
-                onReduced()
+                side = smallerSide(side, e) ?: throw IOException("Not enough memory", e)
+            } catch (e: UndecodablePictureException) {
+                side = smallerSide(side, e) ?: throw e
             }
+            onReduced()
         }
+    }
+
+    private fun smallerSide(side: Int, error: Throwable): Int? {
+        Log.w(FILE_TOOLS_TAG, "A picture failed with side $side", error)
+        return (if (side == 0) LARGE_SIDE else side / 2).takeIf { it >= SMALLEST_SIDE }
     }
 
     /** Android ends an app that takes too much rather than refusing it the memory. */

@@ -26,11 +26,13 @@
     <string name="file_tool_picture_size_small">Small</string>
     <string name="file_tool_merge_note">Files with a password ask for it. The merged PDF has none.</string>
     <string name="file_tool_order_note">Drag to change the order.</string>
+    <string name="file_tool_scan_note">Tap a page to adjust its edges. Drag to change the order.</string>
+    <string name="file_tool_whole_photo">%1$s, whole photo</string>
     <string name="file_tool_create">Create PDF</string>
     <string name="file_tool_merge">Merge</string>
     <string name="file_tool_add_images">Add images</string>
     <string name="file_tool_add_pdfs">Add PDFs</string>
-    <string name="file_tool_add_page">Add page</string>
+    <string name="file_tool_add_page">Add pages</string>
     <string name="file_tool_page">Page %1$d</string>
     <string name="file_tool_remove">Remove %1$s</string>
     <plurals name="file_tool_page_count">
@@ -43,7 +45,14 @@
     </plurals>
     <string name="file_tool_done_reduced">“%1$s” has been saved to “%2$s”. Some pictures were too large for the memory and are smaller than the originals.</string>
     <string name="file_tool_failed">Could not finish</string>
+    <string name="file_tool_failed_page">Page %1$d: %2$s</string>
+    <string name="file_tool_failed_details">Nothing was saved. Details: %1$s</string>
     <string name="file_tool_too_large">These files are too large or damaged.</string>
+    <string name="file_tool_no_memory">Not enough memory. Choose a smaller picture size and try again.</string>
+    <string name="file_tool_no_space">Not enough storage space. Free some space and try again.</string>
+    <string name="file_tool_no_access">Not allowed to read or write “%1$s”.</string>
+    <string name="file_tool_file_missing">A file or folder is no longer there.</string>
+    <string name="file_tool_photo_missing">The photo is no longer there. Remove this page and take it again.</string>
     <string name="file_tool_password">Password</string>
     <string name="file_tool_password_wrong">Wrong password</string>
     <string name="file_tool_password_message">“%1$s” is protected.</string>
@@ -54,6 +63,17 @@
     <string name="file_tool_look_grayscale">Grayscale</string>
     <string name="file_tool_look_black_and_white">Black and white</string>
 
+    <string name="scan_camera_title">Scan pages</string>
+    <string name="scan_camera_preview">Camera preview. Tap to focus.</string>
+    <string name="scan_camera_shutter">Take photo</string>
+    <string name="scan_camera_permission">Scanning pages needs the camera. Photos stay on this device.</string>
+    <string name="scan_camera_allow">Allow camera</string>
+    <string name="scan_camera_unavailable">The camera could not be started. Another app may be using it.</string>
+    <string name="scan_camera_retry">Try again</string>
+    <string name="scan_camera_failed">Could not take the photo. Try again.</string>
+    <string name="scan_camera_discard_message">Discard these photos?</string>
+
+    <string name="scan_page_unreadable">Could not open this photo</string>
     <string name="scan_page_title">Adjust page</string>
     <string name="scan_page_look">Look</string>
     <string name="scan_page_use_for_all">Use this look for all pages</string>

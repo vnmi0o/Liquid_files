@@ -13,6 +13,9 @@ import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.util.startActivitySafe
 
+/** For everything the tools log. */
+const val FILE_TOOLS_TAG = "LiquidFiles"
+
 enum class FileTool { IMAGES_TO_PDF, SCAN_TO_PDF, MERGE_PDFS }
 
 /** Which tools the menus of files offer. */

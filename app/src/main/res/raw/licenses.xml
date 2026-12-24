@@ -258,4 +258,11 @@
         <copyright>Copyright 2014 The Apache Software Foundation</copyright>
         <license>Apache Software License 2.0</license>
     </notice>
+
+    <notice>
+        <name>AndroidX CameraX</name>
+        <url>https://github.com/androidx/androidx</url>
+        <copyright>Copyright The Android Open Source Project</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
 </notices>

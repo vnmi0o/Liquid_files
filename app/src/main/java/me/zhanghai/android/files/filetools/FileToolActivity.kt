@@ -6,12 +6,11 @@
 package me.zhanghai.android.files.filetools
 
 import android.app.Activity
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.util.Log
 import android.view.Menu
 import android.view.View
 import android.view.WindowManager
@@ -21,7 +20,6 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.Toolbar
@@ -41,13 +39,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import java8.nio.file.FileSystemException
 import java8.nio.file.Path
-import java8.nio.file.Paths
 import kotlinx.coroutines.launch
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.file.MimeType
-import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.filelist.name
 import me.zhanghai.android.files.home.CategoryGridMath
@@ -62,7 +59,6 @@ import me.zhanghai.android.files.util.extraPathList
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.launchSafe
 import me.zhanghai.android.files.util.showToast
-import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,7 +75,11 @@ class FileToolActivity : AppActivity() {
         }
     }
 
-    private val takePhoto = registerForActivityResult(TakePhotoContract()) { onPhotoTaken(it) }
+    private val takePhotos = registerForActivityResult(ScanCameraActivity.Contract()) { photos ->
+        if (photos.isNotEmpty()) {
+            viewModel.addPhotos(photos)
+        }
+    }
 
     private val editPage = registerForActivityResult(ScanPageActivity.Contract()) { result ->
         if (result != null) {
@@ -165,6 +165,9 @@ class FileToolActivity : AppActivity() {
 
         dialog?.dismiss()
         dialog = null
+        if (isFinishing) {
+            viewModel.deletePhotos()
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -320,7 +323,11 @@ class FileToolActivity : AppActivity() {
                 else -> getQuantityString(R.plurals.file_tool_page_count, count, count)
             }
         )
-        form.findViewById<View>(R.id.fileToolOrderNote).isVisible = count > 1
+        val isScan = tool == FileTool.SCAN_TO_PDF
+        form.findViewById<TextView>(R.id.fileToolOrderNote).apply {
+            setText(if (isScan) R.string.file_tool_scan_note else R.string.file_tool_order_note)
+            isVisible = count > if (isScan) 0 else 1
+        }
         for (view in listOf(nameLayout, pageSizeRow, pictureSizeRow, addButton)) {
             view.isEnabled = !isRunning
         }
@@ -382,11 +389,45 @@ class FileToolActivity : AppActivity() {
             is ToolStatus.Failed -> {
                 dialog = MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.file_tool_failed)
-                    .setMessage(status.message ?: getString(R.string.file_tool_too_large))
+                    .setMessage(describe(status.error))
                     .setPositiveButton(android.R.string.ok) { _, _ -> viewModel.clearStatus() }
                     .setOnCancelListener { viewModel.clearStatus() }
                     .show()
             }
+        }
+    }
+
+    private fun describe(error: Throwable): String {
+        val reason = when (ToolFailure.of(error)) {
+            ToolFailure.NO_MEMORY -> getString(
+                if (tool == FileTool.MERGE_PDFS) {
+                    R.string.file_tool_too_large
+                } else {
+                    R.string.file_tool_no_memory
+                }
+            )
+            ToolFailure.FILE_MISSING -> getString(
+                if (tool == FileTool.SCAN_TO_PDF && error is ToolPageException) {
+                    R.string.file_tool_photo_missing
+                } else {
+                    R.string.file_tool_file_missing
+                }
+            )
+            ToolFailure.NO_ACCESS -> getString(
+                R.string.file_tool_no_access,
+                generateSequence(error) { it.cause }.take(10)
+                    .firstNotNullOfOrNull { (it as? FileSystemException)?.file } ?: folder.name
+            )
+            ToolFailure.NO_SPACE -> getString(R.string.file_tool_no_space)
+            ToolFailure.OTHER -> getString(
+                R.string.file_tool_failed_details,
+                error.localizedMessage ?: error.javaClass.simpleName
+            )
+        }
+        return if (error is ToolPageException) {
+            getString(R.string.file_tool_failed_page, error.number, reason)
+        } else {
+            reason
         }
     }
 
@@ -431,24 +472,14 @@ class FileToolActivity : AppActivity() {
     }
 
     private fun openCamera() {
-        val uri = try {
-            Paths.get(viewModel.newCapture().path).fileProviderUri
+        val directory = try {
+            viewModel.photoDirectory()
         } catch (e: IOException) {
-            showToast(e.toString())
+            Log.e(FILE_TOOLS_TAG, "No place for the photos", e)
+            showToast(R.string.file_tool_no_space)
             return
         }
-        takePhoto.launchSafe(uri, this)
-    }
-
-    private fun onPhotoTaken(isTaken: Boolean) {
-        val path = viewModel.pendingCapture ?: return
-        viewModel.pendingCapture = null
-        val file = File(path)
-        if (!isTaken || file.length() == 0L) {
-            file.delete()
-            return
-        }
-        openEditor(ScanPage(path, emptyList(), ScanLook.ENHANCED))
+        takePhotos.launch(directory)
     }
 
     private fun openEditor(page: ScanPage) {
@@ -468,16 +499,6 @@ class FileToolActivity : AppActivity() {
 
         override fun parseResult(resultCode: Int, intent: Intent?): List<Path> =
             if (resultCode == Activity.RESULT_OK) intent?.extraPathList.orEmpty() else emptyList()
-    }
-
-    private class TakePhotoContract : ActivityResultContracts.TakePicture() {
-        override fun createIntent(context: Context, input: Uri): Intent =
-            super.createIntent(context, input).apply {
-                clipData = ClipData.newRawUri(null, input)
-                addFlags(
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            }
     }
 
     companion object {

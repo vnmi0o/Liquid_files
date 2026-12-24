@@ -59,4 +59,12 @@ class ImageMathTest {
         assertEquals("Scan.pdf", ToolNames.withExtension(" Scan ", "pdf"))
         assertEquals("Scan.PDF", ToolNames.withExtension("Scan.PDF", "pdf"))
     }
+
+    @Test
+    fun aHugePhotoIsNotDecodedInFull() {
+        assertEquals(1, ImageMath.boundedSampleSize(4640, 3480, 0, 24_000_000))
+        assertEquals(2, ImageMath.boundedSampleSize(8192, 6144, 0, 24_000_000))
+        assertEquals(4, ImageMath.boundedSampleSize(16320, 12240, 0, 24_000_000))
+        assertEquals(4, ImageMath.boundedSampleSize(8192, 6144, 2000, 24_000_000))
+    }
 }

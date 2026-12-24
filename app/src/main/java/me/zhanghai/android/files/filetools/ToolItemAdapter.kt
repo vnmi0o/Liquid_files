@@ -119,7 +119,12 @@ class ToolItemAdapter(
             is ToolItem.Scan -> {
                 val page = item.page
                 title = context.getString(R.string.file_tool_page, position + 1)
-                holder.subtitle.setText(page.look.titleRes)
+                val look = context.getString(page.look.titleRes)
+                holder.subtitle.text = if (ScanMath.isWholePhoto(page.corners)) {
+                    context.getString(R.string.file_tool_whole_photo, look)
+                } else {
+                    look
+                }
                 val thumbnail = viewModel.getThumbnail(page)
                 holder.image.setImageBitmap(thumbnail)
                 if (thumbnail == null) {
