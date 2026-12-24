@@ -40,8 +40,8 @@ open class CheckableForegroundLinearLayout : ForegroundLinearLayout, Checkable {
     override fun isChecked(): Boolean = _isChecked
 
     override fun setChecked(checked: Boolean) {
+        // Refreshes only on a change; every bind sets this, and it reaches all of a cell's views.
         _isChecked = checked
-        refreshDrawableState()
     }
 
     override fun toggle() {
