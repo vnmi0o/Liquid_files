@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
@@ -234,8 +235,8 @@ abstract class SyncPageFragment : Fragment() {
                     this, LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply {
-                        topMargin = dp(20)
-                        bottomMargin = dp(6)
+                        topMargin = dp(LABEL_TOP)
+                        bottomMargin = dp(LABEL_BOTTOM)
                     }
                 )
             }
@@ -263,6 +264,25 @@ abstract class SyncPageFragment : Fragment() {
         val (label, card) = cards[key] ?: return
         label?.isVisible = visible
         card.isVisible = visible
+    }
+
+    /** Closes a card's heading, from 1 for open to 0 for gone. */
+    protected fun foldCardLabel(key: String, left: Float) {
+        val label = cards[key]?.first ?: return
+        label.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            height = if (left < 1) {
+                label.measure(
+                    View.MeasureSpec.makeMeasureSpec(label.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                (label.measuredHeight * left).toInt()
+            } else {
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+            topMargin = (dp(LABEL_TOP) * left).toInt()
+            bottomMargin = (dp(LABEL_BOTTOM) * left).toInt()
+        }
+        label.alpha = left
     }
 
     protected fun bindCard(key: String, list: List<SyncRow>) {
@@ -329,6 +349,8 @@ abstract class SyncPageFragment : Fragment() {
         const val POLL_SECONDS = 20
         const val BATCH_MILLIS = 1000L
         const val RETRY_MILLIS = 5000L
+        private const val LABEL_TOP = 20
+        private const val LABEL_BOTTOM = 6
 
         private val pollScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }

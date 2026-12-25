@@ -146,3 +146,6 @@ fun SyncClient.supportBundle(): ByteArray = bytes("rest/debug/support", 2 * 60 *
 fun SyncClient.qrCode(text: String): ByteArray = bytes("qr/?text=${id(text)}")
 
 private const val PAGE = 100
+
+/** A need list this long may have been cut off. */
+const val NEEDED_PAGE = PAGE

@@ -64,21 +64,65 @@ class SyncStatusTest {
         assertTrue(tracker.current.isEmpty())
     }
 
+    private val uploadSize = 10L * 128 * 1024
+
+    private fun uploads() = SyncTransferTracker { _, _, _ -> uploadSize }
+
+    private fun SyncTransferTracker.report(state: String) = apply(
+        listOf(event("RemoteDownloadProgress", """{"device":"D","folder":"f","state":$state}"""))
+    )
+
     @Test
-    fun uploadsAreFinishedWhenNearlyWholeAndGone() {
-        val size = 10L * 128 * 1024
-        val tracker = SyncTransferTracker { _, _, _ -> size }
-        fun report(state: String) = tracker.apply(
-            listOf(
-                event(
-                    "RemoteDownloadProgress",
-                    """{"device":"D","folder":"f","state":$state}"""
-                )
-            )
-        )
-        report("""{"a":9,"b":1}""")
-        assertEquals(listOf("a", "b"), tracker.current.map { it.name })
-        val finished = report("{}")
+    fun uploadThatLeftTheReportWaitsForTheNeedList() {
+        val tracker = uploads()
+        tracker.report("""{"a":9}""")
+        assertTrue(tracker.report("{}").isEmpty())
+        assertEquals(setOf("D" to "f"), tracker.leaving)
+        assertEquals(listOf("a"), tracker.current.map { it.name })
+    }
+
+    @Test
+    fun uploadIsFinishedWhenNoLongerNeededHoweverLittleWasReported() {
+        val tracker = uploads()
+        tracker.report("""{"a":1}""")
+        tracker.report("{}")
+        val finished = tracker.confirm("D", "f", emptySet(), true, 0)
+        assertEquals(listOf("a"), finished.map { it.name })
+        assertEquals(1f, finished.single().fraction, 0.001f)
+        assertEquals(uploadSize, finished.single().size)
+        assertTrue(tracker.current.isEmpty())
+        assertTrue(tracker.leaving.isEmpty())
+    }
+
+    @Test
+    fun uploadThatStaysNeededIsDroppedWithoutFinishing() {
+        val tracker = uploads()
+        tracker.report("""{"a":9}""")
+        tracker.report("{}")
+        assertTrue(tracker.confirm("D", "f", setOf("a"), true, 1000).isEmpty())
+        assertEquals(listOf("a"), tracker.current.map { it.name })
+        assertTrue(tracker.confirm("D", "f", setOf("a"), true, 16_000).isEmpty())
+        assertTrue(tracker.current.isEmpty())
+        assertTrue(tracker.leaving.isEmpty())
+    }
+
+    @Test
+    fun uploadThatComesBackIsNoLongerLeaving() {
+        val tracker = uploads()
+        tracker.report("""{"a":3}""")
+        tracker.report("{}")
+        tracker.report("""{"a":5}""")
+        assertTrue(tracker.leaving.isEmpty())
+        assertTrue(tracker.confirm("D", "f", emptySet(), true, 0).isEmpty())
+        assertEquals(listOf("a"), tracker.current.map { it.name })
+    }
+
+    @Test
+    fun cutOffNeedListOnlyVouchesForNearlyWholeUploads() {
+        val tracker = uploads()
+        tracker.report("""{"a":9,"b":1}""")
+        tracker.report("{}")
+        val finished = tracker.confirm("D", "f", emptySet(), false, 0)
         assertEquals(listOf("a"), finished.map { it.name })
         assertTrue(tracker.current.isEmpty())
     }

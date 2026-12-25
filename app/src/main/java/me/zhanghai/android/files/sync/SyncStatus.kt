@@ -77,7 +77,8 @@ data class SyncTransfer(
     val name: String,
     /** Null for a file that is being received. */
     val device: String?,
-    val fraction: Float
+    val fraction: Float,
+    val size: Long = 0
 ) {
     val key: String
         get() = "${device.orEmpty()}\u0000$folder\u0000$name"
@@ -213,6 +214,48 @@ class SyncTransferTracker(
     val current: List<SyncTransfer>
         get() = transfers.values.sortedByDescending { it.fraction }
 
+    /** Uploads that left the report, and since when the device has still needed them. */
+    private val gone = LinkedHashMap<String, Long?>()
+
+    /** The devices and folders whose need list can tell what became of an upload. */
+    val leaving: Set<Pair<String, String>>
+        get() = gone.keys.mapNotNull { transfers[it] }
+            .mapTo(mutableSetOf()) { it.device.orEmpty() to it.folder }
+
+    /**
+     * Takes what [device] still needs of [folder]; [complete] is false if the list was cut off.
+     * Returns the uploads that are done.
+     */
+    fun confirm(
+        device: String,
+        folder: String,
+        needed: Set<String>,
+        complete: Boolean,
+        now: Long
+    ): List<SyncTransfer> {
+        val finished = mutableListOf<SyncTransfer>()
+        for (key in gone.keys.toList()) {
+            val transfer = transfers[key]
+            if (transfer == null || transfer.device != device || transfer.folder != folder) {
+                continue
+            }
+            if (transfer.name !in needed) {
+                // A cut off list only vouches for what was nearly all there.
+                if (complete || transfer.fraction >= DONE_FRACTION) {
+                    finished += transfer.copy(fraction = 1f)
+                }
+            } else {
+                val since = gone[key] ?: now.also { gone[key] = it }
+                if (now - since < GIVE_UP_MILLIS) {
+                    continue
+                }
+            }
+            gone.remove(key)
+            transfers.remove(key)
+        }
+        return finished
+    }
+
     /** Returns the transfers that have just finished. */
     fun apply(events: List<SyncEvent>): List<SyncTransfer> {
         val finished = mutableListOf<SyncTransfer>()
@@ -220,7 +263,7 @@ class SyncTransferTracker(
             val data = event.data
             when (event.type) {
                 "DownloadProgress" -> applyDownloads(data)
-                "RemoteDownloadProgress" -> data?.let { applyUploads(it, finished) }
+                "RemoteDownloadProgress" -> data?.let { applyUploads(it) }
                 "ItemFinished" -> if (data != null && data.isNull("error")) {
                     val key = SyncTransfer(
                         data.optString("folder"), data.optString("item"), null, 1f
@@ -241,7 +284,7 @@ class SyncTransferTracker(
                 val total = file.number("bytesTotal")
                 val done = file.number("bytesDone")
                 val fraction = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
-                val transfer = SyncTransfer(folder, name, null, fraction)
+                val transfer = SyncTransfer(folder, name, null, fraction, total)
                 keys += transfer.key
                 transfers[transfer.key] = transfer
             }
@@ -250,7 +293,7 @@ class SyncTransferTracker(
         transfers.values.removeAll { it.device == null && it.key !in keys && it.fraction < 0.999f }
     }
 
-    private fun applyUploads(data: JSONObject, finished: MutableList<SyncTransfer>) {
+    private fun applyUploads(data: JSONObject) {
         val device = data.optString("device")
         val folder = data.optString("folder")
         val state = data.optJSONObject("state") ?: JSONObject()
@@ -263,18 +306,17 @@ class SyncTransferTracker(
             } else {
                 0f
             }
-            val transfer = SyncTransfer(folder, name, device, fraction)
+            val transfer = SyncTransfer(folder, name, device, fraction, size)
             keys += transfer.key
             transfers[transfer.key] = transfer
+            gone.remove(transfer.key)
         }
-        val gone = transfers.values.filter {
-            it.device == device && it.folder == folder && it.key !in keys
-        }
-        for (transfer in gone) {
-            transfers.remove(transfer.key)
-            // A file that left the report when nearly all of it was there is done.
-            if (transfer.fraction >= DONE_FRACTION) {
-                finished += transfer.copy(fraction = 1f)
+        // Leaving the report does not say a file arrived; confirm() asks what is still needed.
+        for (transfer in transfers.values) {
+            if (transfer.device == device && transfer.folder == folder &&
+                transfer.key !in keys && transfer.key !in gone
+            ) {
+                gone[transfer.key] = null
             }
         }
     }
@@ -286,6 +328,7 @@ class SyncTransferTracker(
         const val TYPES = "DownloadProgress,RemoteDownloadProgress,ItemFinished"
 
         private const val DONE_FRACTION = 0.8f
+        private const val GIVE_UP_MILLIS = 15_000L
 
         /** Syncthing's block size: the smallest that splits a file into fewer than 2000. */
         fun blockSize(fileSize: Long): Long {

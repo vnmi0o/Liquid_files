@@ -8,6 +8,7 @@ package me.zhanghai.android.files.sync
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.ViewGroup
@@ -187,8 +188,10 @@ class SyncDevicePageFragment : SyncPageFragment() {
     private lateinit var tracker: SyncTransferTracker
     private lateinit var transferCard: ViewGroup
 
-    /** Folders that are shared with this device. */
-    private var folderIds = emptySet<String>()
+    /** The folders that are shared with this device, by ID, and what they are called. */
+    private var folderNames = emptyMap<String, String>()
+
+    private var confirmedAt = 0L
 
     private var counters: SyncCounters? = null
     private var speed = 0L to 0L
@@ -246,17 +249,39 @@ class SyncDevicePageFragment : SyncPageFragment() {
                     since = waiting { transferEvents(0, 0, 1) }.lastOrNull()?.id ?: 0L
                 }
                 val last = since
-                val events = waiting { transferEvents(last, POLL_SECONDS, 0) }
-                if (events.isEmpty()) {
-                    continue
+                // No event says that an upload landed, so look again soon while one is unsure.
+                val timeout = if (tracker.leaving.isEmpty()) POLL_SECONDS else CONFIRM_SECONDS
+                val events = waiting { transferEvents(last, timeout, 0) }
+                if (events.isNotEmpty()) {
+                    since = events.last().id
+                    readSizes(events)
                 }
-                since = events.last().id
-                readSizes(events)
-                val finished = tracker.apply(events)
-                bindTransfers(finished)
+                val received = tracker.apply(events)
+                bindTransfers(received + confirmSent())
             } catch (e: SyncException) {
                 since = -1
                 delay(RETRY_MILLIS)
+            }
+        }
+    }
+
+    /** An upload is done when the device no longer needs the file. */
+    private suspend fun confirmSent(): List<SyncTransfer> {
+        val now = SystemClock.elapsedRealtime()
+        if (now - confirmedAt < CONFIRM_GAP_MILLIS) {
+            return emptyList()
+        }
+        confirmedAt = now
+        return tracker.leaving.flatMap { (device, folder) ->
+            try {
+                val needed = read { neededBy(folder, device) }
+                tracker.confirm(
+                    device, folder, needed.mapTo(mutableSetOf()) { it.name },
+                    needed.size < NEEDED_PAGE, now
+                )
+            } catch (e: SyncException) {
+                // Not read, so nothing is known; asked again on the next round.
+                emptyList()
             }
         }
     }
@@ -288,7 +313,7 @@ class SyncDevicePageFragment : SyncPageFragment() {
             .associateBy { it.tag as String }
         for (transfer in finished) {
             views[transfer.key]?.let { view ->
-                view.finish {
+                view.finish(::foldTransferLabel) {
                     transferCard.removeView(view)
                     showCard("transfers", transferCard.childCount > 0)
                 }
@@ -296,26 +321,54 @@ class SyncDevicePageFragment : SyncPageFragment() {
         }
         val done = finished.map { it.key }.toSet()
         val current = tracker.current.filter {
-            if (it.device == null) it.folder in folderIds else it.device == page.id
+            if (it.device == null) it.folder in folderNames else it.device == page.id
         }
         val keys = current.map { it.key }.toSet()
         views.filter { (key, view) -> key !in keys && key !in done && !view.isFinishing }.values
             .forEach { transferCard.removeView(it) }
+        // Closest to done on top. Rows that are finishing stay where they are.
+        var index = 0
         for (transfer in current) {
-            val view = views[transfer.key] ?: SyncTransferView(requireContext()).also {
-                it.tag = transfer.key
-                transferCard.addView(it)
+            val existing = views[transfer.key]
+            if (existing?.isFinishing == true) {
+                continue
             }
-            view.update(
-                transfer.name,
-                getString(
-                    if (transfer.device == null) R.string.sync_receiving else R.string.sync_sending
-                ),
-                transfer.fraction
-            )
+            while ((transferCard.getChildAt(index) as? SyncTransferView)?.isFinishing == true) {
+                index++
+            }
+            val view = existing ?: SyncTransferView(requireContext()).also { it.tag = transfer.key }
+            if (transferCard.getChildAt(index) !== view) {
+                transferCard.removeView(view)
+                transferCard.addView(view, index)
+            }
+            view.update(transfer.name, describe(transfer), transfer.device != null, transfer.fraction)
+            index++
         }
         showCard("transfers", transferCard.childCount > 0)
+        foldTransferLabel()
     }
+
+    /** The heading closes with the last rows, so that the page does not jump when they go. */
+    private fun foldTransferLabel() {
+        val rows = transferCard.children.filterIsInstance<SyncTransferView>().toList()
+        val left = if (rows.isNotEmpty() && rows.all { it.isFinishing }) {
+            rows.maxOf { it.unfolded }
+        } else {
+            1f
+        }
+        foldCardLabel("transfers", left)
+    }
+
+    /** "Sending · 9 MB · Folder" */
+    private fun describe(transfer: SyncTransfer): String =
+        listOfNotNull(
+            getString(
+                if (transfer.device == null) R.string.sync_receiving else R.string.sync_sending
+            ),
+            transfer.size.takeIf { it > 0 }
+                ?.let { Formatter.formatShortFileSize(requireContext(), it) },
+            folderNames[transfer.folder]
+        ).joinToString(" · ")
 
     private var statusRows = emptyList<SyncRow>()
 
@@ -371,7 +424,7 @@ class SyncDevicePageFragment : SyncPageFragment() {
                 lastSeen()[id], completion(device = id), shared
             )
         }
-        folderIds = data.shared.map { it.folder.id }.toSet()
+        folderNames = data.shared.associate { it.folder.id to it.folder.label.ifEmpty { it.folder.id } }
         for (shared in data.shared) {
             for (file in shared.needed) {
                 sizes["$id\u0000${shared.folder.id}\u0000${file.name}"] = file.size
@@ -473,6 +526,8 @@ class SyncDevicePageFragment : SyncPageFragment() {
     private companion object {
         const val SPEED_MILLIS = 2000L
         const val MAX_NEEDED = 100
+        const val CONFIRM_SECONDS = 2
+        const val CONFIRM_GAP_MILLIS = 1500L
     }
 }
 
