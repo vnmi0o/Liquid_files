@@ -11,7 +11,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class SyncFolderMoveTest {
     /** Refuses what must never be asked for, and fails where a test says so. */
@@ -186,6 +188,115 @@ class SyncFolderMoveTest {
         server.moveFails(SyncMoveException.Reason.STILL_PAUSED)
         assertEquals("/new", server.folder!!.getString("path"))
         assertTrue(server.folder!!.getBoolean("paused"))
+    }
+
+    @get:Rule
+    val directory = TemporaryFolder()
+
+    private fun journal() =
+        SyncMoveJournal(directory.root.resolve("move.json"), ReversingCipher())
+
+    private fun FakeSyncthing.moveWithJournal(stayPaused: Boolean? = null) =
+        SyncFolderMover(::request, {}, journal(), "SERVER")
+            .move("a b", "/new", stayPaused) { null }
+
+    private fun FakeSyncthing.finish() =
+        SyncFolderMover(::request, {}, journal(), "SERVER").finishPending()
+
+    private fun entry(serverId: String = "SERVER") =
+        SyncMoveJournal.Entry(serverId, "/new", FOLDER, listOf("*.tmp"))
+
+    @Test
+    fun theFolderIsOnDiskBeforeItIsRemoved() {
+        val server = FakeSyncthing(FOLDER.replace("false", "true"))
+        var onDisk: SyncMoveJournal.Entry? = null
+        server.onChange = { entry ->
+            if (entry.startsWith("DELETE")) {
+                onDisk = journal().read()
+            }
+            false
+        }
+        // It was only paused for the move, so it is to come back running.
+        server.moveWithJournal(false)
+        assertEquals("SERVER", onDisk!!.serverId)
+        assertEquals("/new", onDisk!!.path)
+        assertEquals("/old", JSONObject(onDisk!!.folder).getString("path"))
+        assertEquals(false, JSONObject(onDisk!!.folder).getBoolean("paused"))
+        assertEquals(listOf("*.tmp"), onDisk!!.ignores)
+        assertNull(journal().read())
+    }
+
+    @Test
+    fun nothingIsKeptOncePutBack() {
+        val server = FakeSyncthing()
+        var failed = false
+        server.onChange = { entry ->
+            if (!failed && entry.startsWith("POST")) {
+                failed = true
+                unreachable()
+            }
+            false
+        }
+        assertMoveFails(SyncMoveException.Reason.RESTORED) { server.moveWithJournal() }
+        assertNull(journal().read())
+    }
+
+    @Test
+    fun theFolderStaysOnDiskIfItCannotBePutBack() {
+        val server = FakeSyncthing()
+        server.onChange = { if (it.startsWith("POST")) unreachable() else false }
+        assertMoveFails(SyncMoveException.Reason.LOST) { server.moveWithJournal() }
+        assertEquals("/old", JSONObject(journal().read()!!.folder).getString("path"))
+    }
+
+    @Test
+    fun aFolderLeftRemovedIsAddedBack() {
+        val server = FakeSyncthing()
+        server.folder = null
+        journal().write(entry())
+        server.finish()
+        assertSame(FOLDER, server.folder)
+        assertNull(journal().read())
+    }
+
+    @Test
+    fun aFolderAlreadyMovedGetsItsPatternsAndRuns() {
+        val moved = FOLDER.replace("/old", "/new").replace("false", "true")
+        val server = FakeSyncthing(moved)
+        journal().write(entry())
+        server.finish()
+        assertEquals(listOf("""["*.tmp"]"""), server.sentIgnores)
+        assertSame(FOLDER.replace("/old", "/new"), server.folder)
+        assertNull(journal().read())
+    }
+
+    @Test
+    fun aFolderThatWasNotTouchedIsLeftAlone() {
+        val server = FakeSyncthing()
+        journal().write(entry())
+        server.finish()
+        assertTrue(server.log.isEmpty())
+        assertNull(journal().read())
+    }
+
+    @Test
+    fun anotherSyncthingsFolderIsNotAddedHere() {
+        val server = FakeSyncthing()
+        server.folder = null
+        journal().write(entry("OTHER"))
+        server.finish()
+        assertTrue(server.log.isEmpty())
+        assertEquals("OTHER", journal().read()!!.serverId)
+    }
+
+    private fun assertMoveFails(reason: SyncMoveException.Reason, move: () -> Unit) {
+        try {
+            move()
+        } catch (e: SyncMoveException) {
+            assertEquals(reason, e.reason)
+            return
+        }
+        fail("Did not fail")
     }
 
     @Test

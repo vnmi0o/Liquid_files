@@ -242,6 +242,13 @@ class BounceScrollView @JvmOverloads constructor(
         overScrollMode = View.OVER_SCROLL_NEVER
     }
 
+    /**
+     * ScrollView leaves the bottom padding out, so canScrollVertically() reported the end while
+     * the padding, where the dock sits, could still be scrolled.
+     */
+    override fun computeVerticalScrollRange(): Int =
+        super.computeVerticalScrollRange() + if (childCount > 0) paddingBottom else 0
+
     private fun applyOffset() {
         val translation = topEdge.offset - bottomEdge.offset
         for (index in 0 until childCount) {

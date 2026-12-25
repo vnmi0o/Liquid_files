@@ -19,6 +19,7 @@ import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
 import me.zhanghai.android.files.util.valueCompat
 import java.io.IOException
+import java.text.Collator
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 
@@ -42,12 +43,13 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
             val value = try {
                 path.newDirectoryStream().use { directoryStream ->
                     val fileList = mutableListOf<FileItem>()
+                    val collator = Collator.getInstance()
                     for (path in directoryStream) {
                         if (PrivatePaths.isPrivate(path.toString())) {
                             continue
                         }
                         try {
-                            fileList.add(path.loadFileItem())
+                            fileList.add(path.loadFileItem(collator))
                         } catch (e: DirectoryIteratorException) {
                             // TODO: Ignoring such a file can be misleading and we need to support
                             //  files without information.

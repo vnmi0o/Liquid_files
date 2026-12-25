@@ -41,6 +41,15 @@ class HiddenPathsTest {
     }
 
     @Test
+    fun dotsAndSlashesInOddPlaces() {
+        assertTrue(HiddenPaths.isHidden(".a/b"))
+        assertTrue(HiddenPaths.isHidden("/a//.b"))
+        assertTrue(HiddenPaths.isHidden("/sdcard//Android//data/com.x"))
+        assertFalse(HiddenPaths.isHidden("/a./b.c/d."))
+        assertFalse(HiddenPaths.isHidden("/sdcard/AndroidX/data/a"))
+    }
+
+    @Test
     fun appPrivatePaths_areHidden() {
         assertTrue(HiddenPaths.isHidden("/storage/emulated/0/Android/data/com.x/files/a.txt"))
         assertTrue(HiddenPaths.isHidden("/sdcard/Android/obb/com.x/main.obb"))

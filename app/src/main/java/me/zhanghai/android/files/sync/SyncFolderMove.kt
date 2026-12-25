@@ -155,7 +155,12 @@ fun SyncClient.checkPlace(folderId: String, path: String): SyncPlaceCheck {
  * Blocks until the folder is at [path] or back where it was. The old files stay where they are;
  * with [copy] they are copied to the new place first, while the folder is paused.
  */
-fun SyncClient.moveFolder(folderId: String, path: String, copy: Boolean = false) {
+fun SyncClient.moveFolder(
+    folderId: String,
+    path: String,
+    copy: Boolean,
+    journal: SyncMoveJournal
+) {
     if (!File(path).isDirectory) {
         throw SyncMoveException(SyncMoveException.Reason.NO_DIRECTORY)
     }
@@ -163,9 +168,7 @@ fun SyncClient.moveFolder(folderId: String, path: String, copy: Boolean = false)
     if (SyncPaths.isRoot(path, home)) {
         throw SyncMoveException(SyncMoveException.Reason.ROOT)
     }
-    val mover = SyncFolderMover({ method, resource, body ->
-        request(method, resource, body, MOVE_TIMEOUT_MILLIS)
-    })
+    val mover = mover(journal)
     val overlapping = { folders: List<SyncFolder> -> SyncPlaces.overlapping(folders, path, home) }
     if (!copy) {
         mover.move(folderId, path, findOverlapping = overlapping)
@@ -198,6 +201,20 @@ fun SyncClient.moveFolder(folderId: String, path: String, copy: Boolean = false)
     }
 }
 
+/** Puts right a folder that a move left removed or half done, as the app was closed then. */
+fun SyncClient.finishMove(journal: SyncMoveJournal) {
+    if (journal.read() != null) {
+        mover(journal).finishPending()
+    }
+}
+
+private fun SyncClient.mover(journal: SyncMoveJournal): SyncFolderMover =
+    SyncFolderMover(
+        { method, resource, body -> request(method, resource, body, MOVE_TIMEOUT_MILLIS) },
+        journal = journal,
+        serverId = JSONObject(get("system/status")).getString("myID")
+    )
+
 private fun SyncClient.home(): String = JSONObject(get("system/status")).optString("tilde")
 
 private const val MOVE_TIMEOUT_MILLIS = 60 * 1000
@@ -209,15 +226,42 @@ private const val MOVE_TIMEOUT_MILLIS = 60 * 1000
  */
 internal class SyncFolderMover(
     private val request: (method: String, resource: String, body: String?) -> String,
-    private val wait: () -> Unit = { Thread.sleep(RETRY_MILLIS) }
+    private val wait: () -> Unit = { Thread.sleep(RETRY_MILLIS) },
+    private val journal: SyncMoveJournal? = null,
+    private val serverId: String = ""
 ) {
+    /** Waits for a move that is still going on, and does what a broken off one left to do. */
+    fun finishPending() {
+        synchronized(LOCK) {
+            val entry = journal?.read() ?: return
+            // Another Syncthing's folder waits for that one.
+            if (entry.serverId != serverId) {
+                return
+            }
+            val original = JSONObject(entry.folder)
+            val id = original.getString("id")
+            val current = find(id)
+            if (current == null) {
+                request("POST", "config/folders", entry.folder)
+            } else if (current.path == entry.path) {
+                sendIgnores(id, entry.ignores)
+                if (current.paused && !original.optBoolean("paused")) {
+                    val resumed = JSONObject().put("paused", false).toString()
+                    request("PATCH", "config/folders/${SyncClient.encode(id)}", resumed)
+                }
+            }
+            journal.clear()
+        }
+    }
+
     fun move(
         id: String,
         path: String,
         /** Whether it is to stay paused, if it was paused only for this move. */
         stayPaused: Boolean? = null,
         findOverlapping: (List<SyncFolder>) -> SyncFolder?
-    ) {
+    ) = synchronized(LOCK) {
+        finishPending()
         val resource = "config/folders/${SyncClient.encode(id)}"
         val ignoresResource = "db/ignores?folder=${SyncClient.encode(id)}"
         val original = request("GET", resource, null)
@@ -234,24 +278,41 @@ internal class SyncFolderMover(
             throw SyncMoveException(SyncMoveException.Reason.OVERLAPS, it.name)
         }
 
+        val isToStayPaused = stayPaused ?: folder.optBoolean("paused")
+        val wanted = JSONObject(original).put("paused", isToStayPaused).toString()
+        journal?.write(SyncMoveJournal.Entry(serverId, path, wanted, patterns))
         try {
             remove(id, resource)
             request("POST", "config/folders", movedFolder(original, path))
-            // An empty list would delete the .stignore of the new place.
-            if (patterns.isNotEmpty()) {
-                val body = JSONObject().put("ignore", JSONArray(patterns)).toString()
-                errorOf(JSONObject(request("POST", ignoresResource, body)))?.let {
-                    throw SyncException(SyncException.Kind.FAILED, it)
-                }
-            }
+            sendIgnores(id, patterns)
         } catch (e: Exception) {
+            // Throws if it cannot, and the folder then stays on disk for later.
             restore(id, resource, original, folder.optString("path"))
+            journal?.clear()
             throw SyncMoveException(SyncMoveException.Reason.RESTORED, e.message, e)
         }
 
-        if (!(stayPaused ?: folder.optBoolean("paused"))) {
-            val resumed = JSONObject().put("paused", false).toString()
-            retry(SyncMoveException.Reason.STILL_PAUSED) { request("PATCH", resource, resumed) }
+        try {
+            if (!isToStayPaused) {
+                val resumed = JSONObject().put("paused", false).toString()
+                retry(SyncMoveException.Reason.STILL_PAUSED) {
+                    request("PATCH", resource, resumed)
+                }
+            }
+        } finally {
+            journal?.clear()
+        }
+    }
+
+    private fun sendIgnores(id: String, patterns: List<String>) {
+        // An empty list would delete the .stignore of the new place.
+        if (patterns.isEmpty()) {
+            return
+        }
+        val body = JSONObject().put("ignore", JSONArray(patterns)).toString()
+        val resource = "db/ignores?folder=${SyncClient.encode(id)}"
+        errorOf(JSONObject(request("POST", resource, body)))?.let {
+            throw SyncException(SyncException.Kind.FAILED, it)
         }
     }
 
@@ -309,6 +370,9 @@ internal class SyncFolderMover(
         private const val REMOVE_TRIES = 3
         const val RETRIES = 20
         private const val RETRY_MILLIS = 2000L
+
+        /** One for all, as two screens can each have their own client. */
+        private val LOCK = Any()
 
         /** Everything stays, such as versions and the passwords of encrypted devices. */
         fun movedFolder(folderJson: String, path: String): String =

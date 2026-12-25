@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,16 +149,23 @@ class HomeViewModel : ViewModel() {
                 haveFilesChanged = false
                 scanConditions = currentConditions()
                 scanTimeMillis = SystemClock.elapsedRealtime()
-                _snapshot.value = withContext(Dispatchers.IO) {
-                    StorageScanner.scan(application).also { result ->
-                        preferences.edit { putString(CACHE_KEY, SnapshotCodec.encode(result)) }
+                // Side by side, so that the two short lists do not wait for the long scan.
+                coroutineScope {
+                    launch {
+                        _recent.value = withContext(Dispatchers.IO) {
+                            RecentFilesQuery.load(application, RECENT_COUNT)
+                        }
                     }
-                }
-                _recent.value = withContext(Dispatchers.IO) {
-                    RecentFilesQuery.load(application, RECENT_COUNT)
-                }
-                _largest.value = withContext(Dispatchers.IO) {
-                    LargestFilesQuery.load(application, LARGEST_COUNT)
+                    launch {
+                        _largest.value = withContext(Dispatchers.IO) {
+                            LargestFilesQuery.load(application, LARGEST_COUNT)
+                        }
+                    }
+                    _snapshot.value = withContext(Dispatchers.IO) {
+                        StorageScanner.scan(application).also { result ->
+                            preferences.edit { putString(CACHE_KEY, SnapshotCodec.encode(result)) }
+                        }
+                    }
                 }
             }
             _refreshing.value = false

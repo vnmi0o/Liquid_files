@@ -361,15 +361,16 @@ class SyncSettingsFragment : PreferenceFragmentCompat() {
             }
         )
         val folderId = args.target.id
+        val journal = SyncMoveJournal(requireContext().applicationContext)
         showDialog(
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.sync_move_title)
                 .setMessage(texts.joinToString("\n\n"))
                 .setPositiveButton(R.string.sync_move_copy) { _, _ ->
-                    viewModel.change { moveFolder(folderId, check.path, true) }
+                    viewModel.change { moveFolder(folderId, check.path, true, journal) }
                 }
                 .setNeutralButton(R.string.sync_move_confirm) { _, _ ->
-                    viewModel.change { moveFolder(folderId, check.path) }
+                    viewModel.change { moveFolder(folderId, check.path, false, journal) }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
         )

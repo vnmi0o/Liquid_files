@@ -45,8 +45,11 @@ data class FileItem(
 
 @WorkerThread
 @Throws(IOException::class)
-fun Path.loadFileItem(): FileItem {
-    val nameCollationKey = Collator.getInstance().getCollationKeyForFileName(name)
+fun Path.loadFileItem(
+    /** Given by who loads many, as making one for each is slow. Not for more than one thread. */
+    collator: Collator = Collator.getInstance()
+): FileItem {
+    val nameCollationKey = collator.getCollationKeyForFileName(name)
     val attributes = readAttributes(BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
     val isHidden = isHidden
     if (!attributes.isSymbolicLink) {

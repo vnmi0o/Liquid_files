@@ -32,6 +32,7 @@ sealed class SyncState {
 
 class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SyncStore(application)
+    private val moveJournal = SyncMoveJournal(application)
     private var client = store.load()?.let { SyncClient(it) }
 
     /** Typed or pasted, but not yet answered by Syncthing, so kept in memory only. */
@@ -107,6 +108,7 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun follow(onCurrent: () -> Unit) {
         unverified?.let { verify(it) }
         val client = client ?: return
+        finishMove(client)
         // Asked for first, so that nothing that happens while reading is missed.
         var since = withContext(Dispatchers.IO) { client.events(0, 0, 1) }.lastOrNull()?.id ?: 0L
         val startTime = withContext(Dispatchers.IO) { client.startTime() }
@@ -136,6 +138,20 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
             onCurrent()
             // Lets a burst of events arrive together.
             delay(BATCH_MILLIS)
+        }
+    }
+
+    private suspend fun finishMove(client: SyncClient) {
+        mutex.withLock {
+            try {
+                withContext(Dispatchers.IO) { client.finishMove(moveJournal) }
+            } catch (e: SyncException) {
+                // Something Syncthing refuses must not keep the rest from being shown.
+                if (e.kind != SyncException.Kind.FAILED) {
+                    throw e
+                }
+                error.value = failure(e)
+            }
         }
     }
 

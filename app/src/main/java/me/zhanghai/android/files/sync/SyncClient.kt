@@ -40,6 +40,18 @@ open class SyncException(val kind: Kind, message: String? = null, cause: Throwab
     enum class Kind { UNREACHABLE, BAD_KEY, CERTIFICATE, FAILED }
 }
 
+object SyncNewFolders {
+    /** A folder as Syncthing's defaults make it, at [path] on this device. */
+    fun create(defaults: String, id: String, label: String, path: String): JSONObject {
+        val folder = JSONObject(defaults).put("id", id).put("label", label).put("path", path)
+        // Android's shared storage keeps no permissions, and trying to set them only fails.
+        if (listOf("/storage/", "/sdcard/", "/mnt/").any { path.startsWith(it) }) {
+            folder.put("ignorePerms", true)
+        }
+        return folder
+    }
+}
+
 object SyncKeys {
     /** Anything else cannot go into a header. */
     fun isValid(key: String): Boolean = key.isNotEmpty() && key.all { it in '!'..'~' }
@@ -249,10 +261,7 @@ class SyncClient(config: SyncConfig) {
         if (SyncParser.folders(get("config/folders")).any { it.id == id }) {
             return false
         }
-        val folder = JSONObject(get("config/defaults/folder"))
-            .put("id", id)
-            .put("label", label)
-            .put("path", path)
+        val folder = SyncNewFolders.create(get("config/defaults/folder"), id, label, path)
         folder.put("devices", SyncParser.sharedDevices(folder.toString(), deviceIds, passwords))
         if (receiveEncrypted) {
             folder.put("type", "receiveencrypted")
