@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.adaptive.TouchedFiles
 import me.zhanghai.android.files.databinding.LfPreviewSheetBinding
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.isApk
@@ -294,6 +295,7 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
          * first of a double tap; the sheet does not wait to find out.
          */
         fun show(file: FileItem, hasActions: Boolean, fragment: Fragment, tappedAt: Long = 0) {
+            TouchedFiles.record(file.path)
             PreviewDialogFragment().putArgs(Args(file, hasActions, tappedAt)).show(fragment)
         }
 
@@ -310,6 +312,7 @@ class PreviewDialogFragment : AppCompatDialogFragment() {
                 val fragmentManager = activity.supportFragmentManager
                 if (!fragmentManager.isStateSaved &&
                     fragmentManager.fragments.none { it is PreviewDialogFragment }) {
+                    TouchedFiles.record(file.path)
                     PreviewDialogFragment().putArgs(Args(file, true, 0)).show(fragmentManager, null)
                 }
             }

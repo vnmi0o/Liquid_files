@@ -62,6 +62,8 @@ class FileCategory(
     /**
      * Not a real folder: the view and sorting are kept under it, apart from those of folders. They
      * are filled in the first time, because without them changes go to the general settings.
+     * Recents starts newest first every time: sorted any other way it no longer shows what is
+     * recent, and a choice made once would stay.
      */
     fun prepareSettingsPath(): Path {
         val name = when {
@@ -75,7 +77,7 @@ class FileCategory(
             viewType.putValue(if (isMedia) FileViewType.GRID else FileViewType.LIST)
         }
         val sortOptions = PathSettings.getFileListSortOptions(path)
-        if (sortOptions.value == null) {
+        if (sortOptions.value == null || isRecents) {
             val by = if (kind == null && !isRecents) {
                 FileSortOptions.By.SIZE
             } else {

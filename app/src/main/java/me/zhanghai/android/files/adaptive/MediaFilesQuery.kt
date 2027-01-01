@@ -21,12 +21,15 @@ data class MediaFileRow(
     val modifiedMillis: Long,
     val durationMillis: Long = 0,
     /** The app that made the file; null when unknown or not asked for. */
-    val ownerPackage: String? = null
+    val ownerPackage: String? = null,
+    /** When it got to where it is, which a copied or synced file's changed time does not say. */
+    val addedMillis: Long = 0
 )
 
 object MediaFilesQuery {
     const val SIZE = MediaStore.Files.FileColumns.SIZE
     const val MODIFIED = MediaStore.Files.FileColumns.DATE_MODIFIED
+    const val ADDED = MediaStore.Files.FileColumns.DATE_ADDED
     private const val DATA = MediaStore.Files.FileColumns.DATA
     private const val OVERFETCH = 4
 
@@ -49,7 +52,7 @@ object MediaFilesQuery {
         val hasDuration = withDuration && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val hasOwner = withOwner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val projection = listOfNotNull(
-            DATA, SIZE, MODIFIED,
+            DATA, SIZE, MODIFIED, ADDED,
             if (hasDuration) MediaStore.MediaColumns.DURATION else null,
             if (hasOwner) MediaStore.MediaColumns.OWNER_PACKAGE_NAME else null
         ).toTypedArray()
@@ -93,10 +96,11 @@ object MediaFilesQuery {
                     if (!PrivatePaths.isPrivate(path) &&
                         (showHidden || RecentFilesFilter.isUserVisible(path)) && File(path).isFile
                     ) {
-                        val duration = if (hasDuration) it.getLong(3) else 0L
+                        val duration = if (hasDuration) it.getLong(4) else 0L
                         val owner = if (ownerIndex >= 0) it.getString(ownerIndex) else null
                         rows += MediaFileRow(
-                            path, it.getLong(1), it.getLong(2) * 1000, duration, owner
+                            path, it.getLong(1), it.getLong(2) * 1000, duration, owner,
+                            it.getLong(3) * 1000
                         )
                     }
                 }

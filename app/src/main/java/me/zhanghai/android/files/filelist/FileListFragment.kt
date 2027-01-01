@@ -56,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
+import me.zhanghai.android.files.adaptive.TouchedFiles
 import me.zhanghai.android.files.folderstyle.FolderColorDialogFragment
 import me.zhanghai.android.files.folderstyle.FolderStyles
 import me.zhanghai.android.files.R
@@ -2048,9 +2049,13 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
                 makePathListForJob(pasteState.files), targetDirectory, requireContext()
             )
         } else {
-            FileJobService.move(
-                makeOutermostPathListForJob(pasteState.files), targetDirectory, requireContext()
-            )
+            val sources = makeOutermostPathListForJob(pasteState.files)
+            // A moved file keeps both of its times. One that fails to move is not listed, as only
+            // files that are there are.
+            pasteState.files.filterNot { it.attributesNoFollowLinks.isDirectory }.forEach {
+                TouchedFiles.record(targetDirectory.resolve(it.path.fileName))
+            }
+            FileJobService.move(sources, targetDirectory, requireContext())
         }
         viewModel.clearPasteState()
     }
@@ -2186,6 +2191,7 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     private fun openFileWithIntent(file: FileItem, withChooser: Boolean) {
         val path = file.path
         val mimeType = file.mimeType
+        TouchedFiles.record(path)
         if (path.isArchivePath) {
             FileJobService.open(path, mimeType, withChooser, requireContext())
         } else {
@@ -2281,6 +2287,9 @@ open class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAda
     }
 
     override fun renameFile(file: FileItem, newName: String) {
+        if (!file.attributesNoFollowLinks.isDirectory) {
+            TouchedFiles.record(file.path.resolveSibling(newName))
+        }
         FileJobService.rename(file.path, newName, requireContext())
         viewModel.selectFile(file, false)
         keyboard.follow(file.path, file.path.resolveSibling(newName))
